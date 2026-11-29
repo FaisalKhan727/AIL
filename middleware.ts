@@ -23,8 +23,9 @@ export const config = {
      *   - /api/auth/*
      *   - /api/sms/* (Twilio webhooks; verified by adapter)
      *   - /api/cron/* (authenticated with CRON_SECRET)
-     *   - static files, the PWA manifests and icons
+     *   - /api/health (uptime checks; reports only whether the DB is reachable)
+     *   - static files, the PWA manifests and icons, robots.txt
      */
-    "/((?!login|api/auth|api/sms|api/cron|_next/static|_next/image|favicon.ico|manifest.json|guard.webmanifest|icon-).*)",
+    "/((?!login|api/auth|api/sms|api/cron|api/health|_next/static|_next/image|favicon.ico|manifest.json|guard.webmanifest|icon-|robots.txt).*)",
   ],
 };
