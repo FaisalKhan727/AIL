@@ -111,7 +111,7 @@ export default function SubcontractorsPage() {
           : <Button disabled={all.length === 0} onClick={() => { setInv(undefined); setOpen("inv"); }}><Plus className="h-4 w-4" /> Record invoice</Button>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="Active subcontractors" value={all.filter((s) => s.status === "ACTIVE").length} />
         <Stat label="Guards supplied" value={all.reduce((n, s) => n + s.guards.filter((g) => g.active).length, 0)} />
         <Stat label="Open job requests" value={(jobs.data ?? []).filter((j) => j.status === "PENDING").length} />

@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { zOptDate } from "@/lib/server/crud";
 import { lookups, trySms } from "@/lib/server/ops";
-import { syncTraining } from "@/lib/server/training";
+import { syncTraining, syncTrainingSoon } from "@/lib/server/training";
 
 export async function GET() {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  await syncTraining(auth.companyId);
+  await syncTrainingSoon(`co:${auth.companyId}`, () => syncTraining(auth.companyId));
   const [rows, look] = await Promise.all([
     prisma.enrollment.findMany({ where: { companyId: auth.companyId }, include: { course: { select: { title: true, mandatory: true, passMark: true } } }, orderBy: { createdAt: "desc" } }),
     lookups(auth.companyId),

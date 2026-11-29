@@ -93,14 +93,14 @@ export default function PayRunPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="Guards" value={run.people.length} />
         <Stat label="Hours" value={run.totals.hours.toFixed(2)} />
         <Stat label="Gross pay" value={money(run.totals.gross)} sub="Before tax" />
         <Stat label={`Super (${run.superRate}%)`} value={money(run.totals.super)} sub="On ordinary time earnings" />
       </div>
 
-      <div className="overflow-x-auto rounded-[10px] border bg-card">
+      <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-background/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr className="border-b">

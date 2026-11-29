@@ -34,7 +34,7 @@ export default function TrainingPage() {
   const [tab, setTab] = React.useState<"courses" | "staff" | "records">("courses");
   const [library, setLibrary] = React.useState<Course | null>(null);
   const courses = useQuery<Course[]>({ queryKey: ["courses"], queryFn: () => api(`/api/courses`) });
-  const records = useQuery<EnrollResp>({ queryKey: ["enrollments"], queryFn: () => api(`/api/enrollments`), refetchInterval: 20_000 });
+  const records = useQuery<EnrollResp>({ queryKey: ["enrollments"], queryFn: () => api(`/api/enrollments`), refetchInterval: 60_000 });
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Course | undefined>();
   const [questions, setQuestions] = React.useState<QuizQuestion[]>([]);
@@ -101,7 +101,7 @@ export default function TrainingPage() {
     <>
       <PageHeader title="Training & Certification" description="Mandatory training from the Vigilo library is assigned to every staff member automatically and completed as a quiz in the app. Add your own courses for site inductions and company procedures."
         actions={<Button onClick={() => edit()}><Plus className="h-4 w-4" /> Add company course</Button>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="Staff fully trained" value={staff.length ? `${fullyTrained}/${staff.length}` : "—"} sub={`${mandatoryIds.size} mandatory courses`} />
         <Stat label="Assignments open" value={enr.filter((e) => e.status !== "PASSED").length} />
         <Stat label="Overdue" value={overdue.length} tone={overdue.length ? "text-warning" : undefined} />

@@ -37,7 +37,7 @@ export default function GuardWork() {
       <h1 className="font-display text-2xl font-bold">Tasks</h1>
 
       {data.dispatches.map((d) => (
-        <section key={d.id} className={cn("rounded-[10px] border p-4", d.status === "DISPATCHED" ? "alarm-critical" : "border-critical/60 bg-critical/[0.07]")}>
+        <section key={d.id} className={cn("rounded-lg border p-4", d.status === "DISPATCHED" ? "alarm-critical" : "border-critical/60 bg-critical/[0.07]")}>
           <div className="flex items-center justify-between gap-2">
             <span className="eyebrow !text-red-800">Alarm dispatch · {d.ref}</span>
             <StatusPill status={d.priority} />
@@ -58,11 +58,11 @@ export default function GuardWork() {
 
       <section>
         <div className="eyebrow mb-2">Patrol runs</div>
-        {data.patrols.length === 0 && <p className="rounded-[10px] border border-dashed p-4 text-center text-sm text-muted-foreground">No patrol run assigned to you today.</p>}
+        {data.patrols.length === 0 && <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">No patrol run assigned to you today.</p>}
         <ul className="space-y-2">
           {data.patrols.map((p) => (
             <li key={p.id}>
-              <Link href={`/m/work/patrol/${p.id}`} className="flex items-center gap-3 rounded-[10px] border bg-card p-3.5">
+              <Link href={`/m/work/patrol/${p.id}`} className="flex items-center gap-3 rounded-lg border bg-card p-3.5">
                 <span className="flex-1">
                   <span className="block font-semibold"><span className="font-mono">{p.code}</span> {p.name}</span>
                   <span className="num block text-xs text-muted-foreground">{auDate(p.date)} · {p.done}/{p.stopCount} stops</span>
@@ -81,11 +81,11 @@ export default function GuardWork() {
 
       <section>
         <div className="eyebrow mb-2">Training</div>
-        {data.training.length === 0 && <p className="rounded-[10px] border border-dashed p-4 text-center text-sm text-muted-foreground">No training assigned.</p>}
+        {data.training.length === 0 && <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">No training assigned.</p>}
         <ul className="space-y-2">
           {[...openTraining, ...passed].map((t) => (
             <li key={t.id}>
-              <Link href={`/m/work/training/${t.id}`} className="flex items-center gap-3 rounded-[10px] border bg-card p-3.5">
+              <Link href={`/m/work/training/${t.id}`} className="flex items-center gap-3 rounded-lg border bg-card p-3.5">
                 <span className="flex-1">
                   <span className="block font-medium leading-snug">{t.title}</span>
                   <span className="block text-xs text-muted-foreground">

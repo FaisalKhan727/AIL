@@ -32,6 +32,9 @@ export default function RostersPage() {
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [copyOpen, setCopyOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new")) { setOpen(true); window.history.replaceState(null, "", "/rosters"); }
+  }, []);
   const { data: rosters = [], isLoading } = useQuery<RosterRow[]>({
     queryKey: ["rosters"],
     queryFn: () => api(`/api/rosters`),

@@ -167,7 +167,7 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
               onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); load(e.dataTransfer.files?.[0]); }}
-              className={cn("flex cursor-pointer flex-col items-center gap-2 rounded-[10px] border-2 border-dashed px-4 py-10 text-center", drag ? "border-primary bg-primary/5" : "border-border")}
+              className={cn("flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-10 text-center", drag ? "border-primary bg-primary/5" : "border-border")}
             >
               <Upload className="h-6 w-6 text-muted-foreground" />
               <span className="font-medium">{busy ? "Reading…" : "Drop a spreadsheet here, or choose a file"}</span>

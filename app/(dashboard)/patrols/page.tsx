@@ -111,7 +111,7 @@ export default function PatrolsPage() {
       <p className="mb-4 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
         Patrol runs are billed to clients per completed run. They are separate from shifts and have no effect on timesheets or payroll.
       </p>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="In progress" value={all.filter((j) => j.status === "ACTIVE").length} tone="text-cyan" />
         <Stat label="Scheduled today" value={todays.length} sub={`${todays.filter((j) => j.status === "COMPLETED").length} completed`} />
         <Stat label="Missed stops (14 days)" value={all.reduce((n, j) => n + j.missed, 0)} />

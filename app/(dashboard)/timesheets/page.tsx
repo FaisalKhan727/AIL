@@ -150,7 +150,7 @@ export default function TimesheetsPage() {
         {period && <Button variant="ghost" size="sm" onClick={() => setPeriod(null)}>This period</Button>}
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-5">
         <Stat label="Timesheets" value={all.length} />
         <Stat label="To approve" value={all.filter((t) => t.status === "PENDING").length} tone="text-warning" />
         <Stat label="Flagged" value={all.filter((t) => t.flags.length && t.status !== "APPROVED").length} tone="text-warning" sub="Late, missing clock, long shift, short break" />
@@ -177,7 +177,7 @@ export default function TimesheetsPage() {
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-[10px] border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <Table>
           <TableHeader>
             <TableRow>

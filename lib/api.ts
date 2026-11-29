@@ -21,12 +21,52 @@ export async function requireAdmin(): Promise<{ error: NextResponse } | AdminAut
   if (session.user.role === "GUARD") {
     return { error: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
   }
+  const admin = await currentAdmin(session);
+  if (!admin) return { error: NextResponse.json({ error: "Your session has ended. Sign in again." }, { status: 401 }) };
   return {
     session,
-    userId: session.user.id,
-    companyId: session.user.companyId,
-    role: session.user.role ?? "MANAGER",
+    userId: admin.id,
+    companyId: admin.companyId,
+    role: admin.role,
   };
+}
+
+/** Admin sessions end after this long, however active, so a lost laptop doesn't stay signed in. */
+export const ADMIN_SESSION_MAX_MS = 7 * 24 * 3_600_000;
+const adminCache = new Map<string, { at: number; row: { id: string; companyId: string; role: string; disabledAt: Date | null; tokenVersion: number } | null }>();
+
+/**
+ * The admin behind a session, re-checked against the database (cached for 30
+ * seconds): refused when disabled, when the password was reset or the role
+ * changed since sign-in (tokenVersion), or after ADMIN_SESSION_MAX_MS. The
+ * role comes from the database, not the cookie.
+ */
+export async function currentAdmin(session: Session) {
+  const u = session.user as { id?: string; companyId?: string; tv?: number; signedInAt?: number };
+  if (!u.id) return null;
+  if (u.signedInAt && Date.now() - u.signedInAt > ADMIN_SESSION_MAX_MS) return null;
+  let hit = adminCache.get(u.id);
+  if (!hit || Date.now() - hit.at > 30_000) {
+    const row = await prisma.adminUser.findUnique({ where: { id: u.id }, select: { id: true, companyId: true, role: true, disabledAt: true, tokenVersion: true } });
+    hit = { at: Date.now(), row };
+    adminCache.set(u.id, hit);
+  }
+  const row = hit.row;
+  if (!row || row.disabledAt || row.companyId !== u.companyId || row.tokenVersion !== (u.tv ?? 0)) return null;
+  return row;
+}
+
+/** Drop the cached copy after changing an admin, so the change applies at once on this server. */
+export function forgetAdmin(id: string) {
+  adminCache.delete(id);
+}
+
+/** For routes only an owner may use. */
+export async function requireOwner(): Promise<{ error: NextResponse } | AdminAuth> {
+  const auth = await requireAdmin();
+  if ("error" in auth) return auth;
+  if (auth.role !== "OWNER") return { error: NextResponse.json({ error: "Only an owner can do this." }, { status: 403 }) };
+  return auth;
 }
 
 export interface GuardAuth {

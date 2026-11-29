@@ -62,7 +62,7 @@ export default function BillingPage() {
 
           <div className="grid gap-3 md:grid-cols-3">
             {data.plans.map((p) => (
-              <div key={p.key} className={cn("rounded-[10px] border bg-card p-4", p.key === data.plan.key && "border-primary")}>
+              <div key={p.key} className={cn("rounded-lg border bg-card p-4", p.key === data.plan.key && "border-primary")}>
                 <div className="flex items-center justify-between">
                   <span className="font-display text-lg font-bold">{p.name}</span>
                   {p.key === data.plan.key && <Pill tone="blue">Your plan</Pill>}

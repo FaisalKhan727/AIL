@@ -30,6 +30,10 @@ model AdminUser {
   name         String
   role         String   @default("MANAGER") // OWNER | MANAGER
   createdAt    DateTime @default(now())
+  // Set to block sign-in; existing sessions stop working on the next request.
+  disabledAt   DateTime?
+  // Bumped on password reset, role change or disable: older sessions are refused.
+  tokenVersion Int      @default(0)
   companyId    String
   company      Company  @relation(fields: [companyId], references: [id])
 
@@ -809,4 +813,20 @@ model SyncLog {
   at        DateTime @default(now())
 
   @@index([companyId, at])
+}
+
+// In-app feedback and support requests, read by the Vigilo team.
+model Feedback {
+  id        String   @id @default(cuid())
+  companyId String
+  adminId   String?
+  name      String
+  email     String?
+  kind      String // IDEA | PROBLEM | QUESTION
+  message   String
+  page      String?
+  status    String   @default("NEW") // NEW | SEEN | DONE
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }

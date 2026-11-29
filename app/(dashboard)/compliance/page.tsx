@@ -56,7 +56,7 @@ function Stat({ label, value, tone, active, onClick }: { label: string; value: n
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-[10px] border bg-card p-3.5 text-left transition-colors hover:bg-muted/40",
+        "rounded-lg border bg-card p-3.5 text-left transition-colors hover:bg-muted/40",
         active && "border-primary bg-primary/10",
       )}
     >

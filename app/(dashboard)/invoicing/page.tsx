@@ -66,7 +66,7 @@ export default function InvoicingPage() {
       <p className="mb-4 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
         Hourly lines come from approved timesheets at the site&apos;s bill rate. Patrol lines are completed runs × the run rate, pro-rata for partial runs. Each timesheet and run can only be billed once.
       </p>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="Invoiced this month" value={money(sum((i) => i.status !== "DRAFT" && i.status !== "VOID" && (i.issuedAt ?? "").startsWith(month)))} />
         <Stat label="Outstanding" value={money(sum((i) => i.status === "SENT"))} />
         <Stat label="Overdue" value={money(sum((i) => i.displayStatus === "OVERDUE"))} tone={sum((i) => i.displayStatus === "OVERDUE") > 0 ? "text-critical" : undefined} />

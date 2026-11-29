@@ -47,6 +47,9 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   if (!(await ensureRoster(params.id, auth.companyId))) return jsonError("not found", 404);
+  // Deleting a roster deletes its shifts; refuse if any of them is a record of work.
+  const worked = await prisma.shift.count({ where: { rosterId: params.id, OR: [{ payRunId: { not: null } }, { invoiceId: { not: null } }, { clockInAt: { not: null } }, { tsStatus: "APPROVED" }] } });
+  if (worked) return jsonError(`${worked} shift${worked === 1 ? " in this roster has" : "s in this roster have"} been worked, paid or invoiced, so the roster is kept. Delete the remaining unworked shifts individually instead.`, 409);
   await prisma.roster.delete({ where: { id: params.id } });
   return NextResponse.json({ ok: true });
 }

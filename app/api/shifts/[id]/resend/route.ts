@@ -14,6 +14,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     const r = await resendShiftSms(params.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e: unknown) {
-    return jsonError(e instanceof Error ? e.message : "resend failed", 500);
+    console.error("[resend]", e);
+    return jsonError("The texts couldn't be sent. Check the SMS settings and try again.", 500);
   }
 }

@@ -68,7 +68,7 @@ export default function GuardPatrol() {
       </div>
 
       {job.status === "SCHEDULED" && (
-        <section className="space-y-3 rounded-[10px] border bg-card p-4">
+        <section className="space-y-3 rounded-lg border bg-card p-4">
           {job.vehicle ? (
             <>
               <div className="eyebrow">Vehicle check — untick anything that fails</div>
@@ -109,7 +109,7 @@ export default function GuardPatrol() {
             {job.stops.map((s, i) => {
               const isNext = job.status === "ACTIVE" && s.id === next?.id;
               return (
-                <li key={s.id} className={cn("rounded-[10px] border bg-card p-3.5", isNext && "border-primary", s.status === "MISSED" && "border-destructive/50")}>
+                <li key={s.id} className={cn("rounded-lg border bg-card p-3.5", isNext && "border-primary", s.status === "MISSED" && "border-destructive/50")}>
                   <div className="flex items-start gap-3">
                     <span className={cn("num grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs", s.status === "SCANNED" ? "bg-success/20 text-success" : s.status === "MISSED" ? "bg-destructive/20 text-red-700" : "bg-muted text-muted-foreground")}>
                       {s.status === "SCANNED" ? <Check className="h-3.5 w-3.5" /> : i + 1}
@@ -151,7 +151,7 @@ export default function GuardPatrol() {
               {next ? `Finish run (${job.stops.length - done} stops still open)` : "Finish run"}
             </Button>
           )}
-          {job.status !== "ACTIVE" && <p className="rounded-[10px] border border-dashed p-4 text-center text-sm text-muted-foreground">This run is closed. Thanks.</p>}
+          {job.status !== "ACTIVE" && <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">This run is closed. Thanks.</p>}
         </>
       )}
     </div>

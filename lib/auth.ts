@@ -38,7 +38,7 @@ export const authOptions: NextAuthOptions = {
         const ip = clientIp(req?.headers);
         if (!hit(`login:ip:${ip}`, 30, FIFTEEN_MIN).ok || !hit(`login:email:${email}`, 10, FIFTEEN_MIN).ok) return null;
         const user = await prisma.adminUser.findUnique({ where: { email } });
-        if (!user) return null;
+        if (!user || user.disabledAt) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
         clear(`login:email:${email}`);
@@ -48,6 +48,7 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
           companyId: user.companyId,
+          tv: user.tokenVersion,
         };
       },
     }),
@@ -103,10 +104,12 @@ export const authOptions: NextAuthOptions = {
         }
       }
       if (user) {
-        const u = user as { id?: string; role?: string; companyId?: string };
+        const u = user as { id?: string; role?: string; companyId?: string; tv?: number };
         token.uid = u.id;
         token.role = u.role ?? "MANAGER";
         token.companyId = u.companyId;
+        token.tv = u.tv ?? 0;
+        token.signedInAt = Date.now();
       }
       return token;
     },
@@ -116,6 +119,8 @@ export const authOptions: NextAuthOptions = {
         su.id = token.uid as string;
         su.role = token.role as string;
         su.companyId = token.companyId as string;
+        (su as { tv?: number; signedInAt?: number }).tv = (token.tv as number | undefined) ?? 0;
+        (su as { tv?: number; signedInAt?: number }).signedInAt = (token.signedInAt as number | undefined) ?? 0;
       }
       return session;
     },

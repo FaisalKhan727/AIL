@@ -3,15 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { requireGuard } from "@/lib/api";
 import { refLabel } from "@/lib/ops";
 import { todayUtc } from "@/lib/server/ops";
-import { enrolMandatory, installLibrary } from "@/lib/server/training";
+import { enrolMandatory, installLibrary, syncTrainingSoon } from "@/lib/server/training";
 
 // Everything a guard has to action besides rostered shifts.
 export async function GET() {
   const auth = await requireGuard();
   if ("error" in auth) return auth.error;
   // Mandatory training shows up for staff without anyone having to assign it.
-  await installLibrary(auth.companyId);
-  await enrolMandatory(auth.companyId, { guardIds: [auth.guardId] });
+  await syncTrainingSoon(`g:${auth.guardId}`, async () => {
+    await installLibrary(auth.companyId);
+    await enrolMandatory(auth.companyId, { guardIds: [auth.guardId] });
+  });
   const today = todayUtc();
   const yesterday = new Date(today.getTime() - 86_400_000);
   const [alarms, jobs, enrollments, sites] = await Promise.all([

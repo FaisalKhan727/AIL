@@ -1,0 +1,93 @@
+// One navigation map for the sidebar, the mobile menu, the command palette
+// and keyboard shortcuts, so they never drift apart.
+import {
+  Activity,
+  BadgeCheck,
+  BarChart3,
+  Briefcase,
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  CreditCard,
+  FileWarning,
+  GraduationCap,
+  Handshake,
+  LayoutDashboard,
+  LifeBuoy,
+  MessageSquare,
+  PlugZap,
+  Receipt,
+  Route,
+  Settings,
+  Siren,
+  Truck,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+export type BadgeKey = "compliance" | "alarms" | "incidents" | "patrols" | "timesheets";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: BadgeKey;
+  /** Second key after "g" (g then o = Overview). */
+  key?: string;
+  /** Extra words the command palette matches. */
+  keywords?: string;
+}
+
+export const NAV: { section: string; items: NavItem[] }[] = [
+  {
+    section: "Workspace",
+    items: [
+      { href: "/dashboard", label: "Overview", icon: LayoutDashboard, key: "o", keywords: "dashboard home" },
+      { href: "/rosters", label: "Schedule", icon: CalendarDays, key: "s", keywords: "roster shifts" },
+      { href: "/live", label: "Live operations", icon: Activity, key: "l", keywords: "on duty late command centre" },
+      { href: "/timesheets", label: "Timesheets", icon: ClipboardList, badge: "timesheets", key: "t", keywords: "hours approve" },
+    ],
+  },
+  {
+    section: "Management",
+    items: [
+      { href: "/guards", label: "Employees", icon: Users, key: "e", keywords: "staff guards people" },
+      { href: "/clients", label: "Clients", icon: Briefcase, key: "c", keywords: "customers" },
+      { href: "/sites", label: "Locations", icon: Building2, key: "n", keywords: "sites" },
+      { href: "/compliance", label: "Compliance", icon: BadgeCheck, badge: "compliance", key: "k", keywords: "licences licenses" },
+      { href: "/training", label: "Training", icon: GraduationCap, keywords: "courses quiz induction" },
+    ],
+  },
+  {
+    section: "Security",
+    items: [
+      { href: "/alarms", label: "Alarm response", icon: Siren, badge: "alarms", key: "a", keywords: "dispatch" },
+      { href: "/incidents", label: "Incidents", icon: FileWarning, badge: "incidents", key: "i", keywords: "reports occurrence" },
+      { href: "/patrols", label: "Patrols", icon: Route, badge: "patrols", keywords: "mobile patrol checkpoints" },
+      { href: "/vehicles", label: "Vehicles", icon: Truck, keywords: "equipment fleet" },
+      { href: "/subcontractors", label: "Subcontractors", icon: Handshake, keywords: "labour hire" },
+    ],
+  },
+  {
+    section: "Business",
+    items: [
+      { href: "/payroll", label: "Payroll", icon: Wallet, key: "p", keywords: "pay run wages" },
+      { href: "/invoicing", label: "Invoicing", icon: Receipt, keywords: "invoices billing clients" },
+      { href: "/analytics", label: "Reports", icon: BarChart3, key: "r", keywords: "analytics financials profit" },
+      { href: "/integrations", label: "Integrations", icon: PlugZap, keywords: "xero myob quickbooks" },
+    ],
+  },
+  {
+    section: "Administration",
+    items: [
+      { href: "/settings", label: "Settings", icon: Settings, keywords: "company admins" },
+      { href: "/billing", label: "Billing", icon: CreditCard, keywords: "subscription plan" },
+      { href: "/sms-log", label: "SMS log", icon: MessageSquare, keywords: "messages texts" },
+      { href: "/help", label: "Help and support", icon: LifeBuoy, key: "h", keywords: "shortcuts guide feedback" },
+    ],
+  },
+];
+
+export const ALL_NAV = NAV.flatMap((g) => g.items);
+export const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");

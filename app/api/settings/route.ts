@@ -28,7 +28,16 @@ export async function GET() {
   });
 }
 
-const updateSchema = z.record(z.string(), z.string());
+const updateSchema = z.record(z.string(), z.string().max(4000));
+
+// Keys this endpoint may write. Pay rules, accounting, alarm contacts and the
+// rest have their own endpoints with their own checks; anything else sent
+// here (the page posts back everything it loaded) is ignored.
+const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed"]);
+/** Changing these affects pay and legal compliance, so only an owner can. */
+const OWNER_ONLY = new Set(["timezone", "compliance_block"]);
+
+const validTz = (tz: string) => { try { new Intl.DateTimeFormat("en-AU", { timeZone: tz }); return true; } catch { return false; } };
 
 export async function PATCH(req: Request) {
   const auth = await requireAdmin();
@@ -36,7 +45,13 @@ export async function PATCH(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
-  const entries = Object.entries(parsed.data);
+  const current = new Map((await prisma.setting.findMany({ where: { companyId: auth.companyId } })).map((s) => [s.key, s.value]));
+  const entries = Object.entries(parsed.data).filter(([k, v]) => EDITABLE.has(k) && current.get(k) !== v);
+  for (const [k, v] of entries) {
+    if (OWNER_ONLY.has(k) && auth.role !== "OWNER") return jsonError("Only an owner can change the timezone or compliance blocking.", 403);
+    if (k === "timezone" && !validTz(v)) return jsonError(`"${v}" isn't a timezone. Use one like Australia/Melbourne.`, 400);
+    if (k === "company_name" && !v.trim()) return jsonError("Company name can't be empty.", 400);
+  }
   for (const [key, value] of entries) {
     await prisma.setting.upsert({
       where: { companyId_key: { companyId: auth.companyId, key } },

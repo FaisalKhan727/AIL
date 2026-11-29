@@ -7,11 +7,11 @@ export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q")?.trim().toLowerCase();
+  const q = searchParams.get("q")?.trim();
   const sites = await prisma.site.findMany({
     where: {
       companyId: auth.companyId,
-      ...(q ? { OR: [{ name: { contains: q } }, { address: { contains: q } }] } : {}),
+      ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { address: { contains: q, mode: "insensitive" } }] } : {}),
     },
     orderBy: [{ active: "desc" }, { name: "asc" }],
   });

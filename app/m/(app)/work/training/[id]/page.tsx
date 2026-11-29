@@ -45,7 +45,7 @@ export default function GuardTraining() {
     return (
       <div className="space-y-4">
         {back}
-        <section className="rounded-[10px] border border-success/50 bg-success/[0.07] p-5 text-center">
+        <section className="rounded-lg border border-success/50 bg-success/[0.07] p-5 text-center">
           <Award className="mx-auto h-10 w-10 text-success" />
           <div className="eyebrow mt-3 !text-success">Certificate of completion</div>
           <h1 className="mt-1 font-display text-xl font-bold">{c.title}</h1>
@@ -54,7 +54,7 @@ export default function GuardTraining() {
             {data.expiresAt ? <>. Renew by <span className="num text-foreground">{auDate(data.expiresAt)}</span>.</> : "."}
           </p>
         </section>
-        <details className="rounded-[10px] border bg-card p-4 text-sm">
+        <details className="rounded-lg border bg-card p-4 text-sm">
           <summary className="cursor-pointer font-medium">Review the course material</summary>
           <div className="mt-3 whitespace-pre-wrap leading-relaxed text-muted-foreground">{c.content}</div>
         </details>
@@ -72,14 +72,14 @@ export default function GuardTraining() {
       </div>
 
       {result && !result.passed && (
-        <div className="notice-danger rounded-[10px] border p-3 text-sm">
+        <div className="notice-danger rounded-lg border p-3 text-sm">
           You scored <span className="num font-semibold">{result.score}%</span>. The pass mark is {result.passMark}%. Read the material again and retry.
         </div>
       )}
 
       {stage === "read" && (
         <>
-          <article className="whitespace-pre-wrap rounded-[10px] border bg-card p-4 text-[15px] leading-relaxed">{c.content}</article>
+          <article className="whitespace-pre-wrap rounded-lg border bg-card p-4 text-[15px] leading-relaxed">{c.content}</article>
           <Button className="h-12 w-full text-base" disabled={busy} onClick={() => { if (qs.length === 0) submit([]); else { setAnswers(Array(qs.length).fill(-1)); setResult(null); setStage("quiz"); } }}>
             {qs.length === 0 ? (busy ? "Saving…" : "I have read and understood this") : `Start the quiz (${qs.length} questions, pass ${c.passMark}%)`}
           </Button>
@@ -89,7 +89,7 @@ export default function GuardTraining() {
       {stage === "quiz" && (
         <form onSubmit={async (e) => { e.preventDefault(); await submit(answers); setStage("read"); window.scrollTo(0, 0); }} className="space-y-4">
           {qs.map((q, i) => (
-            <fieldset key={i} className="rounded-[10px] border bg-card p-4">
+            <fieldset key={i} className="rounded-lg border bg-card p-4">
               <legend className="px-1 text-sm font-medium"><span className="num text-muted-foreground">{i + 1}.</span> {q.q}</legend>
               <div className="mt-2 space-y-1.5">
                 {q.options.map((o, k) => (

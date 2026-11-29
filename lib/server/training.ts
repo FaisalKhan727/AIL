@@ -73,8 +73,21 @@ export async function enrolMandatory(companyId: string, opts: { guardIds?: strin
   return fresh.length + expired.length;
 }
 
-/** Install the library and bring mandatory enrolments up to date: cheap enough to run when training is viewed. */
+/** Install the library and bring mandatory enrolments up to date. */
 export async function syncTraining(companyId: string) {
   await installLibrary(companyId);
   return enrolMandatory(companyId);
+}
+
+const lastSync = new Map<string, number>();
+/**
+ * syncTraining for read paths (pages and the staff app), at most once every
+ * 5 minutes per key on this server. Writes that need it at once (adding staff,
+ * saving a course) call installLibrary / enrolMandatory directly.
+ */
+export async function syncTrainingSoon(key: string, run: () => Promise<unknown>) {
+  const now = Date.now();
+  if (now - (lastSync.get(key) ?? 0) < 5 * 60_000) return;
+  lastSync.set(key, now);
+  await run();
 }

@@ -82,7 +82,7 @@ export default function GuardHome() {
       </div>
 
       {work.data?.dispatches.map((d) => (
-        <Link key={d.id} href="/m/work" className="alarm-critical flex items-center gap-3 rounded-[10px] border p-3.5 text-sm">
+        <Link key={d.id} href="/m/work" className="alarm-critical flex items-center gap-3 rounded-lg border p-3.5 text-sm">
           <AlertTriangle className="h-5 w-5 shrink-0 text-red-800" />
           <span className="flex-1"><span className="block font-semibold">Alarm dispatch: {d.type}</span><span className="block opacity-90">{d.site.name} — tap to respond</span></span>
           <ChevronRight className="h-4 w-4 shrink-0" />
@@ -92,7 +92,7 @@ export default function GuardHome() {
       {data.compliance.level !== "ok" && (
         <Link
           href="/m/licences"
-          className={cn("flex items-start gap-3 rounded-[10px] border p-3 text-sm", data.compliance.level === "block" ? "notice-danger" : "notice-warn")}
+          className={cn("flex items-start gap-3 rounded-lg border p-3 text-sm", data.compliance.level === "block" ? "notice-danger" : "notice-warn")}
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="flex-1">
@@ -106,7 +106,7 @@ export default function GuardHome() {
       )}
 
       {active ? (
-        <section className="rounded-[10px] border border-success/50 bg-success/[0.07] p-4">
+        <section className="rounded-lg border border-success/50 bg-success/[0.07] p-4">
           <div className="flex items-center gap-2 text-success">
             <span className="dot live" />
             <span className="eyebrow !text-success">On shift</span>
@@ -128,7 +128,7 @@ export default function GuardHome() {
           {!active.canClockOut && <p className="mt-2 text-xs text-muted-foreground">This shift ended a while ago. Ask the office to close it.</p>}
         </section>
       ) : next ? (
-        <section className="rounded-[10px] border bg-card p-4">
+        <section className="rounded-lg border bg-card p-4">
           <div className="eyebrow">Next shift</div>
           <div className="mt-2 flex items-baseline justify-between gap-3">
             <span className="text-lg font-semibold">{shiftWhen(next).day}</span>
@@ -151,13 +151,13 @@ export default function GuardHome() {
           )}
         </section>
       ) : (
-        <section className="rounded-[10px] border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <section className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
           No upcoming shifts. You&apos;ll get an SMS when a roster is published.
         </section>
       )}
 
       {data.pendingCount > 0 && (
-        <Link href="/m/shifts" className="flex items-center justify-between rounded-[10px] border border-warning/40 bg-warning/10 p-3.5 text-sm">
+        <Link href="/m/shifts" className="flex items-center justify-between rounded-lg border border-warning/40 bg-warning/10 p-3.5 text-sm">
           <span>
             <span className="num font-semibold text-warning">{data.pendingCount}</span>{" "}
             shift{data.pendingCount === 1 ? "" : "s"} waiting for your answer
@@ -169,7 +169,7 @@ export default function GuardHome() {
       {data.upcoming.filter((s) => s.id !== active?.id && s.id !== next?.id).length > 0 && (
         <section>
           <div className="eyebrow mb-2">Coming up</div>
-          <ul className="divide-y rounded-[10px] border bg-card">
+          <ul className="divide-y rounded-lg border bg-card">
             {data.upcoming.filter((s) => s.id !== active?.id && s.id !== next?.id).map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 p-3 text-sm">
                 <span>

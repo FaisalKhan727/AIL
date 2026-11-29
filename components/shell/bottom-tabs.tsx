@@ -3,58 +3,18 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import {
-  LayoutDashboard,
-  Users,
-  Building2,
-  Calendar,
-  MoreHorizontal,
-  ClipboardList,
-  MessageSquare,
-  Settings,
-  LogOut,
-  X,
-  BadgeCheck,
-  Siren,
-  FileWarning,
-  GraduationCap,
-  Route,
-  Truck,
-  Receipt,
-  Briefcase,
-  Handshake,
-  BarChart3,
-  CreditCard,
-  Wallet,
-  PlugZap,
-} from "lucide-react";
+import { CalendarDays, ClipboardList, LayoutDashboard, LogOut, MoreHorizontal, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NAV } from "@/components/shell/nav";
 
 const PRIMARY = [
-  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-  { href: "/rosters",   label: "Rosters", icon: Calendar },
-  { href: "/guards",    label: "Staff",   icon: Users },
-  { href: "/sites",     label: "Sites",   icon: Building2 },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/rosters", label: "Schedule", icon: CalendarDays },
+  { href: "/timesheets", label: "Timesheets", icon: ClipboardList },
+  { href: "/guards", label: "Employees", icon: Users },
 ] as const;
 
-const MORE = [
-  { href: "/alarms", label: "Alarm Response", icon: Siren },
-  { href: "/incidents", label: "Incident Reports", icon: FileWarning },
-  { href: "/patrols", label: "Patrol Runs", icon: Route },
-  { href: "/compliance", label: "Licences & Compliance", icon: BadgeCheck },
-  { href: "/timesheets", label: "Timesheets", icon: ClipboardList },
-  { href: "/sms-log",    label: "SMS Log",    icon: MessageSquare },
-  { href: "/training", label: "Training", icon: GraduationCap },
-  { href: "/vehicles", label: "Vehicles & Equipment", icon: Truck },
-  { href: "/invoicing", label: "Invoicing", icon: Receipt },
-  { href: "/payroll", label: "Payroll", icon: Wallet },
-  { href: "/integrations", label: "Integrations", icon: PlugZap },
-  { href: "/clients", label: "Clients", icon: Briefcase },
-  { href: "/subcontractors", label: "Subcontractors", icon: Handshake },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/billing", label: "Billing", icon: CreditCard },
-  { href: "/settings",   label: "Settings",   icon: Settings },
-] as const;
+const MORE = NAV.map((g) => ({ section: g.section, items: g.items.filter((i) => !PRIMARY.some((p) => p.href === i.href)) })).filter((g) => g.items.length);
 
 export function BottomTabs() {
   const pathname = usePathname();
@@ -65,13 +25,13 @@ export function BottomTabs() {
   function isActive(href: string) {
     return pathname === href || pathname.startsWith(href + "/");
   }
-  const moreActive = MORE.some((m) => isActive(m.href));
+  const moreActive = MORE.some((g) => g.items.some((m) => isActive(m.href)));
 
   return (
     <>
       {moreOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/40 md:hidden"
+          className="fixed inset-0 z-50 bg-[rgb(16_24_40/0.36)] md:hidden"
           onClick={() => setMoreOpen(false)}
           aria-hidden
         />
@@ -80,43 +40,45 @@ export function BottomTabs() {
         <div
           role="dialog"
           aria-label="More menu"
-          className="fixed inset-x-0 bottom-0 z-50 md:hidden bg-popover border-t rounded-t-xl pb-safe"
+          className="fixed inset-x-0 bottom-0 z-50 md:hidden bg-popover border-t rounded-t-lg pb-safe"
         >
           <div className="flex items-center justify-between px-4 pt-3 pb-2">
-            <span className="text-base font-semibold">More</span>
+            <span className="text-[15px] font-semibold">Menu</span>
             <button
               onClick={() => setMoreOpen(false)}
-              className="rounded-full p-2 hover:bg-muted"
+              className="rounded-md p-2 hover:bg-muted"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
           <nav className="max-h-[70vh] overflow-y-auto px-2 pb-2">
-            {MORE.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-3 text-base",
-                    active
-                      ? "bg-primary/20 text-foreground font-medium"
-                      : "text-foreground/80 hover:bg-muted/60",
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                  {item.label}
-                </Link>
-              );
-            })}
+            {MORE.map((g) => (
+              <div key={g.section} className="mb-1">
+                <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">{g.section}</div>
+                <div className="grid grid-cols-2 gap-1">
+                  {g.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={cn("flex h-11 items-center gap-2.5 rounded-md px-3 text-[14px]", active ? "bg-primary/[0.08] font-medium text-primary" : "text-foreground hover:bg-muted")}
+                      >
+                        <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
             <button
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className="w-full flex items-center gap-3 rounded-lg px-3 py-3 text-base text-red-700 hover:bg-red-500/10"
+              className="mt-1 flex h-11 w-full items-center gap-2.5 rounded-md px-3 text-[14px] text-destructive hover:bg-destructive/[0.07]"
             >
-              <LogOut className="h-5 w-5" />
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
               Sign out
             </button>
           </nav>
@@ -140,8 +102,8 @@ export function BottomTabs() {
                     active ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-5 w-5", active && "text-cyan")} />
-                  <span className={cn(active && "font-semibold")}>{item.label}</span>
+                  <Icon className={cn("h-5 w-5", active && "text-primary")} strokeWidth={1.75} />
+                  <span className={cn(active && "font-medium")}>{item.label}</span>
                 </Link>
               </li>
             );
@@ -155,8 +117,8 @@ export function BottomTabs() {
                 moreActive ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              <MoreHorizontal className={cn("h-5 w-5", moreActive && "text-cyan")} />
-              <span className={cn(moreActive && "font-semibold")}>More</span>
+              <MoreHorizontal className={cn("h-5 w-5", moreActive && "text-primary")} strokeWidth={1.75} />
+              <span className={cn(moreActive && "font-medium")}>Menu</span>
             </button>
           </li>
         </ul>

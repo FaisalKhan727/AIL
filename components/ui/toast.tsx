@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             role={t.variant === "error" ? "alert" : undefined}
             className={cn(
-              "rounded-md border bg-popover text-popover-foreground shadow-[0_12px_32px_-8px_rgb(0_0_0/0.6)] p-3.5 pr-9 relative animate-in fade-in slide-in-from-bottom-2 duration-200",
+              "rounded-md border bg-popover text-popover-foreground shadow-[0_8px_24px_-8px_rgb(16_24_40/0.18)] p-3.5 pr-9 relative animate-in fade-in slide-in-from-bottom-2 duration-200",
               t.variant === "success" && "border-emerald-500/40",
               t.variant === "error" && "border-red-500/40",
             )}

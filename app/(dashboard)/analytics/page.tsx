@@ -99,7 +99,7 @@ export default function AnalyticsPage() {
       {isLoading && <p className="text-muted-foreground">Loading…</p>}
       {data && t && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-3 xl:grid-cols-6">
             <Stat label="Incidents" value={t.incidents} sub={`${t.openIncidents} still open`} />
             <Stat label="Alarms" value={t.alarms} sub={`${pct(t.falseAlarmPct)} false`} />
             <Stat label="Avg alarm response" value={t.avgResponseMins === null ? "—" : `${t.avgResponseMins} min`} sub={`${pct(t.slaPct)} within target`} />

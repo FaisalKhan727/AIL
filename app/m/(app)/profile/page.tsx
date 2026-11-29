@@ -37,7 +37,7 @@ export default function GuardProfile() {
     <div className="space-y-5">
       <h1 className="font-display text-2xl font-bold">Profile</h1>
 
-      <section className="rounded-[10px] border bg-card p-4">
+      <section className="rounded-lg border bg-card p-4">
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/20 font-semibold ring-1 ring-primary/40">
             {g.firstName[0]}{g.lastName[0]}
@@ -57,7 +57,7 @@ export default function GuardProfile() {
       {data.otherCompanies.length > 0 && (
         <section>
           <div className="eyebrow mb-2">You also work for</div>
-          <ul className="divide-y rounded-[10px] border bg-card">
+          <ul className="divide-y rounded-lg border bg-card">
             {data.otherCompanies.map((c) => (
               <li key={c.guardId} className="flex items-center justify-between gap-3 p-3 text-sm">
                 <span>{c.companyName}</span>
@@ -70,7 +70,7 @@ export default function GuardProfile() {
         </section>
       )}
 
-      <section className="rounded-[10px] border bg-card p-4 text-sm">
+      <section className="rounded-lg border bg-card p-4 text-sm">
         <div className="eyebrow mb-1.5">Add to your home screen</div>
         <p className="text-muted-foreground">
           iPhone: tap Share, then “Add to Home Screen”. Android: open the browser menu and choose “Install app”.

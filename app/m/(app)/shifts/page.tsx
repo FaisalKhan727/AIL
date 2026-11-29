@@ -58,7 +58,7 @@ export default function GuardShifts() {
 
       {isLoading && <p className="text-muted-foreground">Loading…</p>}
       {list && list.length === 0 && (
-        <p className="rounded-[10px] border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
           {tab === "upcoming" ? "Nothing rostered yet." : "No shifts in the last five weeks."}
         </p>
       )}
@@ -67,7 +67,7 @@ export default function GuardShifts() {
         {list?.map((s) => {
           const w = shiftWhen(s);
           return (
-            <li key={s.id} className={cn("rounded-[10px] border bg-card p-3.5", s.status === "PENDING" && "border-warning/40", s.onShift && "border-success/50")}>
+            <li key={s.id} className={cn("rounded-lg border bg-card p-3.5", s.status === "PENDING" && "border-warning/40", s.onShift && "border-success/50")}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-semibold">{w.day}</div>

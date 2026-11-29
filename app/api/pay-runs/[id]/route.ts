@@ -33,6 +33,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!run) return jsonError("not found", 404);
   const draftOnly = ["recalculate", "finalise", "adjust", "remove-adjustment"];
   if (draftOnly.includes(a.action) && run.status !== "DRAFT") return jsonError("This pay run is finalised and can't be changed.", 409);
+  if (a.action === "finalise" && auth.role !== "OWNER") return jsonError("Only an owner can finalise a pay run. Managers can prepare and check it.", 403);
 
   if (a.action === "recalculate") {
     // Re-applies the current pay rules and guard rates; adjustments are kept.

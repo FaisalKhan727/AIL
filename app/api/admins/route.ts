@@ -9,7 +9,7 @@ export async function GET() {
   if ("error" in auth) return auth.error;
   const admins = await prisma.adminUser.findMany({
     where: { companyId: auth.companyId },
-    select: { id: true, email: true, name: true, role: true, createdAt: true },
+    select: { id: true, email: true, name: true, role: true, createdAt: true, disabledAt: true },
     orderBy: { createdAt: "asc" },
   });
   return NextResponse.json(admins);
@@ -18,7 +18,7 @@ export async function GET() {
 const createSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
-  password: z.string().min(8),
+  password: z.string().min(10, "Use at least 10 characters"),
   role: z.enum(["OWNER", "MANAGER"]).default("MANAGER"),
 });
 
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(body);
-  if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const { email, name, password, role: newRole } = parsed.data;
   try {
     const created = await prisma.adminUser.create({
@@ -45,7 +45,8 @@ export async function POST(req: Request) {
     return NextResponse.json(created, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";
-    if (msg.includes("Unique")) return jsonError("email already exists", 409);
-    return jsonError(msg, 500);
+    if (msg.includes("Unique")) return jsonError("An admin with that email already exists.", 409);
+    console.error("[admins] create failed", e);
+    return jsonError("The admin couldn't be created.", 500);
   }
 }

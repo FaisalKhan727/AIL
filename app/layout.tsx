@@ -1,15 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Providers } from "./providers";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 
-// Brand typefaces, pulled from Google Fonts at build time and self-hosted by
-// Next (no layout shift, no third-party request from the browser).
-// IBM Plex: a working typeface built for dense operational screens. The
-// condensed cut carries headings and big numbers.
-const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans" });
-const display = IBM_Plex_Sans_Condensed({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-display" });
-const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
+// Brand typeface: Geist (by Vercel, SIL Open Font Licence), self-hosted from
+// the geist package so there's no third-party request and no layout shift.
+// One family for everything; Geist Mono only for references and codes.
+// globals.css maps --font-sans / --font-display / --font-mono onto these.
 
 export const metadata: Metadata = {
   title: { default: "Vigilo", template: "%s · Vigilo" },
@@ -35,8 +34,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${sans.variable} ${display.variable} ${mono.variable} font-sans antialiased`}>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>

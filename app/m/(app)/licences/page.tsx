@@ -103,14 +103,14 @@ export default function GuardLicences() {
 
       {isLoading && <p className="text-muted-foreground">Loading…</p>}
       {data && data.length === 0 && (
-        <button onClick={openForm} className="w-full rounded-[10px] border border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-muted/30">
+        <button onClick={openForm} className="w-full rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-muted/30">
           Nothing on file yet. Tap to add your security licence.
         </button>
       )}
 
       <ul className="space-y-3">
         {data?.map((l) => (
-          <li key={l.id} className="rounded-[10px] border bg-card p-3.5">
+          <li key={l.id} className="rounded-lg border bg-card p-3.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-medium leading-snug">{l.typeLabel}</div>

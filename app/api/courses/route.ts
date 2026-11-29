@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
-import { enrolMandatory, syncTraining } from "@/lib/server/training";
+import { enrolMandatory, syncTraining, syncTrainingSoon } from "@/lib/server/training";
 import { options } from "./options";
 
 // Courses: the built-in library (installed for the company on first view)
@@ -10,7 +10,7 @@ import { options } from "./options";
 export async function GET() {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  await syncTraining(auth.companyId);
+  await syncTrainingSoon(`co:${auth.companyId}`, () => syncTraining(auth.companyId));
   const rows = await prisma.course.findMany({ where: { companyId: auth.companyId }, include: options.include, orderBy: [{ mandatory: "desc" }, { active: "desc" }, { title: "asc" }] });
   return NextResponse.json(rows);
 }

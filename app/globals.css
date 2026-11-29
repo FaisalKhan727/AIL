@@ -3,41 +3,71 @@
 @tailwind utilities;
 
 /*
- * Vigilo light theme. Tokens are HSL triplets so Tailwind's opacity
- * modifiers (bg-muted/40 etc.) keep working.
+ * Vigilo design tokens. HSL triplets so Tailwind opacity modifiers work.
  *
- *   background #F4F6F9  page            card   #FFFFFF  panels, sidebar
- *   ink        #172133  text            muted  #5A6880  secondary text
- *   accent     #0052EA  actions, focus  cyan   #0A7FB5  links, live state
+ *   background #F7F8FA   surface #FFFFFF   text #171717   secondary #667085
+ *   border     #E4E7EC   accent  #2457D6
+ *   success    #15803D   warning #B45309   error #DC2626
+ *
+ * Status colours are for operational state only (on duty, late, expired),
+ * never decoration. Dark theme mirrors the same roles.
  */
 @layer base {
   :root {
     color-scheme: light;
-    --background: 216 29% 97%;
-    --foreground: 218 38% 14%;
+    --background: 220 20% 97%;
+    --foreground: 0 0% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 218 38% 14%;
+    --card-foreground: 0 0% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 218 38% 14%;
-    --primary: 219 100% 46%;
+    --popover-foreground: 0 0% 9%;
+    --primary: 223 71% 49%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 216 33% 95%;
-    --secondary-foreground: 218 38% 14%;
-    --muted: 216 30% 94%;
-    --muted-foreground: 217 17% 43%;
-    --accent: 216 33% 94%;
-    --accent-foreground: 218 38% 14%;
-    --destructive: 0 74% 50%;
+    --secondary: 220 23% 95%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 220 23% 95%;
+    --muted-foreground: 221 13% 46%;
+    --accent: 220 23% 95%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 216 24% 88%;
-    --input: 216 20% 80%;
-    --ring: 219 100% 50%;
+    --border: 218 17% 91%;
+    --input: 218 15% 84%;
+    --ring: 223 71% 49%;
     --radius: 0.5rem;
 
-    --cyan: 199 90% 37%;
-    --success: 152 69% 31%;
-    --warning: 32 95% 42%;
-    --critical: 352 83% 48%;
+    --cyan: 223 71% 45%;
+    --success: 142 72% 29%;
+    --warning: 26 91% 37%;
+    --critical: 0 72% 51%;
+    --sidebar: 0 0% 100%;
+  }
+  .dark {
+    color-scheme: dark;
+    --background: 225 16% 7%;
+    --foreground: 220 9% 93%;
+    --card: 225 14% 10%;
+    --card-foreground: 220 9% 93%;
+    --popover: 225 14% 11%;
+    --popover-foreground: 220 9% 93%;
+    --primary: 223 83% 63%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 14% 14%;
+    --secondary-foreground: 220 9% 93%;
+    --muted: 222 14% 14%;
+    --muted-foreground: 218 15% 65%;
+    --accent: 222 14% 15%;
+    --accent-foreground: 220 9% 93%;
+    --destructive: 0 72% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 12% 18%;
+    --input: 218 12% 24%;
+    --ring: 223 83% 63%;
+    --cyan: 223 83% 70%;
+    --success: 142 55% 48%;
+    --warning: 32 90% 58%;
+    --critical: 0 80% 62%;
+    --sidebar: 225 16% 8%;
   }
 }
 
@@ -46,12 +76,17 @@
     @apply border-border;
   }
   body {
+    --font-sans: var(--font-geist-sans);
+    --font-display: var(--font-geist-sans);
+    --font-mono: var(--font-geist-mono);
     @apply bg-background text-foreground;
-    font-feature-settings: "ss01" 1, "calt" 1;
+    font-feature-settings: "calt" 1;
+    font-size: 14px;
+    line-height: 1.45;
   }
-  h1, h2 {
+  h1, h2, h3 {
     font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
-    letter-spacing: -0.005em;
+    letter-spacing: -0.011em;
   }
   code {
     font-family: var(--font-mono), ui-monospace, monospace;
@@ -62,31 +97,46 @@
   select option { background-color: hsl(var(--popover)); color: hsl(var(--foreground)); }
   input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--primary)); }
 
-  /* Thin scrollbars: dark track, accent thumb. */
-  * { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / 0.7) hsl(var(--popover)); }
-  ::-webkit-scrollbar { width: 4px; height: 4px; }
-  ::-webkit-scrollbar-track { background: hsl(var(--popover)); }
-  ::-webkit-scrollbar-thumb { background: hsl(var(--primary) / 0.7); border-radius: 2px; }
+  /* Quiet scrollbars. */
+  * { scrollbar-width: thin; scrollbar-color: hsl(var(--input)) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: hsl(var(--input)); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
 }
 
 @layer components {
+  /* Type scale: title 24/600, section 18/600, card 14/600, body 14/400,
+     table 13/400, secondary label 12/500, button 13/500. */
+  .text-title { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.018em; }
+  .text-section { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -0.012em; }
+  .text-cardtitle { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .text-label { font-size: 12px; line-height: 16px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+
+  .kbd {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 5px;
+    border: 1px solid hsl(var(--border)); border-bottom-width: 2px; border-radius: 4px;
+    background: hsl(var(--card)); color: hsl(var(--muted-foreground));
+    font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; line-height: 1; white-space: nowrap;
+  }
+
   .label {
-    @apply text-sm font-medium leading-none;
+    @apply text-[12px] font-medium leading-4 text-foreground;
   }
 
   /* Small-caps section label used across the console. */
   .eyebrow {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
     color: hsl(var(--muted-foreground));
   }
 
-  /* Numbers that line up in columns. */
+  /* Numbers that line up in columns: Geist Mono, sized to sit with 13–14px text. */
   .num {
     font-family: var(--font-mono), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
+    font-size: 0.94em;
+    letter-spacing: -0.02em;
   }
 
   .notice-danger {
@@ -136,7 +186,7 @@
     border-width: 1px;
     border-color: hsl(var(--border));
     background-color: hsl(var(--popover));
-    box-shadow: 0 24px 60px -16px rgb(15 30 60 / 0.28);
+    box-shadow: 0 16px 40px -12px rgb(16 24 40 / 0.18);
     overflow-y: auto;
     inset: 0;
     width: 100%;
@@ -163,8 +213,8 @@
       max-width: 32rem;
       height: auto;
       max-height: 95vh;
-      border-radius: 10px;
-      padding: 1.5rem;
+      border-radius: 8px;
+      padding: 1.25rem;
       scroll-padding-bottom: 0;
     }
   }

@@ -38,6 +38,13 @@ export default function GuardsPage() {
   const [active, setActive] = React.useState<"all" | "true" | "false">("true");
   const [openNew, setOpenNew] = React.useState(false);
   const [openImport, setOpenImport] = React.useState(false);
+  // Deep links from the command palette: /guards?new=1, /guards?import=1
+  React.useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("new")) setOpenNew(true);
+    if (p.get("import")) setOpenImport(true);
+    if (p.get("new") || p.get("import")) window.history.replaceState(null, "", "/guards");
+  }, []);
 
   // Debounce the search box so we're not firing a request on every
   // keystroke — the query only re-runs once typing pauses for 300ms.

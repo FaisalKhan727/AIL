@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { normalisePhone } from "@/lib/phone";
 import { enrolMandatory, installLibrary } from "@/lib/server/training";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
@@ -10,7 +11,10 @@ export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q")?.trim().toLowerCase();
+  const q = searchParams.get("q")?.trim();
+  const ci = (v: string) => ({ contains: v, mode: "insensitive" as const });
+  const phone = q ? normalisePhone(q) : null;
+  const words = q ? q.split(/\s+/) : [];
   const activeFilter = searchParams.get("active");
 
   const guards = await prisma.guard.findMany({
@@ -20,11 +24,14 @@ export async function GET(req: Request) {
       ...(q
         ? {
             OR: [
-              { firstName: { contains: q } },
-              { lastName: { contains: q } },
-              { phone: { contains: q } },
-              { email: { contains: q } },
-              { licenceNumber: { contains: q } },
+              { firstName: ci(q) },
+              { lastName: ci(q) },
+              { phone: { contains: phone ?? q.replace(/\s+/g, "") } },
+              { email: ci(q) },
+              { licenceNumber: ci(q) },
+              { payrollRef: ci(q) },
+              // "Jane Citizen" matches first and last name together
+              ...(words.length === 2 ? [{ AND: [{ firstName: ci(words[0]) }, { lastName: ci(words[1]) }] }] : []),
             ],
           }
         : {}),
@@ -71,6 +78,7 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";
     if (msg.includes("Unique")) return jsonError("phone already exists", 409);
-    return jsonError(msg, 500);
+    console.error("[guards]", e);
+    return jsonError("The change couldn't be saved. Try again, and contact support if it keeps happening.", 500);
   }
 }

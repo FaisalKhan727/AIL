@@ -10,6 +10,7 @@ export async function GET(req: Request) {
   const back = (q: string) => NextResponse.redirect(new URL(`/integrations?${q}`, process.env.PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || url.origin));
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  if (auth.role !== "OWNER") return back(`error=${encodeURIComponent("Only an owner can connect accounting software.")}`);
 
   const state = url.searchParams.get("state") ?? "";
   const cookieState = cookies().get("xero_state")?.value ?? "";

@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { useSession } from "next-auth/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,7 +19,7 @@ interface SettingsResp {
   sms: { configured: boolean; twilioSidMasked: string; twilioFromNumber: string };
   compliance?: { nswApi: boolean; reminderJob: boolean };
 }
-interface Admin { id: string; email: string; name: string; role: string; createdAt: string; }
+interface Admin { id: string; email: string; name: string; role: string; createdAt: string; disabledAt: string | null }
 
 const KEYS = [
   { key: "company_name", label: "Company name", type: "text" },
@@ -46,7 +47,19 @@ export default function SettingsPage() {
       toast({ title: "Settings saved", variant: "success" });
       qc.invalidateQueries({ queryKey: ["settings"] });
     } catch (e: unknown) {
-      toast({ title: "Failed", description: e instanceof Error ? e.message : "", variant: "error" });
+      toast({ title: "That didn't work", description: e instanceof Error ? e.message : "", variant: "error" });
+    }
+  }
+
+  const { data: session } = useSession();
+  const isOwner = session?.user?.role === "OWNER";
+  async function updateAdmin(a: Admin, body: Record<string, unknown>, ok: string, okDesc?: string) {
+    try {
+      await api(`/api/admins/${a.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      toast({ title: ok, description: okDesc, variant: "success" });
+      qc.invalidateQueries({ queryKey: ["admins"] });
+    } catch (e: unknown) {
+      toast({ title: "That didn't work", description: e instanceof Error ? e.message : "", variant: "error" });
     }
   }
 
@@ -57,7 +70,7 @@ export default function SettingsPage() {
       toast({ title: "Admin created", variant: "success" });
       qc.invalidateQueries({ queryKey: ["admins"] });
     } catch (e: unknown) {
-      toast({ title: "Failed", description: e instanceof Error ? e.message : "", variant: "error" });
+      toast({ title: "That didn't work", description: e instanceof Error ? e.message : "", variant: "error" });
     }
   }
 
@@ -175,17 +188,29 @@ export default function SettingsPage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>Admin users</CardTitle><CardDescription>Only OWNER role can create new admins.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Admin users</CardTitle><CardDescription>Owners can add admins, change roles, reset passwords and disable access. Each change signs that person out.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
             <Table>
-              <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Name</TableHead><TableHead>Role</TableHead><TableHead>Created</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Name</TableHead><TableHead>Role</TableHead><TableHead>Added</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
               <TableBody>
                 {admins.map((a) => (
-                  <TableRow key={a.id}>
-                    <TableCell className="font-mono">{a.email}</TableCell>
+                  <TableRow key={a.id} className={a.disabledAt ? "text-muted-foreground" : undefined}>
+                    <TableCell>{a.email}</TableCell>
                     <TableCell>{a.name}</TableCell>
-                    <TableCell><Badge className={a.role === "OWNER" ? "bg-amber-500/15 text-amber-700 border-amber-500/40" : "bg-muted text-muted-foreground border-border"}>{a.role}</Badge></TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{new Date(a.createdAt).toISOString().slice(0, 10)}</TableCell>
+                    <TableCell>
+                      <Badge className="border-border bg-muted text-foreground">{a.role === "OWNER" ? "Owner" : "Manager"}</Badge>
+                      {a.disabledAt && <Badge className="ml-1.5 border-destructive/25 bg-destructive/[0.07] text-destructive">Disabled</Badge>}
+                    </TableCell>
+                    <TableCell className="num text-muted-foreground">{new Date(a.createdAt).toLocaleDateString("en-AU")}</TableCell>
+                    <TableCell className="text-right">
+                      {isOwner && a.id !== session?.user?.id && (
+                        <span className="inline-flex gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => updateAdmin(a, { role: a.role === "OWNER" ? "MANAGER" : "OWNER" }, a.role === "OWNER" ? "Changed to manager" : "Made an owner")}>{a.role === "OWNER" ? "Make manager" : "Make owner"}</Button>
+                          <Button size="sm" variant="ghost" onClick={() => { const p = window.prompt(`New password for ${a.name} (at least 10 characters)`); if (p) updateAdmin(a, { password: p }, "Password reset", "They've been signed out everywhere."); }}>Reset password</Button>
+                          <Button size="sm" variant="ghost" className={a.disabledAt ? "" : "text-destructive"} onClick={() => updateAdmin(a, { disabled: !a.disabledAt }, a.disabledAt ? "Access restored" : "Access disabled")}>{a.disabledAt ? "Enable" : "Disable"}</Button>
+                        </span>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -194,10 +219,10 @@ export default function SettingsPage() {
             <div className="border-t pt-4 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <div className="space-y-1"><Label>Email</Label><Input type="email" value={newAdmin.email} onChange={(e) => setNewAdmin((x) => ({ ...x, email: e.target.value }))} /></div>
               <div className="space-y-1"><Label>Name</Label><Input value={newAdmin.name} onChange={(e) => setNewAdmin((x) => ({ ...x, name: e.target.value }))} /></div>
-              <div className="space-y-1"><Label>Password (8+)</Label><Input type="password" value={newAdmin.password} onChange={(e) => setNewAdmin((x) => ({ ...x, password: e.target.value }))} /></div>
+              <div className="space-y-1"><Label>Password (10+)</Label><Input type="password" value={newAdmin.password} onChange={(e) => setNewAdmin((x) => ({ ...x, password: e.target.value }))} /></div>
               <div className="space-y-1"><Label>Role</Label>
                 <Select value={newAdmin.role} onChange={(e) => setNewAdmin((x) => ({ ...x, role: e.target.value }))}>
-                  <option value="MANAGER">MANAGER</option><option value="OWNER">OWNER</option>
+                  <option value="MANAGER">Manager</option><option value="OWNER">Owner</option>
                 </Select>
               </div>
               <Button onClick={createAdmin}>Add admin</Button>

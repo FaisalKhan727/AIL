@@ -93,7 +93,7 @@ export default function AlarmsPage() {
           <div className="space-y-3">
             {active.isLoading && <p className="text-muted-foreground">Loading…</p>}
             {data && queue.length === 0 && (
-              <div className="rounded-[10px] border border-dashed p-10 text-center text-sm text-muted-foreground">
+              <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
                 No active alarms. Use “Log alarm” when a monitoring centre or site calls one in.
               </div>
             )}
@@ -103,7 +103,7 @@ export default function AlarmsPage() {
               const view = open[a.id];
               const toggle = (v: "timeline" | "sop") => setOpen((o) => ({ ...o, [a.id]: o[a.id] === v ? undefined : v }));
               return (
-                <article key={a.id} className={cn("rounded-[10px] border bg-card", a.priority === "CRITICAL" && a.status === "UNASSIGNED" && "alarm-critical")}>
+                <article key={a.id} className={cn("rounded-lg border bg-card", a.priority === "CRITICAL" && a.status === "UNASSIGNED" && "alarm-critical")}>
                   <div className="p-3.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill status={a.priority} />
@@ -440,7 +440,7 @@ function History({ alarms, loading }: { alarms: Alarm[]; loading: boolean }) {
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="Alarms closed" value={rows.length} />
         <Stat label="Avg response" value={attended.length ? `${(attended.reduce((a, b) => a + b, 0) / attended.length).toFixed(1)} min` : "—"} sub="Trigger to guard on scene" />
         <Stat label="False alarms" value={rows.length ? `${Math.round(((rows.length - genuine.length) / rows.length) * 100)}%` : "—"} />

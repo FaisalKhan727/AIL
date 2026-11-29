@@ -65,7 +65,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     return NextResponse.json(guard);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "update failed";
-    return jsonError(msg, 500);
+    console.error("[guards]", e);
+    return jsonError("The change couldn't be saved. Try again, and contact support if it keeps happening.", 500);
   }
 }
 
@@ -86,6 +87,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     return NextResponse.json({ ok: true, hardDeleted: false, shiftCount });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "delete failed";
-    return jsonError(msg, 500);
+    console.error("[guards]", e);
+    return jsonError("The change couldn't be saved. Try again, and contact support if it keeps happening.", 500);
   }
 }

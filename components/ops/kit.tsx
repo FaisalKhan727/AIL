@@ -13,17 +13,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
+import { ErrorState, Skeleton } from "@/components/ui/states";
 
 export type Tone = "green" | "amber" | "red" | "crit" | "blue" | "grey" | "cyan" | "purple";
 
 const TONE: Record<Tone, string> = {
-  green: "bg-emerald-500/15 text-emerald-700 border-emerald-500/40",
-  amber: "bg-amber-500/15 text-amber-700 border-amber-500/40",
-  red: "bg-red-500/15 text-red-700 border-red-500/40",
-  crit: "bg-red-600 text-white border-red-600",
-  blue: "bg-sky-500/15 text-sky-700 border-sky-500/40",
-  cyan: "bg-cyan/15 text-cyan border-cyan/40",
-  purple: "bg-purple-500/15 text-purple-700 border-purple-500/40",
+  green: "bg-success/[0.08] text-success border-success/25",
+  amber: "bg-warning/[0.08] text-warning border-warning/25",
+  red: "bg-destructive/[0.07] text-destructive border-destructive/25",
+  crit: "bg-destructive text-white border-destructive",
+  blue: "bg-primary/[0.07] text-primary border-primary/20",
+  cyan: "bg-primary/[0.07] text-primary border-primary/20",
+  purple: "bg-muted text-foreground border-border",
   grey: "bg-muted text-muted-foreground border-border",
 };
 
@@ -46,7 +47,8 @@ export function Pill({ tone, children, className }: { tone: Tone; children: Reac
 }
 
 export function StatusPill({ status, className }: { status: string; className?: string }) {
-  return <Pill tone={STATUS_TONE[status] ?? "grey"} className={className}>{status.replace(/_/g, " ")}</Pill>;
+  const label = status.replace(/_/g, " ").toLowerCase();
+  return <Pill tone={STATUS_TONE[status] ?? "grey"} className={className}>{label.charAt(0).toUpperCase() + label.slice(1)}</Pill>;
 }
 
 export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
@@ -59,12 +61,12 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key:
           aria-selected={value === t.key}
           onClick={() => onChange(t.key)}
           className={cn(
-            "-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm",
+            "-mb-px flex h-9 items-center gap-1.5 border-b-2 px-2.5 text-[13px] transition-colors duration-150",
             value === t.key ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
           {t.label}
-          {t.count !== undefined && <span className="num rounded bg-muted px-1.5 text-[10.5px] leading-4 text-muted-foreground">{t.count}</span>}
+          {t.count !== undefined && <span className="num rounded bg-muted px-1 text-[11px] leading-4 text-muted-foreground">{t.count}</span>}
         </button>
       ))}
     </div>
@@ -73,29 +75,44 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key:
 
 export function Stat({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: string; tone?: string }) {
   return (
-    <div className="rounded-[10px] border bg-card p-3.5">
-      <div className="eyebrow truncate">{label}</div>
-      <div className={cn("num font-display mt-1.5 text-2xl font-bold leading-none", tone)}>{value}</div>
-      {sub && <div className="mt-1.5 truncate text-xs text-muted-foreground">{sub}</div>}
+    <div className="min-w-0 bg-card px-4 py-3">
+      <div className="truncate text-[12px] font-medium text-muted-foreground">{label}</div>
+      <div className={cn("mt-1 text-[20px] font-semibold leading-7 tracking-tight tabular-nums", tone)}>{value}</div>
+      {sub && <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
 export interface Col<T> { h: string; c: (row: T) => React.ReactNode; className?: string }
 
-export function DataTable<T extends { id: string }>({ cols, rows, empty, onRow, pageSize = 15 }: { cols: Col<T>[]; rows: T[]; empty: string; onRow?: (row: T) => void; pageSize?: number }) {
+export function DataTable<T extends { id: string }>({ cols, rows, empty, onRow, pageSize = 15, loading, error, onRetry }: {
+  cols: Col<T>[]; rows: T[]; empty: string; onRow?: (row: T) => void; pageSize?: number;
+  /** Show skeleton rows instead of the empty message while the first load runs. */
+  loading?: boolean;
+  /** The request failed: show an error with a retry instead of "nothing here". */
+  error?: boolean;
+  onRetry?: () => void;
+}) {
   const [page, setPage] = React.useState(0);
+  if (error) return <ErrorState onRetry={onRetry} />;
+  if (loading && rows.length === 0) return <Skeleton rows={6} />;
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages - 1);
   const view = rows.slice(current * pageSize, current * pageSize + pageSize);
   return (
-    <div className="overflow-hidden rounded-[10px] border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
       <Table>
         <TableHeader><TableRow>{cols.map((c) => <TableHead key={c.h} className={c.className}>{c.h}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
           {view.length === 0 && <TableRow><TableCell colSpan={cols.length} className="py-10 text-center text-muted-foreground">{empty}</TableCell></TableRow>}
           {view.map((r) => (
-            <TableRow key={r.id} className={onRow ? "cursor-pointer" : undefined} onClick={onRow ? () => onRow(r) : undefined}>
+            <TableRow
+              key={r.id}
+              className={onRow ? "cursor-pointer focus-visible:bg-muted focus-visible:outline-none" : undefined}
+              onClick={onRow ? () => onRow(r) : undefined}
+              tabIndex={onRow ? 0 : undefined}
+              onKeyDown={onRow ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) onRow(r); } : undefined}
+            >
               {cols.map((c) => <TableCell key={c.h} className={c.className}>{c.c(r)}</TableCell>)}
             </TableRow>
           ))}
@@ -302,7 +319,7 @@ export function BarList({ data, unit = "", empty = "No data in this period." }: 
 
 export function Panel({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-[10px] border bg-card", className)}>
+    <section className={cn("rounded-lg border bg-card", className)}>
       <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="!font-sans text-[13px] font-semibold !tracking-normal">{title}</h2>
         {action}
