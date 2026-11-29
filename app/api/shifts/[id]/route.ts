@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { shiftUpdateSchema } from "@/lib/validators";
+import { conflictGate } from "@/lib/server/conflicts";
+import { logChanges } from "@/lib/server/shift-history";
+import { actorName } from "@/lib/server/crud";
 
 async function ensureShiftInCompany(id: string, companyId: string) {
   return prisma.shift.findFirst({
@@ -35,6 +38,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   // A different guard hasn't seen or accepted this shift: reset it to awaiting
   // confirmation so it's sent to them on the next publish.
   const reassigned = data.guardId !== undefined && data.guardId !== cur.guardId;
+  const finalGuard = data.guardId !== undefined ? data.guardId ?? null : cur.guardId;
+  const finalSite = data.siteId ?? cur.siteId;
+  const gate = await conflictGate(auth.companyId, [{ id: cur.id, guardId: finalGuard, siteId: finalSite, start, end, breakMins: cur.breakMins }], data.complianceOverride ?? null);
+  if (gate.error) return jsonError(gate.needsOverride ? `${gate.error} Add an override reason to roster anyway.` : gate.error, 409, { conflicts: gate.results.flat() });
 
   const shift = await prisma.shift.update({
     where: { id: params.id },
@@ -42,6 +49,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       ...(reassigned ? { status: "PENDING", publishedAt: null, confirmedAt: null, rejectedAt: null, rejectionReason: null } : {}),
       guardId: data.guardId,
       siteId: data.siteId,
+      ...(gate.licenceOverridden ? { notes: `${data.notes ?? cur.notes ?? ""}\n[Licence override by ${actorName(auth)}: ${data.complianceOverride}]`.trim() } : {}),
       startAt: data.startAt ? new Date(data.startAt) : undefined,
       endAt: data.endAt ? new Date(data.endAt) : undefined,
       role: data.role,
@@ -51,7 +59,15 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       workedEnd: data.workedEnd ? new Date(data.workedEnd) : undefined,
     },
   });
-  return NextResponse.json(shift);
+  const moved = shift.startAt.getTime() !== cur.startAt.getTime() || shift.endAt.getTime() !== cur.endAt.getTime() || shift.siteId !== cur.siteId;
+  await logChanges(auth.companyId, actorName(auth), [{
+    shiftId: shift.id, rosterId: shift.rosterId,
+    action: reassigned ? (finalGuard ? "ASSIGN" : "UNASSIGN") : moved ? "MOVE" : "EDIT",
+    summary: reassigned ? (finalGuard ? "Assigned to a different employee" : "Made an open shift") : moved ? "Times or location changed" : "Details changed",
+    before: { guardId: cur.guardId, siteId: cur.siteId, start: cur.startAt, end: cur.endAt },
+    after: { guardId: shift.guardId, siteId: shift.siteId, start: shift.startAt, end: shift.endAt },
+  }]);
+  return NextResponse.json({ ...shift, warnings: gate.warnings });
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
@@ -61,5 +77,6 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (!cur) return jsonError("not found", 404);
   if (cur.payRunId || cur.invoiceId || cur.clockInAt || cur.tsStatus === "APPROVED") return jsonError("This shift has been worked, so it's kept for the timesheet and pay records. Cancel it instead if it shouldn't count.", 409);
   await prisma.shift.delete({ where: { id: params.id } });
+  await logChanges(auth.companyId, actorName(auth), [{ rosterId: cur.rosterId, action: "DELETE", summary: "Shift deleted", before: { guardId: cur.guardId, siteId: cur.siteId, start: cur.startAt, end: cur.endAt } }]);
   return NextResponse.json({ ok: true });
 }

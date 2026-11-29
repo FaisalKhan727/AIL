@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { dispatchRosterSms } from "@/lib/sms/dispatch";
+import { checkShifts } from "@/lib/server/conflicts";
+import { logChanges } from "@/lib/server/shift-history";
+import { actorName } from "@/lib/server/crud";
 
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
@@ -52,10 +55,20 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     return jsonError("cannot publish: overlapping shifts detected", 400, { conflicts });
   }
 
+  // Never publish with unresolved mandatory conflicts (leave, double-booking
+  // across rosters, site licence requirements, licence blocks without a
+  // recorded override). Warnings don't stop publishing.
+  const results = await checkShifts(auth.companyId, dispatchable.map((s) => ({ id: s.id, guardId: s.guardId, siteId: s.siteId, start: s.startAt, end: s.endAt, breakMins: s.breakMins })));
+  const blocking = results.flatMap((r, i) => r.filter((c) => c.severity === "block" && !(c.code === "LICENCE" && (dispatchable[i].notes ?? "").includes("[Licence override"))).map((c) => ({ shiftId: dispatchable[i].id, ...c })));
+  if (blocking.length > 0) {
+    return jsonError(`Can't publish yet: ${blocking.length} problem${blocking.length === 1 ? "" : "s"} to resolve. ${Array.from(new Set(blocking.map((b) => b.message))).slice(0, 3).join(" ")}`, 409, { conflicts: blocking });
+  }
+
   await prisma.roster.update({
     where: { id: params.id },
     data: { status: "PUBLISHED", publishedAt: new Date() },
   });
+  await logChanges(auth.companyId, actorName(auth), [{ rosterId: roster.id, action: "PUBLISH", summary: `Published ${dispatchable.length} shift${dispatchable.length === 1 ? "" : "s"}` }]);
 
   // "Publish all" sends only to shifts that have not been sent yet.
   const dispatched = await dispatchRosterSms(params.id, { onlyUnpublished: true });

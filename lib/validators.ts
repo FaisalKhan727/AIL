@@ -62,7 +62,11 @@ export const recurrenceSchema = z.object({
 
 export const shiftCreateSchema = z.object({
   rosterId: z.string().min(1),
-  guardId: z.string().min(1),
+  // Leave out (or null) for an open shift that staff can claim.
+  guardId: z.string().min(1).nullish(),
+  templateId: z.string().min(1).nullish(),
+  // Open shifts: how many identical shifts to create.
+  headcount: z.coerce.number().int().min(1).max(50).optional(),
   siteId: z.string().min(1),
   startAt: z.string().min(1),
   endAt: z.string().min(1),

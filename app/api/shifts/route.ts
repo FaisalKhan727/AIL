@@ -5,7 +5,9 @@ import { jsonError, requireAdmin } from "@/lib/api";
 import { shiftCreateSchema, shiftBatchCreateSchema } from "@/lib/validators";
 import { generateConfirmCode } from "@/lib/codes";
 import { APP_TZ } from "@/lib/date";
-import { guardCompliance } from "@/lib/licences";
+import { conflictGate } from "@/lib/server/conflicts";
+import { logChanges } from "@/lib/server/shift-history";
+import { actorName } from "@/lib/server/crud";
 
 const DAY_MS = 86_400_000;
 const DOW_INDEX: Record<string, number> = {
@@ -112,17 +114,23 @@ export async function POST(req: Request) {
   });
   if (!siteOk) return jsonError("site not in this company", 400);
 
-  const guardIds = isBatch
+  const single = data as { guardId?: string | null; headcount?: number; templateId?: string | null };
+  // An open shift (no guard) can be created several times over for headcount.
+  const guardIds: (string | null)[] = isBatch
     ? (data as { guardIds: string[] }).guardIds
-    : [(data as { guardId: string }).guardId];
+    : single.guardId ? [single.guardId] : Array(single.headcount ?? 1).fill(null);
 
-  const dedupedGuardIds = Array.from(new Set(guardIds));
+  const dedupedGuardIds = guardIds.every((g) => g === null) ? guardIds : Array.from(new Set(guardIds));
+  const named = dedupedGuardIds.filter((g): g is string => Boolean(g));
   const guards = await prisma.guard.findMany({
-    where: { id: { in: dedupedGuardIds }, companyId: auth.companyId },
+    where: { id: { in: named }, companyId: auth.companyId },
   });
-  if (guards.length !== dedupedGuardIds.length) {
+  if (guards.length !== named.length) {
     return jsonError("one or more guards are not in this company", 400);
   }
+  const templateId = !isBatch && single.templateId
+    ? (await prisma.shiftTemplate.findFirst({ where: { id: single.templateId, site: { companyId: auth.companyId } }, select: { id: true } }))?.id ?? null
+    : null;
 
   const recurrence = !isBatch ? (data as { recurrence?: { daysOfWeek: string[]; untilDate: string } }).recurrence : undefined;
   let occurrences: { startAt: Date; endAt: Date }[] = [{ startAt: baseStart, endAt: baseEnd }];
@@ -140,41 +148,20 @@ export async function POST(req: Request) {
     }
   }
 
-  // Licence gate. Companies that switch on `compliance_block` can't roster a
-  // guard who has no current, verified security licence on the shift date
-  // unless the admin records why.
-  const blockRow = await prisma.setting.findUnique({
-    where: { companyId_key: { companyId: auth.companyId, key: "compliance_block" } },
-  });
-  const override = (data as { complianceOverride?: string }).complianceOverride?.trim();
+  // One conflict check for every new shift: double-booking, leave, site and
+  // licence requirements block; short rest, overtime, availability warn.
+  // Licence blocks can be overridden with a reason, which is kept on the shift.
+  const override = (data as { complianceOverride?: string }).complianceOverride?.trim() || null;
   let notes = data.notes;
-  if (blockRow?.value === "true") {
-    const licences = await prisma.licence.findMany({
-      where: { guardId: { in: dedupedGuardIds } },
-      select: { guardId: true, type: true, expiryDate: true, verification: true },
-    });
-    const problems: string[] = [];
-    for (const g of guards) {
-      const own = licences.filter((l) => l.guardId === g.id);
-      for (const occ of occurrences) {
-        const result = guardCompliance(own, occ.startAt);
-        if (result.level === "block") {
-          const why = result.issues.find((i) => i.severity === "block")?.message ?? "Not compliant";
-          problems.push(`${g.firstName} ${g.lastName}: ${why}`);
-          break;
-        }
-      }
-    }
-    if (problems.length > 0) {
-      if (!override) {
-        return jsonError(`Licence check failed — ${problems.join("; ")}. Add an override reason to roster anyway.`, 409, { compliance: problems });
-      }
-      const stamp = `[Licence override by ${auth.session.user.name || "admin"}: ${override}]`;
-      notes = notes ? `${notes}\n${stamp}` : stamp;
-    }
+  const placed = dedupedGuardIds.flatMap((guardId) => occurrences.map((o) => ({ guardId, siteId: data.siteId, start: o.startAt, end: o.endAt })));
+  const gate = await conflictGate(auth.companyId, placed, override);
+  if (gate.error) return jsonError(gate.needsOverride ? `${gate.error} Add an override reason to roster anyway.` : gate.error, 409, { conflicts: gate.results.flat() });
+  if (gate.licenceOverridden) {
+    const stamp = `[Licence override by ${auth.session.user.name || "admin"}: ${override}]`;
+    notes = notes ? `${notes}\n${stamp}` : stamp;
   }
 
-  const createdShifts: { id: string; guardId: string; startAt: Date; endAt: Date }[] = [];
+  const createdShifts: { id: string; guardId: string | null; startAt: Date; endAt: Date }[] = [];
 
   for (const guardId of dedupedGuardIds) {
     for (const occ of occurrences) {
@@ -185,6 +172,7 @@ export async function POST(req: Request) {
           companyId: auth.companyId,
           guardId,
           siteId: data.siteId,
+          templateId,
           startAt: occ.startAt,
           endAt: occ.endAt,
           role: data.role,
@@ -196,8 +184,13 @@ export async function POST(req: Request) {
     }
   }
 
+  await logChanges(auth.companyId, actorName(auth), createdShifts.map((s) => ({
+    shiftId: s.id, rosterId: data.rosterId, action: "CREATE",
+    summary: `${s.guardId ? guards.find((g) => g.id === s.guardId)?.firstName ?? "Shift" : "Open shift"} at ${siteOk.name}`,
+    after: { guardId: s.guardId, start: s.startAt, end: s.endAt },
+  })));
   return NextResponse.json(
-    { count: createdShifts.length, shifts: createdShifts },
+    { count: createdShifts.length, shifts: createdShifts, warnings: gate.warnings },
     { status: 201 },
   );
 }
