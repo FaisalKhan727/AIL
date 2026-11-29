@@ -47,11 +47,11 @@ interface Roster {
 function statusCellClass(s: Shift): string {
   switch (s.status) {
     case "CONFIRMED":
-      return "bg-emerald-500/10 border-emerald-500/40";
+      return "bg-success/[0.08] border-success/25";
     case "WORKED":
-      return "bg-emerald-500/15 border-emerald-500";
+      return "bg-success/[0.08] border-emerald-500";
     case "REJECTED":
-      return "bg-red-500/10 border-red-500/40";
+      return "bg-destructive/[0.07] border-destructive/25";
     case "NO_SHOW":
       return "bg-rose-500/25 border-rose-500";
     case "CANCELLED":
@@ -59,7 +59,7 @@ function statusCellClass(s: Shift): string {
     case "PENDING":
       return s.publishedAt
         ? "bg-blue-500/10 border-blue-500/40"  // sent, awaiting reply
-        : "bg-amber-500/10 border-amber-500/40"; // unsent
+        : "bg-warning/[0.08] border-warning/25"; // unsent
     default:
       return "bg-muted border-border";
   }
@@ -319,9 +319,9 @@ export default function RosterBuilderPage() {
       />
 
       {conflicts.size > 0 && (
-        <Card className="mb-4 border-amber-500/40 bg-amber-500/10">
+        <Card className="mb-4 border-warning/25 bg-warning/[0.08]">
           <CardContent className="pt-6 flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-amber-700" />
+            <AlertTriangle className="h-4 w-4 text-warning" />
             <span><strong>{conflicts.size / 2}</strong> overlapping shift pair(s) detected. Resolve before publishing.</span>
           </CardContent>
         </Card>
@@ -421,7 +421,7 @@ export default function RosterBuilderPage() {
                                   aria-label={s.publishedAt ? "Resend SMS" : "Publish shift"}
                                   className={cn(
                                     "absolute top-1 right-1 rounded p-0.5 hover:bg-black/5",
-                                    s.publishedAt ? "text-emerald-700" : "text-blue-700",
+                                    s.publishedAt ? "text-success" : "text-blue-700",
                                   )}
                                 >
                                   {s.publishedAt

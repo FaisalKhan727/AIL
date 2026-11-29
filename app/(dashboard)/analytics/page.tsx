@@ -77,7 +77,7 @@ export default function AnalyticsPage() {
   return (
     <>
       <PageHeader
-        title="Analytics & Reports"
+        title="Reports"
         description="How the operation performed over the period, drawn from live records."
         actions={
           <>

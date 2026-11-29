@@ -3,11 +3,11 @@ import { STATUS_LABEL, type LicenceStatus } from "@/lib/licences";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<LicenceStatus, string> = {
-  VALID: "bg-emerald-500/15 text-emerald-700 border-emerald-500/40",
-  EXPIRING: "bg-amber-500/15 text-amber-700 border-amber-500/40",
-  URGENT: "bg-red-500/15 text-red-700 border-red-500/40",
+  VALID: "bg-success/[0.08] text-success border-success/25",
+  EXPIRING: "bg-warning/[0.08] text-warning border-warning/25",
+  URGENT: "bg-destructive/[0.07] text-destructive border-destructive/25",
   EXPIRED: "bg-red-600 text-white border-red-600",
-  UNVERIFIED: "bg-sky-500/15 text-sky-700 border-sky-500/40",
+  UNVERIFIED: "bg-primary/[0.07] text-primary border-primary/20",
   REJECTED: "bg-muted text-muted-foreground border-border line-through",
 };
 

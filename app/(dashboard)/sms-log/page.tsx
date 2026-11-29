@@ -47,7 +47,7 @@ export default function SmsLogPage() {
 
   return (
     <>
-      <PageHeader title="SMS Log" description={`${filtered.length} message${filtered.length === 1 ? "" : "s"} (live updates every 5s)`} />
+      <PageHeader title="SMS log" description={`${filtered.length} message${filtered.length === 1 ? "" : "s"} (live updates every 5s)`} />
       <Card className="mb-4"><CardContent className="pt-6 flex flex-col sm:flex-row gap-3">
         <Input placeholder="Search body, phone, guard…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-md" />
         <Select value={direction} onChange={(e) => setDirection(e.target.value as "" | "OUTBOUND" | "INBOUND")} className="max-w-[180px]">
@@ -78,10 +78,10 @@ export default function SmsLogPage() {
                 <TableCell className="max-w-md whitespace-pre-wrap text-xs">{l.body}</TableCell>
                 <TableCell>
                   {l.status === "mock"
-                    ? <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/40">MOCK</Badge>
+                    ? <Badge className="bg-warning/[0.08] text-warning border-warning/25">MOCK</Badge>
                     : l.status === "received"
                       ? <Badge className="bg-muted text-muted-foreground border-border">RX</Badge>
-                      : <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/40">LIVE</Badge>}
+                      : <Badge className="bg-success/[0.08] text-success border-success/25">LIVE</Badge>}
                 </TableCell>
               </TableRow>
             ))}

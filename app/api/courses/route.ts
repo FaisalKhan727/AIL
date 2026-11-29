@@ -10,7 +10,11 @@ import { options } from "./options";
 export async function GET() {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  await syncTrainingSoon(`co:${auth.companyId}`, () => syncTraining(auth.companyId));
+  // Always install the library if this company has none of it yet; otherwise
+  // re-sync at most every few minutes.
+  const hasLibrary = await prisma.course.count({ where: { companyId: auth.companyId, libraryKey: { not: null } } });
+  if (!hasLibrary) await syncTraining(auth.companyId);
+  else await syncTrainingSoon(`co:${auth.companyId}`, () => syncTraining(auth.companyId));
   const rows = await prisma.course.findMany({ where: { companyId: auth.companyId }, include: options.include, orderBy: [{ mandatory: "desc" }, { active: "desc" }, { title: "asc" }] });
   return NextResponse.json(rows);
 }

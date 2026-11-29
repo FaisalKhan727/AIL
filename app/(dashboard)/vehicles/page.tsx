@@ -33,7 +33,7 @@ const VEHICLE_FIELDS: Field[] = [
 const dueTone = (iso: string | null) => {
   if (!iso) return "";
   const days = (+new Date(iso) - Date.now()) / 86_400_000;
-  return days < 0 ? "text-red-700" : days < 30 ? "text-amber-700" : "";
+  return days < 0 ? "text-destructive" : days < 30 ? "text-warning" : "";
 };
 
 export default function VehiclesPage() {
@@ -56,7 +56,7 @@ export default function VehiclesPage() {
   };
   const del = (onClick: () => void) => (
     <span className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-      <Button size="sm" variant="ghost" className="px-2 text-red-700" aria-label="Delete" onClick={onClick}><Trash2 className="h-3.5 w-3.5" /></Button>
+      <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label="Delete" onClick={onClick}><Trash2 className="h-3.5 w-3.5" /></Button>
     </span>
   );
 
@@ -94,16 +94,16 @@ export default function VehiclesPage() {
   return (
     <>
       <PageHeader
-        title="Vehicles & Equipment"
+        title="Vehicles"
         description="The patrol fleet, the checks guards do before taking a vehicle out, and issued equipment."
         actions={tab === "equipment"
           ? <Button onClick={() => { setEEdit(undefined); setEOpen(true); }}><Plus className="h-4 w-4" /> Add equipment</Button>
           : <Button onClick={() => { setVEdit(undefined); setVOpen(true); }}><Plus className="h-4 w-4" /> Add vehicle</Button>}
       />
       <Tabs value={tab} onChange={setTab} tabs={[{ key: "fleet", label: "Fleet", count: vehicles.data?.length }, { key: "checks", label: "Vehicle checks" }, { key: "equipment", label: "Equipment", count: equipment.data?.length }]} />
-      {tab === "fleet" && <DataTable cols={vCols} rows={vehicles.data ?? []} onRow={(v) => { setVEdit(v); setVOpen(true); }} empty="No vehicles yet." />}
-      {tab === "checks" && <DataTable cols={cCols} rows={checks.data ?? []} empty="No checks submitted yet. Guards complete one in the app before starting a patrol run that has a vehicle." />}
-      {tab === "equipment" && <DataTable cols={eCols} rows={equipment.data ?? []} onRow={(e) => { setEEdit(e); setEOpen(true); }} empty="No equipment recorded yet." />}
+      {tab === "fleet" && <DataTable cols={vCols} rows={vehicles.data ?? []} loading={vehicles.isLoading} error={vehicles.isError} onRetry={() => vehicles.refetch()} onRow={(v) => { setVEdit(v); setVOpen(true); }} empty="No vehicles yet." />}
+      {tab === "checks" && <DataTable cols={cCols} rows={checks.data ?? []} loading={checks.isLoading} error={checks.isError} onRetry={() => checks.refetch()} empty="No checks submitted yet. Guards complete one in the app before starting a patrol run that has a vehicle." />}
+      {tab === "equipment" && <DataTable cols={eCols} rows={equipment.data ?? []} loading={equipment.isLoading} error={equipment.isError} onRetry={() => equipment.refetch()} onRow={(e) => { setEEdit(e); setEOpen(true); }} empty="No equipment recorded yet." />}
 
       <ResourceDialog open={vOpen} onOpenChange={setVOpen} title={vEdit ? `Edit ${vEdit.code}` : "Add vehicle"} endpoint="/api/vehicles" fields={VEHICLE_FIELDS}
         initial={vEdit as unknown as Record<string, unknown> | undefined} onSaved={() => { qc.invalidateQueries({ queryKey: ["vehicles"] }); }} />

@@ -61,7 +61,7 @@ function Stat({ label, value, tone, active, onClick }: { label: string; value: n
       )}
     >
       <div className="eyebrow truncate">{label}</div>
-      <div className={cn("num font-display mt-1.5 text-2xl font-bold leading-none", value > 0 && tone)}>{value}</div>
+      <div className={cn("mt-1 text-[20px] font-semibold leading-7 tabular-nums", value > 0 && tone)}>{value}</div>
     </button>
   );
 }
@@ -145,7 +145,7 @@ export default function CompliancePage() {
   return (
     <>
       <PageHeader
-        title="Licences & Compliance"
+        title="Compliance"
         description="Every credential your guards hold, who checked it, and when it runs out."
         actions={
           <>
@@ -168,7 +168,7 @@ export default function CompliancePage() {
                   <span className="num text-xs text-muted-foreground">{s.guardsCompliant} of {s.guardsTotal}</span>
                 </div>
                 <div className="mt-1.5 flex items-end gap-3">
-                  <span className={cn("num font-display text-2xl font-bold leading-none", s.score < 100 ? "text-warning" : "text-success")}>{s.score}%</span>
+                  <span className={cn("text-[20px] font-semibold leading-7 tabular-nums", s.score < 100 ? "text-warning" : "text-success")}>{s.score}%</span>
                   <div className="mb-1 h-1.5 flex-1 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${s.score}% of guards hold a current, verified security licence`}>
                     <div className={cn("h-full rounded-full", s.score < 100 ? "bg-warning" : "bg-success")} style={{ width: `${s.score}%` }} />
                   </div>
@@ -177,9 +177,9 @@ export default function CompliancePage() {
             </Card>
             <Stat label="Valid" value={s.valid} tone="text-success" active={status === "VALID"} onClick={() => pickStatus("VALID")} />
             <Stat label="Expiring ≤ 60 days" value={s.expiring} tone="text-warning" active={status === "EXPIRING"} onClick={() => pickStatus("EXPIRING")} />
-            <Stat label="Urgent ≤ 14 days" value={s.urgent} tone="text-red-600" active={status === "URGENT"} onClick={() => pickStatus("URGENT")} />
+            <Stat label="Urgent ≤ 14 days" value={s.urgent} tone="text-destructive" active={status === "URGENT"} onClick={() => pickStatus("URGENT")} />
             <Stat label="Expired" value={s.expired} tone="text-critical" active={status === "EXPIRED"} onClick={() => pickStatus("EXPIRED")} />
-            <Stat label="To verify" value={s.unverified} tone="text-sky-700" active={tab === "queue"} onClick={() => setTab("queue")} />
+            <Stat label="To verify" value={s.unverified} tone="text-primary" active={tab === "queue"} onClick={() => setTab("queue")} />
           </div>
 
           <div className="mb-3 flex flex-wrap items-center gap-x-1 gap-y-2 border-b">
@@ -197,7 +197,7 @@ export default function CompliancePage() {
                 )}
               >
                 {label}
-                <span className={cn("num rounded px-1.5 text-[10.5px] leading-4", key === "queue" && n > 0 ? "bg-sky-500/20 text-sky-700" : "bg-muted text-muted-foreground")}>{n}</span>
+                <span className={cn("num rounded px-1.5 text-[10.5px] leading-4", key === "queue" && n > 0 ? "bg-sky-500/20 text-primary" : "bg-muted text-muted-foreground")}>{n}</span>
               </button>
             ))}
           </div>
@@ -251,7 +251,7 @@ export default function CompliancePage() {
                         <TableCell className="whitespace-nowrap">
                           <span className="num text-[13px]">{auDate(l.expiryDate)}</span>
                           {l.daysLeft !== null && l.daysLeft <= 60 && (
-                            <span className={cn("ml-2 text-xs", l.daysLeft < 0 ? "text-red-700" : l.daysLeft <= 14 ? "text-red-700" : "text-amber-700")}>{daysLabel(l.daysLeft)}</span>
+                            <span className={cn("ml-2 text-xs", l.daysLeft < 0 ? "text-destructive" : l.daysLeft <= 14 ? "text-destructive" : "text-warning")}>{daysLabel(l.daysLeft)}</span>
                           )}
                         </TableCell>
                         <TableCell><LicenceStatusBadge status={l.status} /></TableCell>
@@ -270,7 +270,7 @@ export default function CompliancePage() {
                             <Button size="sm" variant="ghost" className="px-2" aria-label="Edit licence" onClick={() => { setEditing(l); setFormOpen(true); }}>
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
-                            <Button size="sm" variant="ghost" className="px-2 text-red-700" aria-label="Delete licence" onClick={() => remove(l)}>
+                            <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label="Delete licence" onClick={() => remove(l)}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -301,9 +301,9 @@ export default function CompliancePage() {
                         <TableRow key={g.id}>
                           <TableCell><Link href={`/guards/${g.id}`} className="font-medium hover:underline">{g.name}</Link></TableCell>
                           <TableCell>
-                            {g.level === "block" && <Badge className="bg-red-500/15 text-red-700 border-red-500/40">Not cleared</Badge>}
-                            {g.level === "warn" && <Badge className="bg-amber-500/15 text-amber-700 border-amber-500/40">Cleared · attention</Badge>}
-                            {g.level === "ok" && <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/40">Cleared</Badge>}
+                            {g.level === "block" && <Badge className="bg-destructive/[0.07] text-destructive border-destructive/25">Not cleared</Badge>}
+                            {g.level === "warn" && <Badge className="bg-warning/[0.08] text-warning border-warning/25">Cleared · attention</Badge>}
+                            {g.level === "ok" && <Badge className="bg-success/[0.08] text-success border-success/25">Cleared</Badge>}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
                             {g.issues.length === 0 ? "—" : g.issues.map((i) => i.message).join(" · ")}

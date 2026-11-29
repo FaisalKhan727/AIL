@@ -45,7 +45,7 @@ export function AllowancePicker({ value, onChange, idPrefix, hint }: { value: st
           })}
         </div>
       )}
-      {stale.length > 0 && <p className="text-xs text-amber-700">Some allowances on this record are no longer in the pay rules and won&apos;t be paid.</p>}
+      {stale.length > 0 && <p className="text-xs text-warning">Some allowances on this record are no longer in the pay rules and won&apos;t be paid.</p>}
     </fieldset>
   );
 }

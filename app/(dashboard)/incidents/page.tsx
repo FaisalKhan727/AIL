@@ -61,7 +61,7 @@ export default function IncidentsPage() {
   return (
     <>
       <PageHeader
-        title="Incident Reports"
+        title="Incidents"
         description="Reports filed by guards in the field and by the office, with a full timeline for each."
         actions={
           <>
@@ -79,7 +79,7 @@ export default function IncidentsPage() {
         tabs={[{ key: "ALL" as Filter, label: "All", count: all.length }, ...INCIDENT_STATUSES.map((s) => ({ key: s as Filter, label: s.replace("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()), count: all.filter((i) => i.status === s).length }))]}
       />
       <Input className="mb-3 max-w-md" placeholder="Search site, type, guard or narrative" value={q} onChange={(e) => setQ(e.target.value)} />
-      {isLoading ? <p className="text-muted-foreground">Loading…</p> : <DataTable cols={cols} rows={rows} onRow={(i) => setOpenId(i.id)} empty={all.length ? "No incidents match." : "No incidents reported yet. Guards can file them from the app."} />}
+      {<DataTable loading={isLoading} cols={cols} rows={rows} onRow={(i) => setOpenId(i.id)} empty={all.length ? "No incidents match." : "No incidents reported yet. Guards can file them from the app."} />}
 
       <ResourceDialog
         open={createOpen}

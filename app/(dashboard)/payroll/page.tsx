@@ -86,7 +86,7 @@ function Runs() {
   return (
     <>
       <div className="mb-3 flex justify-end"><Button onClick={start} disabled={!settings}><Plus className="h-4 w-4" /> New pay run</Button></div>
-      {isLoading ? <p className="text-muted-foreground">Loading…</p> : <DataTable cols={cols} rows={runs} onRow={(r) => router.push(`/payroll/${r.id}`)} empty="No pay runs yet. Approve some timesheets, then create one." />}
+      {<DataTable loading={isLoading} cols={cols} rows={runs} onRow={(r) => router.push(`/payroll/${r.id}`)} empty="No pay runs yet. Approve some timesheets, then create one." />}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <form onSubmit={create} className="space-y-3">
@@ -185,7 +185,7 @@ function Rules() {
                       <div className="flex items-center gap-2">
                         <Input className="h-8 w-24 num" type="number" step="0.001" min="0" max="10" aria-label={`${CATEGORY_LABEL[k]} ${t}`} value={r.rules[t][k]} disabled={!owner} onChange={(e) => setRate(t, k, e.target.value)} />
                         <span className="num text-xs text-muted-foreground">{Math.round(r.rules[t][k] * 1000) / 10}%</span>
-                        {r.rules[t][k] !== r.defaults[t][k] && <span className="text-xs text-amber-700">default {Math.round(r.defaults[t][k] * 1000) / 10}%</span>}
+                        {r.rules[t][k] !== r.defaults[t][k] && <span className="text-xs text-warning">default {Math.round(r.defaults[t][k] * 1000) / 10}%</span>}
                       </div>
                     </td>
                   ))}
@@ -235,7 +235,7 @@ function AllowancesPanel({ list, defaults, owner, onChange }: { list: AllowanceR
                   </td>
                   <td className="py-2 pr-3">
                     <Input className="num h-8 w-24" type="number" step="0.01" min="0" aria-label={`${a.name} amount`} value={a.amount} disabled={!owner} onChange={(e) => upd(i, { amount: Number(e.target.value) })} />
-                    {d && d.amount !== a.amount && <span className="block text-[11px] text-amber-700">default {money(d.amount)}</span>}
+                    {d && d.amount !== a.amount && <span className="block text-[11px] text-warning">default {money(d.amount)}</span>}
                   </td>
                   <td className="py-2 pr-3">
                     <Select className="h-8" aria-label={`${a.name} unit`} value={a.unit} disabled={!owner} onChange={(e) => upd(i, { unit: e.target.value as AllowanceRule["unit"] })}>
@@ -249,7 +249,7 @@ function AllowancesPanel({ list, defaults, owner, onChange }: { list: AllowanceR
                     <input type="checkbox" aria-label={`${a.name} counts for super`} checked={a.superable} disabled={!owner} onChange={(e) => upd(i, { superable: e.target.checked })} />
                   </td>
                   <td className="py-2 text-right">
-                    {owner && <Button size="sm" variant="ghost" className="px-2 text-red-700" aria-label={`Remove ${a.name}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>}
+                    {owner && <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label={`Remove ${a.name}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>}
                   </td>
                 </tr>
               );
@@ -284,7 +284,7 @@ function Holidays() {
           { h: "Date", c: (h) => <span className="num">{dmy(h.date)}</span> },
           { h: "Day", c: (h) => new Date(`${h.date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "long", timeZone: "UTC" }) },
           { h: "Holiday", c: (h) => h.name },
-          { h: "", className: "text-right", c: (h) => <Button size="sm" variant="ghost" className="px-2 text-red-700" aria-label={`Remove ${h.name}`} onClick={async () => { if (await act(() => api(`/api/payroll/holidays?id=${h.id}`, { method: "DELETE" }), "Holiday removed")) refresh(); }}><Trash2 className="h-3.5 w-3.5" /></Button> },
+          { h: "", className: "text-right", c: (h) => <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label={`Remove ${h.name}`} onClick={async () => { if (await act(() => api(`/api/payroll/holidays?id=${h.id}`, { method: "DELETE" }), "Holiday removed")) refresh(); }}><Trash2 className="h-3.5 w-3.5" /></Button> },
         ]}
         rows={shown}
         empty="No public holidays set. Hours on a public holiday are paid at the normal day rate until you add them."

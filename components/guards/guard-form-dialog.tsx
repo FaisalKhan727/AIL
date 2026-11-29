@@ -52,10 +52,10 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
       };
       if (initial?.id) {
         await api(`/api/guards/${initial.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-        toast({ title: "Staff member updated", variant: "success" });
+        toast({ title: "Employee updated", variant: "success" });
       } else {
         await api(`/api/guards`, { method: "POST", body: JSON.stringify(payload) });
-        toast({ title: "Staff member added", description: "Mandatory training has been assigned.", variant: "success" });
+        toast({ title: "Employee added", description: "Mandatory training has been assigned.", variant: "success" });
       }
       onOpenChange(false);
       onSaved?.();
@@ -68,7 +68,7 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{initial?.id ? "Edit staff member" : "Add staff member"}</DialogTitle>
+          <DialogTitle>{initial?.id ? "Edit employee" : "Add employee"}</DialogTitle>
           <DialogDescription>They sign in to the Vigilo app with a code texted to their mobile, and are assigned the mandatory training.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">

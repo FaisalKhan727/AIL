@@ -65,7 +65,7 @@ export default function PayRunPage() {
       </div>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold">Pay run #{run.number}</h1>
+          <h1 className="text-title">Pay run #{run.number}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {dmy(run.periodStart)} – {dmy(run.periodEnd)} · paid {dmy(run.payDate)} · {run.shiftCount} timesheets ·{" "}
             {draft ? <>draft by {run.createdBy}</> : <>finalised by {run.finalisedBy}</>}
@@ -75,7 +75,7 @@ export default function PayRunPage() {
         <div className="flex flex-wrap gap-2">
           {draft ? (
             <>
-              <Button variant="outline" className="text-red-700" onClick={async () => {
+              <Button variant="outline" className="text-destructive" onClick={async () => {
                 if (!confirm(`Delete draft pay run #${run.number}? Its timesheets are released so they can be corrected.`)) return;
                 if (await act(() => api(`/api/pay-runs/${id}`, { method: "DELETE" }), "Draft deleted")) { await refresh(); router.push("/payroll"); }
               }}><Trash2 className="h-4 w-4" /> Delete draft</Button>
@@ -140,9 +140,9 @@ export default function PayRunPage() {
                                   <td className="py-1.5">{b.label}{b.category === "ADJUSTMENT" && <Pill tone="blue" className="ml-2">{adj?.superable ? "Super applies" : "No super"}</Pill>}</td>
                                   <td className="num py-1.5 text-right">{b.category === "ADJUSTMENT" ? "—" : b.category === "ALLOWANCE" ? <span className="text-muted-foreground">× {b.hours}</span> : b.hours.toFixed(2)}</td>
                                   <td className="num py-1.5 text-right text-muted-foreground">{b.category === "ADJUSTMENT" ? "—" : b.category === "ALLOWANCE" ? money(b.unitRate ?? 0) : `${money(hourlyRate(p.baseRate, b.multiplier))} (${Math.round(b.multiplier * 1000) / 10}%)`}</td>
-                                  <td className={cn("num py-1.5 text-right", b.amount < 0 && "text-red-700")}>{money(b.amount)}</td>
+                                  <td className={cn("num py-1.5 text-right", b.amount < 0 && "text-destructive")}>{money(b.amount)}</td>
                                   <td className="text-right">{draft && adj && (
-                                    <button className="text-xs text-red-700 hover:underline" onClick={() => post({ action: "remove-adjustment", lineId: adj.id }, "Adjustment removed")}>Remove</button>
+                                    <button className="text-xs text-destructive hover:underline" onClick={() => post({ action: "remove-adjustment", lineId: adj.id }, "Adjustment removed")}>Remove</button>
                                   )}</td>
                                 </tr>
                               );

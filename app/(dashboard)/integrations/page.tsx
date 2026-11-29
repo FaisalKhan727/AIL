@@ -54,7 +54,7 @@ function Integrations() {
   return (
     <>
       <PageHeader title="Integrations" description="Connect your accounting and payroll software so invoices and pay runs don't have to be typed in twice." />
-      {sp.get("connected") && <p className="mb-4 rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm text-emerald-800">Connected to {sp.get("connected")} in Xero.</p>}
+      {sp.get("connected") && <p className="mb-4 rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm text-success">Connected to {sp.get("connected")} in Xero.</p>}
       {sp.get("error") && <p className="notice-danger mb-4 rounded-md border px-3 py-2 text-sm">{sp.get("error")}</p>}
 
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
@@ -83,7 +83,7 @@ function Integrations() {
                 <span><CheckCircle2 className="mr-1.5 inline h-4 w-4 text-success" /><b>{x.tenantName}</b> <span className="text-muted-foreground">· connected {x.connectedAt ? fmtDateTime(x.connectedAt) : ""} by {x.connectedBy}</span></span>
                 <span className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => xero("payments", "Payments checked")}><RefreshCw className="h-3.5 w-3.5" /> Bring payments across</Button>
-                  {owner && <Button size="sm" variant="ghost" className="text-red-700" onClick={async () => { if (confirm("Disconnect Xero? Nothing in Xero is deleted.")) { await act(() => api(`/api/integrations/xero`, { method: "DELETE" }), "Xero disconnected"); refresh(); } }}><Unplug className="h-3.5 w-3.5" /> Disconnect</Button>}
+                  {owner && <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { if (confirm("Disconnect Xero? Nothing in Xero is deleted.")) { await act(() => api(`/api/integrations/xero`, { method: "DELETE" }), "Xero disconnected"); refresh(); } }}><Unplug className="h-3.5 w-3.5" /> Disconnect</Button>}
                 </span>
               </div>
 

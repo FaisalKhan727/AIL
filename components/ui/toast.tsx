@@ -51,8 +51,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             role={t.variant === "error" ? "alert" : undefined}
             className={cn(
               "rounded-md border bg-popover text-popover-foreground shadow-[0_8px_24px_-8px_rgb(16_24_40/0.18)] p-3.5 pr-9 relative animate-in fade-in slide-in-from-bottom-2 duration-200",
-              t.variant === "success" && "border-emerald-500/40",
-              t.variant === "error" && "border-red-500/40",
+              t.variant === "success" && "border-success/25",
+              t.variant === "error" && "border-destructive/25",
             )}
           >
             <button

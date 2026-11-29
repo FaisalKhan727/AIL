@@ -84,7 +84,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <CardTitle>SMS Provider</CardTitle>
               {data?.sms.configured
-                ? <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/40">LIVE — Twilio</Badge>
+                ? <Badge className="bg-success/[0.08] text-success border-success/25">LIVE — Twilio</Badge>
                 : <Badge className="bg-rose-500/15 text-rose-700 border-rose-500/40">NOT CONFIGURED</Badge>}
             </div>
             <CardDescription>Outbound and inbound SMS run through Twilio.</CardDescription>
@@ -161,7 +161,7 @@ export default function SettingsPage() {
             <div className="text-xs text-muted-foreground border-t pt-3">
               NSW register lookups:{" "}
               {data?.compliance?.nswApi
-                ? <span className="text-emerald-700 font-medium">connected (API NSW)</span>
+                ? <span className="text-success font-medium">connected (API NSW)</span>
                 : <>not connected. Set <code>NSW_API_KEY</code> and <code>NSW_API_SECRET</code> to check NSW security licences automatically. Other states are checked by an operator against the public register.</>}
             </div>
             <Button onClick={save}>Save settings</Button>

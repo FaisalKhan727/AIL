@@ -81,7 +81,7 @@ export default function InvoicePage() {
           )}
           {inv.externalId && <Pill tone="blue">In {inv.externalProvider === "XERO" ? "Xero" : inv.externalProvider}</Pill>}
           {(inv.status === "DRAFT" || inv.status === "SENT") && (
-            <Button variant="outline" className="text-red-700" onClick={() => { if (confirm(`Void ${label}? Its timesheets and patrol runs become billable again.`)) run("void", `${label} voided`); }}>Void</Button>
+            <Button variant="outline" className="text-destructive" onClick={() => { if (confirm(`Void ${label}? Its timesheets and patrol runs become billable again.`)) run("void", `${label} voided`); }}>Void</Button>
           )}
           <Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print / PDF</Button>
         </span>
@@ -96,8 +96,8 @@ export default function InvoicePage() {
           <div className="text-right">
             <div className="font-mono text-xl font-bold">{label}</div>
             {inv.status === "DRAFT" && <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Draft — not issued</div>}
-            {inv.status === "VOID" && <div className="text-xs font-semibold uppercase tracking-wider text-red-600">Void</div>}
-            {inv.status === "PAID" && <div className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Paid {auDate(inv.paidAt)}</div>}
+            {inv.status === "VOID" && <div className="text-xs font-semibold uppercase tracking-wider text-destructive">Void</div>}
+            {inv.status === "PAID" && <div className="text-xs font-semibold uppercase tracking-wider text-success">Paid {auDate(inv.paidAt)}</div>}
           </div>
         </div>
         <div className="mt-8 grid grid-cols-2 gap-6 text-[13px]">
@@ -149,7 +149,7 @@ export default function InvoicePage() {
                     <td className="py-1.5 text-muted-foreground">{p.reference ?? "—"}</td>
                     <td className="num py-1.5 text-right">{money(p.amount)}</td>
                     <td className="py-1.5 text-right">{p.source === "MANUAL" && (
-                      <Button size="sm" variant="ghost" className="px-2 text-red-700" aria-label="Remove payment" onClick={() => act(async () => { await api(`/api/invoices/${id}/payments?paymentId=${p.id}`, { method: "DELETE" }); await reload(); }, "Payment removed")}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label="Remove payment" onClick={() => act(async () => { await api(`/api/invoices/${id}/payments?paymentId=${p.id}`, { method: "DELETE" }); await reload(); }, "Payment removed")}><Trash2 className="h-3.5 w-3.5" /></Button>
                     )}</td>
                   </tr>
                 ))}

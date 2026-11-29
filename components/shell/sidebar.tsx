@@ -144,16 +144,16 @@ export function TopBar() {
     <header className={cn("sticky top-0 z-30 hidden h-14 items-center gap-3 border-b bg-card px-6 transition-[padding] duration-150 md:flex")}>
       <button
         onClick={openPalette}
-        className="flex h-8 w-full max-w-md items-center gap-2 rounded-md border bg-background px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-input"
+        className="flex h-8 w-full max-w-md min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-input"
       >
         <Search className="h-4 w-4" strokeWidth={1.75} />
-        <span className="flex-1 text-left">Search employees, locations, pages…</span>
+        <span className="flex-1 truncate text-left">Search employees, locations, pages…</span>
         <kbd className="kbd">⌘K</kbd>
       </button>
       <div className="ml-auto flex items-center gap-1">
         {smsLive === false && (
           <Link href="/settings" className="mr-2 flex items-center gap-1.5 text-[12px] text-muted-foreground hover:text-foreground" title="Twilio credentials are missing, so texts are only logged">
-            <span className="dot text-warning" /> SMS not connected
+            <span className="dot text-warning" /><span className="hidden whitespace-nowrap xl:inline">SMS not connected</span>
           </Link>
         )}
         <ThemeButton />
@@ -163,9 +163,7 @@ export function TopBar() {
         <div className="relative ml-1" ref={ref}>
           <button onClick={() => setMenu((m) => !m)} className="flex h-8 items-center gap-2 rounded-md pl-1 pr-2 hover:bg-muted" aria-haspopup="menu" aria-expanded={menu}>
             <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{initials}</span>
-            <span className="text-left leading-tight">
-              <span className="block text-[13px] font-medium">{user?.name}</span>
-            </span>
+            <span className="hidden whitespace-nowrap text-left text-[13px] font-medium leading-tight lg:inline">{user?.name}</span>
           </button>
           {menu && (
             <div role="menu" className="absolute right-0 top-9 z-50 w-56 rounded-lg border bg-popover p-1 shadow-[0_8px_24px_-8px_rgb(16_24_40/0.18)]">

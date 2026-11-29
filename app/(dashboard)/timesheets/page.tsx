@@ -154,7 +154,7 @@ export default function TimesheetsPage() {
         <Stat label="Timesheets" value={all.length} />
         <Stat label="To approve" value={all.filter((t) => t.status === "PENDING").length} tone="text-warning" />
         <Stat label="Flagged" value={all.filter((t) => t.flags.length && t.status !== "APPROVED").length} tone="text-warning" sub="Late, missing clock, long shift, short break" />
-        <Stat label="Disputed" value={all.filter((t) => t.status === "DISPUTED").length} tone="text-red-700" />
+        <Stat label="Disputed" value={all.filter((t) => t.status === "DISPUTED").length} tone="text-destructive" />
         <Stat label="Approved hours" value={Math.round(approvedHours * 10) / 10} />
       </div>
 
@@ -211,7 +211,7 @@ export default function TimesheetsPage() {
             {rows.map((t) => {
               const locked = !open(t);
               return (
-                <TableRow key={t.id} className={cn(t.status === "DISPUTED" && "bg-red-500/[0.04]")}>
+                <TableRow key={t.id} className={cn(t.status === "DISPUTED" && "bg-destructive/[0.07]")}>
                   <TableCell>
                     {!locked && t.status !== "APPROVED" && (
                       <input type="checkbox" aria-label={`Select ${t.guardName} ${fmtDate(t.start)}`} checked={sel.has(t.id)}
@@ -231,7 +231,7 @@ export default function TimesheetsPage() {
                   <TableCell className="max-w-[14rem]">
                     {t.flags.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : (
                       <span className="flex flex-wrap gap-1">
-                        {t.flags.map((f) => <span key={f.code} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-amber-700"><TriangleAlert className="h-3 w-3" />{f.label}</span>)}
+                        {t.flags.map((f) => <span key={f.code} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-warning"><TriangleAlert className="h-3 w-3" />{f.label}</span>)}
                       </span>
                     )}
                     {t.claims.length > 0 && (
@@ -254,7 +254,7 @@ export default function TimesheetsPage() {
                         <Button size="sm" variant="ghost" className="px-2" aria-label="Allowances" title="Allowances and short-break penalty" onClick={() => setClaiming(t)}><Receipt className="h-3.5 w-3.5" /></Button>
                         {t.status === "APPROVED"
                           ? <Button size="sm" variant="ghost" onClick={() => patch(t, { action: "reopen" }, "Moved back to approval")}>Reopen</Button>
-                          : t.status !== "DISPUTED" && <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setDisputing(t)}>Dispute</Button>}
+                          : t.status !== "DISPUTED" && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDisputing(t)}>Dispute</Button>}
                       </div>
                     )}
                   </TableCell>
@@ -399,7 +399,7 @@ function AllowanceDialog({ t, rules, minBreakHours, onClose, onSave }: {
                   <Label htmlFor={`cq-${i}`} className={cn(i > 0 && "sr-only")}>{r?.unit === "KM" ? "Kilometres" : r?.unit === "HOUR" ? "Hours" : "Quantity"}</Label>
                   <Input id={`cq-${i}`} type="number" min="0" step={r?.unit === "KM" || r?.unit === "HOUR" ? "0.1" : "1"} value={c.qty} onChange={(e) => setClaims((l) => l.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
                 </div>
-                <Button type="button" variant="ghost" className="px-2 text-red-700" aria-label="Remove allowance" onClick={() => setClaims((l) => l.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" className="px-2 text-destructive" aria-label="Remove allowance" onClick={() => setClaims((l) => l.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
               </div>
             );
           })}

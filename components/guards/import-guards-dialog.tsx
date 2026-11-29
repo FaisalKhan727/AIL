@@ -23,10 +23,10 @@ interface Result { created: number; updated: number; skipped: number; errors: nu
 interface FileRows { name: string; headers: string[]; records: Record<string, unknown>[] }
 
 const ACTION: Record<PlanRow["action"], [string, string]> = {
-  CREATE: ["New", "bg-emerald-500/15 text-emerald-800 border-emerald-500/40"],
+  CREATE: ["New", "bg-success/[0.08] text-success border-success/25"],
   UPDATE: ["Update", "bg-blue-500/10 text-blue-800 border-blue-500/30"],
   SKIP: ["Already added", "bg-muted text-muted-foreground border-border"],
-  ERROR: ["Fix first", "bg-red-500/10 text-red-800 border-red-500/30"],
+  ERROR: ["Fix first", "bg-destructive/[0.07] text-destructive border-destructive/25"],
 };
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -96,7 +96,7 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
     try {
       const r = await send(file, "import", update);
       setResult(r);
-      toast({ title: `${r.created} staff added${r.updated ? `, ${r.updated} updated` : ""}`, variant: "success" });
+      toast({ title: `${r.created} employees added${r.updated ? `, ${r.updated} updated` : ""}`, variant: "success" });
       onDone?.();
     } catch (e) {
       toast({ title: "Import failed", description: e instanceof Error ? e.message : "", variant: "error" });
@@ -118,7 +118,7 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
     const help = [
       ["Column", "Required", "What to put in it"],
       ["First name", "Yes", ""], ["Last name", "Yes", ""],
-      ["Mobile", "Yes", "Australian mobile, e.g. 0412 345 678. Staff sign in to the app with a code sent here, and it's how existing staff are matched."],
+      ["Mobile", "Yes", "Australian mobile, e.g. 0412 345 678. Employees sign in to the app with a code sent here, and it's how existing employees are matched."],
       ["Email", "No", ""],
       ["Employment", "No", "Casual, Part-time or Full-time. Blank means Casual."],
       ["Base pay rate", "No", "Hourly rate before casual loading and penalties, e.g. 28.42"],
@@ -139,9 +139,9 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Bulk import staff</DialogTitle>
+          <DialogTitle>Bulk import employees</DialogTitle>
           <DialogDescription>
-            Add many staff at once from a spreadsheet. Each new staff member is assigned the mandatory training and can sign in to the app with their mobile.
+            Add many employees at once from a spreadsheet. Each new employee is assigned the mandatory training and can sign in to the app with their mobile.
           </DialogDescription>
         </DialogHeader>
 
@@ -153,7 +153,7 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
               ))}
             </div>
             {result.trainingAssigned > 0 && <p className="text-sm">{result.trainingAssigned} mandatory training assignments created. Staff see them in the app under Work.</p>}
-            {result.failed.map((f) => <p key={f.line} className="text-sm text-red-700">Row {f.line} ({f.name}): {f.message}</p>)}
+            {result.failed.map((f) => <p key={f.line} className="text-sm text-destructive">Row {f.line} ({f.name}): {f.message}</p>)}
             <DialogFooter><Button onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>
           </div>
         ) : !preview ? (
@@ -194,7 +194,7 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
             </div>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={update} disabled={busy} onChange={(e) => toggleUpdate(e.target.checked)} />
-              <span>Update staff who are already in Vigilo<span className="block text-xs text-muted-foreground">Matched by mobile. Only the columns in the file are changed.</span></span>
+              <span>Update employees who are already in Vigilo<span className="block text-xs text-muted-foreground">Matched by mobile. Only the columns in the file are changed.</span></span>
             </label>
             {preview.ignoredColumns.length > 0 && <p className="text-xs text-muted-foreground">Ignored columns: {preview.ignoredColumns.join(", ")}</p>}
             <div className="max-h-[45vh] overflow-auto rounded-md border">
@@ -209,20 +209,20 @@ export function ImportGuardsDialog({ open, onOpenChange, onDone }: Props) {
                       <td className="px-3 py-1.5 font-medium">{r.name}</td>
                       <td className="px-3 py-1.5"><span className={cn("whitespace-nowrap rounded border px-1.5 py-0.5 text-xs", ACTION[r.action][1])}>{ACTION[r.action][0]}</span></td>
                       <td className="px-3 py-1.5 text-xs">
-                        {r.errors.map((e) => <div key={e} className="text-red-700">{e}</div>)}
+                        {r.errors.map((e) => <div key={e} className="text-destructive">{e}</div>)}
                         {r.action === "SKIP" && <div className="text-muted-foreground">Mobile already belongs to {r.existingName}. Tick &ldquo;Update&rdquo; to change their details.</div>}
                         {r.action === "UPDATE" && r.existingName !== r.name && <div className="text-muted-foreground">Updates {r.existingName}</div>}
-                        {!r.errors.length && r.warnings.map((w) => <div key={w} className="text-amber-700">{w}</div>)}
+                        {!r.errors.length && r.warnings.map((w) => <div key={w} className="text-warning">{w}</div>)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {preview.counts.error > 0 && <p className="text-xs text-muted-foreground">Rows with problems are left out. Fix them in the spreadsheet and import it again; staff already added are skipped.</p>}
+            {preview.counts.error > 0 && <p className="text-xs text-muted-foreground">Rows with problems are left out. Fix them in the spreadsheet and import it again; employees already added are skipped.</p>}
             <DialogFooter className="dialog-footer-sticky">
               <Button variant="outline" disabled={busy} onClick={() => { setPreview(null); setFile(null); }}>Choose another file</Button>
-              <Button disabled={busy || ok === 0} onClick={run}>{busy ? "Working…" : ok ? `Import ${ok} staff` : "Nothing to import"}</Button>
+              <Button disabled={busy || ok === 0} onClick={run}>{busy ? "Working…" : ok ? `Import ${ok} ${ok === 1 ? "employee" : "employees"}` : "Nothing to import"}</Button>
             </DialogFooter>
           </div>
         )}

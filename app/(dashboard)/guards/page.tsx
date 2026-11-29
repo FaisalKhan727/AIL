@@ -84,30 +84,29 @@ export default function GuardsPage() {
     if (!exp) return null;
     const d = new Date(exp);
     const days = Math.floor((d.getTime() - Date.now()) / 86_400_000);
-    if (days < 0) return <Badge className="bg-red-500/15 text-red-700 border-red-500/40">Expired</Badge>;
-    if (days < 30) return <Badge className="bg-red-500/15 text-red-700 border-red-500/40">{days}d</Badge>;
+    if (days < 0) return <Badge className="bg-destructive/[0.07] text-destructive border-destructive/25">Expired</Badge>;
+    if (days < 30) return <Badge className="bg-destructive/[0.07] text-destructive border-destructive/25">{days}d</Badge>;
     return <span className="text-xs text-muted-foreground">{d.toISOString().slice(0, 10)}</span>;
   }
 
   return (
     <>
       <PageHeader
-        title="Staff"
-        description={`${guards.length} staff member${guards.length === 1 ? "" : "s"}. New staff are assigned the mandatory training automatically.`}
+        title="Employees"
+        description={`${guards.length} ${guards.length === 1 ? "employee" : "employees"}. New employees are assigned the mandatory training automatically.`}
         actions={
           <>
             <Button variant="outline" onClick={() => setOpenImport(true)}>
               <Upload className="h-4 w-4" /> Bulk import
             </Button>
             <Button onClick={() => setOpenNew(true)}>
-              <Plus className="h-4 w-4" /> Add staff
+              <Plus className="h-4 w-4" /> Add employee
             </Button>
           </>
         }
       />
 
-      <Card className="mb-4">
-        <CardContent className="pt-6 flex flex-col sm:flex-row gap-3">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input className="pl-8 pr-16" placeholder="Search name, phone, email, licence" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -116,7 +115,7 @@ export default function GuardsPage() {
             )}
           </div>
           <select
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            className="h-10 rounded-md border border-input bg-card px-3 text-sm md:h-9"
             value={active}
             onChange={(e) => setActive(e.target.value as typeof active)}
           >
@@ -124,14 +123,13 @@ export default function GuardsPage() {
             <option value="true">Active only</option>
             <option value="false">Inactive only</option>
           </select>
-        </CardContent>
-      </Card>
+      </div>
 
       {/* Mobile: card list */}
       <div className="md:hidden space-y-2">
         {isLoading && <Card><CardContent className="py-8 text-center text-muted-foreground">Loading…</CardContent></Card>}
         {!isLoading && guards.length === 0 && (
-          <Card><CardContent className="py-8 text-center text-muted-foreground">No staff yet. Add them one at a time or bulk import a spreadsheet.</CardContent></Card>
+          <Card><CardContent className="py-8 text-center text-muted-foreground">No employees yet. Add them one at a time or bulk import a spreadsheet.</CardContent></Card>
         )}
         {guards.map((g) => (
           <Card key={g.id}>
@@ -141,7 +139,7 @@ export default function GuardsPage() {
                 <div className="text-sm font-mono text-muted-foreground truncate">{formatPhoneAU(g.phone)}</div>
                 <div className="mt-1 flex items-center gap-2 flex-wrap text-xs">
                   {g.active
-                    ? <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/40">Active</Badge>
+                    ? <Badge className="bg-success/[0.08] text-success border-success/25">Active</Badge>
                     : <Badge className="bg-muted text-muted-foreground border-border">Inactive</Badge>}
                   {g.licenceNumber && <span className="text-muted-foreground">Lic {g.licenceNumber}</span>}
                   {g.payRate && <span className="text-muted-foreground">${Number(g.payRate).toFixed(2)}/hr</span>}
@@ -151,9 +149,9 @@ export default function GuardsPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Delete guard"
+                aria-label="Delete employee"
                 onClick={() => deleteGuard(g)}
-                className="text-red-700 hover:bg-red-500/10 -mr-1"
+                className="text-destructive hover:bg-destructive/[0.07] -mr-1"
               >
                 <Trash2 className="h-5 w-5" />
               </Button>
@@ -182,7 +180,7 @@ export default function GuardsPage() {
                 <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Loading…</TableCell></TableRow>
               )}
               {!isLoading && guards.length === 0 && (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No staff yet. Add them one at a time or bulk import a spreadsheet.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No employees yet. Add them one at a time or bulk import a spreadsheet.</TableCell></TableRow>
               )}
               {guards.map((g) => (
                 <TableRow key={g.id}>
@@ -192,13 +190,13 @@ export default function GuardsPage() {
                     </Link>
                     {g.email && <div className="text-xs text-muted-foreground">{g.email}</div>}
                   </TableCell>
-                  <TableCell className="font-mono text-sm">{formatPhoneAU(g.phone)}</TableCell>
+                  <TableCell className="num">{formatPhoneAU(g.phone)}</TableCell>
                   <TableCell>{g.licenceNumber ?? "—"}</TableCell>
                   <TableCell>{expiryBadge(g.licenceExpiry)}</TableCell>
                   <TableCell>{g.payRate ? `$${Number(g.payRate).toFixed(2)}/hr` : "—"}</TableCell>
                   <TableCell>
                     {g.active ? (
-                      <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/40">Active</Badge>
+                      <Badge className="bg-success/[0.08] text-success border-success/25">Active</Badge>
                     ) : (
                       <Badge className="bg-muted text-muted-foreground border-border">Inactive</Badge>
                     )}
@@ -207,9 +205,9 @@ export default function GuardsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label="Delete guard"
+                      aria-label="Delete employee"
                       onClick={() => deleteGuard(g)}
-                      className="text-red-700 hover:bg-red-500/10"
+                      className="text-destructive hover:bg-destructive/[0.07]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
