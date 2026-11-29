@@ -552,6 +552,6 @@ export function timesheetFlags(
   const hrs = paidMinutes({ start, end: end ?? s.endAt, breakMins: s.breakMins }) / 60;
   if (hrs > 12) flags.push({ code: "LONG_SHIFT", label: `${Math.round(hrs * 10) / 10} h shift` });
   if (!ctx.shortBreakWaived && isShortBreak(ctx.gapMins ?? null, ctx.minBreakHours ?? 0))
-    flags.push({ code: "SHORT_BREAK", label: `Only ${Math.round(((ctx.gapMins ?? 0) / 60) * 10) / 10} h since last shift` });
+    flags.push({ code: "SHORT_BREAK", label: `Short break (${Math.round(((ctx.gapMins ?? 0) / 60) * 10) / 10} h off)` });
   return flags;
 }

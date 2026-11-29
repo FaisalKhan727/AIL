@@ -231,7 +231,7 @@ export default function TimesheetsPage() {
                   <TableCell className="max-w-[14rem]">
                     {t.flags.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : (
                       <span className="flex flex-wrap gap-1">
-                        {t.flags.map((f) => <span key={f.code} className="inline-flex items-center gap-1 text-xs text-amber-700"><TriangleAlert className="h-3 w-3" />{f.label}</span>)}
+                        {t.flags.map((f) => <span key={f.code} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-amber-700"><TriangleAlert className="h-3 w-3" />{f.label}</span>)}
                       </span>
                     )}
                     {t.claims.length > 0 && (
