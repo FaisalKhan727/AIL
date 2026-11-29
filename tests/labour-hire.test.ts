@@ -40,7 +40,7 @@ describe("Queensland register", () => {
     const rec = { Attributes: [
       { Name: "sab_licenceid", DisplayValue: "LHL-02181-X7P0X" },
       { Name: "sab_publiclistofapplicants", DisplayValue: "ADECCO AUSTRALIA PTY LTD" },
-      { Name: "sab_expirydate", DisplayValue: "24/07/2027" },
+      { Name: "a_c7c4ebe6e415e811a84d000d3ad11a22.sab_expirydate", DisplayValue: "24/07/2027" },
       { Name: "sab_hasconditions", DisplayValue: "No" },
     ] };
     expect(qldRecordFields(rec)).toMatchObject({ licenceNumber: "LHL-02181-X7P0X", holder: "ADECCO AUSTRALIA PTY LTD", expires: "2027-07-24", conditions: "No" });

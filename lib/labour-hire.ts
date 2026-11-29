@@ -128,7 +128,8 @@ class Jar {
 interface GridRecord { Id?: string; Attributes?: { Name: string; Value?: unknown; DisplayValue?: unknown }[] }
 
 export function qldRecordFields(r: GridRecord) {
-  const get = (n: string) => { const a = r.Attributes?.find((x) => x.Name === n); const v = a?.DisplayValue ?? a?.Value; return v == null ? "" : String(v); };
+  // Some attributes come back prefixed with a link alias (a_<hex>.sab_expirydate).
+  const get = (n: string) => { const a = r.Attributes?.find((x) => x.Name === n || x.Name.endsWith(`.${n}`)); const v = a?.DisplayValue ?? a?.Value; return v == null ? "" : String(v); };
   const exp = get("sab_expirydate");
   return {
     licenceNumber: get("sab_licenceid"),
@@ -145,7 +146,7 @@ async function qldSearch(listPath: string, search: string, f: typeof fetch): Pro
   const page = await f(`${origin}${listPath}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20_000) });
   jar.take(page);
   const html = await page.text();
-  const layouts = html.match(/data-view-layouts="([^"]+)"/)?.[1];
+  const layouts = html.match(/data-view-layouts=(?:'([^']+)'|"([^"]+)")/)?.slice(1).find(Boolean);
   if (!layouts) throw new Error("register page layout changed");
   const decoded = JSON.parse(Buffer.from(layouts.replace(/&quot;/g, '"'), "base64").toString("utf8")) as { Base64SecureConfiguration: string }[];
   const tokenRes = await f(`${origin}/_layout/tokenhtml`, { headers: { cookie: jar.header(), "user-agent": UA }, signal: AbortSignal.timeout(20_000) });
