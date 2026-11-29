@@ -498,17 +498,35 @@ function seed() {
 // Demo: timesheets, payroll, invoice payments and accounting integrations.
 // Loaded before app.js; everything here is a declaration that runs later.
 
-const PAY_CATS = ["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY", "OT_150", "OT_200", "OT_SUNDAY", "OT_PUBLIC_HOLIDAY"];
+const PAY_CATS = ["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY", "OT_150", "OT_200", "OT_SUNDAY", "OT_PUBLIC_HOLIDAY", "SHORT_BREAK"];
 const CAT_LABEL = {
   ORDINARY: "Ordinary hours", NIGHT: "Night shift", SATURDAY: "Saturday", SUNDAY: "Sunday", PUBLIC_HOLIDAY: "Public holiday",
-  OT_150: "Overtime (first 2 hours)", OT_200: "Overtime (after 2 hours)", OT_SUNDAY: "Overtime (Sunday)", OT_PUBLIC_HOLIDAY: "Overtime (public holiday)", ADJUSTMENT: "Adjustment",
+  OT_150: "Overtime (first 2 hours)", OT_200: "Overtime (after 2 hours)", OT_SUNDAY: "Overtime (Sunday)", OT_PUBLIC_HOLIDAY: "Overtime (public holiday)", SHORT_BREAK: "Less than 8 hours between shifts", ALLOWANCE: "Allowance", ADJUSTMENT: "Adjustment",
 };
-const SUPERABLE = new Set(["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY"]);
+const SUPERABLE = new Set(["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY", "SHORT_BREAK"]);
+const UNIT_LABEL = { HOUR: "per hour", SHIFT: "per shift", WEEK: "per week", KM: "per km", EACH: "each" };
+const standingUnit = (u) => u === "HOUR" || u === "SHIFT" || u === "WEEK";
+// Pay guide amounts (MA000016, effective 1 July 2024).
+const DEFAULT_ALLOWANCES = [
+  { code: "FIRST_AID", name: "First aid allowance", amount: 7.09, unit: "SHIFT", cap: 35.22, sup: true },
+  { code: "FIREARM", name: "Firearm allowance", amount: 3.54, unit: "SHIFT", cap: 17.72, sup: true },
+  { code: "AVIATION", name: "Aviation allowance", amount: 1.95, unit: "HOUR", cap: null, sup: true },
+  { code: "BROKEN_SHIFT", name: "Broken shift allowance", amount: 16.88, unit: "EACH", cap: null, sup: true },
+  { code: "MEAL", name: "Meal allowance", amount: 20.73, unit: "EACH", cap: null, sup: false },
+  { code: "RELIEVING", name: "Relieving officer allowance", amount: 43.56, unit: "WEEK", cap: null, sup: true },
+  { code: "SUPERVISION_1_5", name: "Supervision allowance (1–5 employees)", amount: 43.98, unit: "WEEK", cap: null, sup: true },
+  { code: "SUPERVISION_6_10", name: "Supervision allowance (6–10 employees)", amount: 50.75, unit: "WEEK", cap: null, sup: true },
+  { code: "SUPERVISION_11_20", name: "Supervision allowance (11–20 employees)", amount: 65.86, unit: "WEEK", cap: null, sup: true },
+  { code: "SUPERVISION_21", name: "Supervision allowance (over 20 employees)", amount: 77.74, unit: "WEEK", cap: null, sup: true },
+  { code: "VEHICLE_CAR", name: "Vehicle allowance (motor vehicle)", amount: 0.98, unit: "KM", cap: null, sup: false },
+  { code: "VEHICLE_MOTORCYCLE", name: "Vehicle allowance (motorcycle)", amount: 0.33, unit: "KM", cap: null, sup: false },
+];
 const DEFAULT_RULES = {
-  superRate: 12, nightStart: "18:00", nightEnd: "06:00", daily: 10, weekly: 38, weeklyCasual: true,
-  perm: { ORDINARY: 1, NIGHT: 1.217, SATURDAY: 1.5, SUNDAY: 2, PUBLIC_HOLIDAY: 2.5, OT_150: 1.5, OT_200: 2, OT_SUNDAY: 2, OT_PUBLIC_HOLIDAY: 2.5 },
+  superRate: 12, nightStart: "18:00", nightEnd: "06:00", daily: 10, weekly: 38, weeklyCasual: true, minBreak: 8,
+  perm: { ORDINARY: 1, NIGHT: 1.217, SATURDAY: 1.5, SUNDAY: 2, PUBLIC_HOLIDAY: 2.5, OT_150: 1.5, OT_200: 2, OT_SUNDAY: 2, OT_PUBLIC_HOLIDAY: 2.5, SHORT_BREAK: 2 },
   // Per the Fair Work pay guide (MA000016): casual overtime carries no casual loading.
-  casual: { ORDINARY: 1.25, NIGHT: 1.467, SATURDAY: 1.75, SUNDAY: 2.25, PUBLIC_HOLIDAY: 2.75, OT_150: 1.5, OT_200: 2, OT_SUNDAY: 2, OT_PUBLIC_HOLIDAY: 2.5 },
+  casual: { ORDINARY: 1.25, NIGHT: 1.467, SATURDAY: 1.75, SUNDAY: 2.25, PUBLIC_HOLIDAY: 2.75, OT_150: 1.5, OT_200: 2, OT_SUNDAY: 2, OT_PUBLIC_HOLIDAY: 2.5, SHORT_BREAK: 2.25 },
+  allowances: DEFAULT_ALLOWANCES,
 };
 const EMP_LABEL = { CASUAL: "Casual", PART_TIME: "Part-time", FULL_TIME: "Full-time" };
 const VIC_HOLIDAYS = [
@@ -519,17 +537,20 @@ const VIC_HOLIDAYS = [
   ["2027-03-28", "Easter Sunday"], ["2027-03-29", "Easter Monday"], ["2027-04-25", "ANZAC Day"], ["2027-06-14", "King's Birthday"], ["2027-11-02", "Melbourne Cup"],
   ["2027-12-25", "Christmas Day"], ["2027-12-26", "Boxing Day"], ["2027-12-27", "Christmas Day (additional day)"], ["2027-12-28", "Boxing Day (additional day)"],
 ];
-const XERO_RATES = [["er-ord", "Ordinary Hours"], ["er-night", "Night Shift 121.7%"], ["er-sat", "Saturday 150%"], ["er-sun", "Sunday 200%"], ["er-ph", "Public Holiday 250%"], ["er-ot15", "Overtime 150%"], ["er-ot20", "Overtime 200%"]];
-const XERO_AUTO = { ORDINARY: "er-ord", NIGHT: "er-night", SATURDAY: "er-sat", SUNDAY: "er-sun", PUBLIC_HOLIDAY: "er-ph", OT_150: "er-ot15", OT_200: "er-ot20", OT_SUNDAY: "er-sun", OT_PUBLIC_HOLIDAY: "er-ph" };
+const XERO_RATES = [["er-ord", "Ordinary Hours"], ["er-night", "Night Shift 121.7%"], ["er-sat", "Saturday 150%"], ["er-sun", "Sunday 200%"], ["er-ph", "Public Holiday 250%"], ["er-ot15", "Overtime 150%"], ["er-ot20", "Overtime 200%"], ["er-sb", "Short Break Penalty 200%"], ["er-fa", "First Aid Allowance"], ["er-meal", "Meal Allowance"], ["er-km", "Vehicle Allowance (per km)"]];
+const XERO_AUTO = { ORDINARY: "er-ord", NIGHT: "er-night", SATURDAY: "er-sat", SUNDAY: "er-sun", PUBLIC_HOLIDAY: "er-ph", OT_150: "er-ot15", OT_200: "er-ot20", OT_SUNDAY: "er-sun", OT_PUBLIC_HOLIDAY: "er-ph", SHORT_BREAK: "er-sb", "A:FIRST_AID": "er-fa", "A:MEAL": "er-meal", "A:VEHICLE_CAR": "er-km" };
 const XERO_EMPLOYEES = ["g1", "g2", "g3", "g4", "g7"]; // Priya isn't set up in Xero yet, on purpose
 const PAY_METHODS = ["Bank transfer", "Card", "Cheque", "Cash"];
 
 /* ------------------------------------------------------------ seed */
 function seedPay(o) {
   const pay = { g1: ["CASUAL", 28.42, "E0001"], g2: ["FULL_TIME", 28.42, "E0002"], g3: ["PART_TIME", 29.73, "E0003"], g4: ["CASUAL", 28.42, null], g5: ["CASUAL", 0, null], g6: ["CASUAL", 29.73, "E0006"], g7: ["FULL_TIME", 28.42, "E0007"], g8: ["CASUAL", 0, null] };
-  o.guards.forEach((g) => { [g.emp, g.rate, g.ref] = pay[g.id]; });
+  o.guards.forEach((g) => { [g.emp, g.rate, g.ref] = pay[g.id]; g.allow = []; });
+  // Standing allowances: Aaliyah is the designated first aider, Kofi supervises the hospital team.
+  o.guards.find((g) => g.id === "g2").allow = ["FIRST_AID"];
+  o.guards.find((g) => g.id === "g7").allow = ["SUPERVISION_1_5"];
   const bill = { x1: 58, x3: 62, x4: 56, x5: 60 };
-  o.sites.forEach((s) => (s.bill = bill[s.id] ?? null));
+  o.sites.forEach((s) => { s.bill = bill[s.id] ?? null; s.allow = []; });
 
   const T = [];
   let n = 0;
@@ -538,12 +559,12 @@ function seedPay(o) {
     const rs = atDay(wd, sh, sm), re = atDay(wd + (e <= s ? 1 : 0), eh, em);
     const cin = x.noIn ? null : new Date(rs.getTime() + (x.late ? x.late * MIN : -2 * MIN));
     const cout = x.noIn || x.noOut ? null : new Date(re.getTime() + (x.over || 0) * MIN);
-    T.push({ id: `t${++n}`, guard, site, rs, re, cin, cout, ws: null, we: null, brk: x.brk || 0, status: x.status || "PENDING", note: null, by: x.status === "APPROVED" ? "Rachel Ng" : null, payRun: null, invoice: null });
+    T.push({ id: `t${++n}`, guard, site, rs, re, cin, cout, ws: null, we: null, brk: x.brk || 0, status: x.status || "PENDING", note: null, by: x.status === "APPROVED" ? "Rachel Ng" : null, payRun: null, invoice: null, claims: x.claims || [], waive: false });
   };
   const L = (d) => -o.today - 7 + d; // day d (Mon = 0) of last week
   mk("g1", "x1", L(0), "18:00", "02:00");
   mk("g1", "x1", L(2), "22:00", "06:00");
-  mk("g1", "x1", L(5), "22:00", "06:00", { over: 5 });
+  mk("g1", "x1", L(5), "22:00", "06:00", { claims: [{ code: "MEAL", qty: 1 }] });
   mk("g1", "x1", L(6), "14:00", "22:00");
   mk("g2", "x2", L(0), "06:00", "18:00", { brk: 30 });
   for (const d of [1, 3, 4, 5]) mk("g2", "x1", L(d), "09:00", "17:00", { brk: 30 });
@@ -552,6 +573,7 @@ function seedPay(o) {
   mk("g4", "x1", L(4), "22:00", "06:00", { late: 40 });
   mk("g4", "x1", L(6), "10:00", "18:00", { noIn: true });
   for (const d of [0, 1, 2, 3, 4]) mk("g7", "x4", L(d), "07:00", "15:00", { brk: 30, status: "APPROVED" });
+  mk("g6", "x5", L(4), "18:00", "02:00"); // Friday late finish, then back at 06:00 Saturday: only 4 hours off
   mk("g6", "x5", L(5), "06:00", "14:00");
   mk("g6", "x5", L(6), "06:00", "14:00");
   for (let d = 0; d < o.today; d++) {
@@ -589,8 +611,25 @@ function tsFlags(t) {
   if ((t.cout || t.we) && mins(t.re, end) > 15) f.push(`Finished ${mins(t.re, end)} min early`);
   if ((t.cout || t.we) && mins(end, t.re) > 15) f.push(`${mins(end, t.re)} min past rostered end`);
   if (tsHours(t) > 12) f.push(`${tsHours(t).toFixed(1)} h shift`);
+  const gap = gapBefore(t);
+  if (!t.waive && isShort(gap)) f.push(`Short break (${r2(gap / 60)} h off)`);
   return f;
 }
+/** When the guard's previous worked shift (within two days) ended, or null. */
+function prevEndOf(guard, start) {
+  let best = null;
+  for (const x of S.timesheets) {
+    if (x.guard !== guard || x.status === "DISPUTED") continue;
+    const { start: s2, end } = tsTimes(x);
+    if (s2 >= start || start - end > 2 * DAY) continue;
+    if (!best || end > best) best = end;
+  }
+  return best;
+}
+function gapBefore(t) { const { start } = tsTimes(t), p = prevEndOf(t.guard, start); return p ? Math.round((start - p) / MIN) : null; }
+// Gaps under an hour are one stretch of work, not a break.
+const isShort = (gap) => gap !== null && S.rules.minBreak > 0 && gap >= 60 && gap < S.rules.minBreak * 60;
+const allowRule = (code) => S.rules.allowances.find((a) => a.code === code);
 function period(off) { const start = atDay(-S.today + 7 * off); const end = atDay(-S.today + 7 * off + 7); return { start, end, label: `${dmy(start)} – ${dmy(new Date(end - DAY))}` }; }
 const inPeriod = (t, p) => t.rs >= p.start && t.rs < p.end;
 const payGuards = () => S.guards.filter((g) => !g.sub);
@@ -610,9 +649,14 @@ function calcPay(list, guard, rules) {
   const hol = new Set(S.holidays.map((h) => h[0]));
   const table = guard.emp === "CASUAL" ? rules.casual : rules.perm;
   const weekly = guard.emp !== "CASUAL" || rules.weeklyCasual;
-  const used = {}, out = [];
-  for (const t of [...list].sort((a, b) => tsTimes(a).start - tsTimes(b).start)) {
+  const used = {}, out = [], allow = [], capUsed = {}, weekPaid = new Set();
+  const sorted = [...list].sort((a, b) => tsTimes(a).start - tsTimes(b).start);
+  let prevEnd = sorted.length ? prevEndOf(guard.id, tsTimes(sorted[0]).start) : null;
+  for (const t of sorted) {
     const { start, end } = tsTimes(t);
+    const gap = prevEnd ? Math.round((start - prevEnd) / MIN) : null;
+    prevEnd = prevEnd && prevEnd > end ? prevEnd : end;
+    const short = !t.waive && isShort(gap);
     let ps = [];
     for (let ms = start.getTime(); ms < end.getTime(); ms += MIN) {
       const d = new Date(ms), k = dkey(d), c = classify(d, rules, hol), p = ps[ps.length - 1];
@@ -630,15 +674,31 @@ function calcPay(list, guard, rules) {
     const otp = [];
     for (let i = ps.length - 1; i >= 0 && ot > 0; i--) { const take = Math.min(ot, ps[i].m); ps[i].m -= take; otp.unshift({ ...ps[i], m: take }); ot -= take; }
     const push = (k, c, m) => { if (m <= 0) return; const e = out.find((l) => l.ts === t.id && l.date === k && l.cat === c); if (e) e.min += m; else out.push({ ts: t.id, date: k, cat: c, min: m }); };
-    ps.forEach((p) => push(p.k, p.c, p.m));
-    let two = 120;
+    // Too soon after the last shift: the short-break rate, unless the hours already earn more.
+    ps.forEach((p) => push(p.k, short && table.SHORT_BREAK > table[p.c] ? "SHORT_BREAK" : p.c, p.m));
+    let two = short ? 0 : 120;
     otp.forEach((p) => {
       if (p.c === "PUBLIC_HOLIDAY") push(p.k, "OT_PUBLIC_HOLIDAY", p.m);
       else if (p.c === "SUNDAY") push(p.k, "OT_SUNDAY", p.m);
       else { const lo = Math.min(two, p.m); push(p.k, "OT_150", lo); push(p.k, "OT_200", p.m - lo); two -= lo; }
     });
+    // Allowances: standing ones from the guard and site, then claims on the timesheet.
+    const wk2 = weekOf(ps[0].k);
+    const add = (a, units) => {
+      if (a.unit === "WEEK") { if (weekPaid.has(wk2 + a.code)) return; weekPaid.add(wk2 + a.code); units = 1; }
+      if (!(units > 0)) return;
+      const so = capUsed[wk2 + a.code] || 0;
+      let amount = r2(units * a.amount);
+      if (a.cap && amount > r2(a.cap - so)) { amount = Math.max(0, r2(a.cap - so)); units = Math.round((amount / a.amount) * 1e4) / 1e4; }
+      if (amount <= 0) return;
+      capUsed[wk2 + a.code] = r2(so + amount);
+      allow.push({ guard: guard.id, ts: t.id, date: ps[0].k, cat: "ALLOWANCE", code: a.code, hours: Math.round(units * 1e4) / 1e4, rate: a.amount, mult: 1, amount, sup: a.sup, note: a.name, unit: a.unit });
+    };
+    const standing = new Set([...(guard.allow || []), ...(SITE(t.site).allow || [])]);
+    standing.forEach((c) => { const a = allowRule(c); if (a && standingUnit(a.unit)) add(a, a.unit === "HOUR" ? paid / 60 : 1); });
+    (t.claims || []).forEach((c) => { const a = allowRule(c.code); if (a && !(standing.has(c.code) && standingUnit(a.unit))) add(a, c.qty); });
   }
-  return out.map((l) => ({ guard: guard.id, ts: l.ts, date: l.date, cat: l.cat, hours: l.min / 60, rate: guard.rate, mult: table[l.cat], amount: r2((l.min / 60) * hrRate(guard.rate, table[l.cat])), sup: SUPERABLE.has(l.cat), note: null }));
+  return [...out.map((l) => ({ guard: guard.id, ts: l.ts, date: l.date, cat: l.cat, hours: l.min / 60, rate: guard.rate, mult: table[l.cat], amount: r2((l.min / 60) * hrRate(guard.rate, table[l.cat])), sup: SUPERABLE.has(l.cat), note: null })), ...allow];
 }
 function buildRunLines(run) {
   const ts = S.timesheets.filter((t) => t.payRun === run.id);
@@ -652,9 +712,10 @@ function runPeople(run) {
     const g = G(id), ls = run.lines.filter((l) => l.guard === id);
     const gross = r2(ls.reduce((n, l) => n + l.amount, 0)), ote = r2(ls.filter((l) => l.sup).reduce((n, l) => n + l.amount, 0));
     const groups = {};
-    ls.forEach((l) => { const k = l.cat === "ADJUSTMENT" ? l.id : `${l.cat}|${l.mult}`; const e = (groups[k] ??= { cat: l.cat, label: l.cat === "ADJUSTMENT" ? l.note : CAT_LABEL[l.cat], hours: 0, mult: l.mult, amount: 0, sup: l.sup, id: l.id }); e.hours += l.hours; e.amount = r2(e.amount + l.amount); });
-    const breakdown = Object.values(groups).sort((a, b) => (a.cat === "ADJUSTMENT") - (b.cat === "ADJUSTMENT") || PAY_CATS.indexOf(a.cat) - PAY_CATS.indexOf(b.cat));
-    return { g, hours: r2(ls.reduce((n, l) => n + l.hours, 0)), gross, ote, sup: r2((ote * run.superRate) / 100), shifts: new Set(ls.filter((l) => l.ts).map((l) => l.ts)).size, breakdown };
+    ls.forEach((l) => { const k = l.cat === "ADJUSTMENT" ? l.id : l.cat === "ALLOWANCE" ? `A|${l.code}` : `${l.cat}|${l.mult}`; const e = (groups[k] ??= { cat: l.cat, label: l.cat === "ADJUSTMENT" || l.cat === "ALLOWANCE" ? l.note : CAT_LABEL[l.cat], hours: 0, mult: l.mult, rate: l.rate, unit: l.unit, amount: 0, sup: l.sup, id: l.id }); e.hours = Math.round((e.hours + l.hours) * 1e4) / 1e4; e.amount = r2(e.amount + l.amount); });
+    const order = (c) => (c === "ADJUSTMENT" ? 2 : c === "ALLOWANCE" ? 1 : 0);
+    const breakdown = Object.values(groups).sort((a, b) => order(a.cat) - order(b.cat) || PAY_CATS.indexOf(a.cat) - PAY_CATS.indexOf(b.cat));
+    return { g, hours: r2(ls.filter((l) => l.cat !== "ALLOWANCE").reduce((n, l) => n + l.hours, 0)), gross, ote, sup: r2((ote * run.superRate) / 100), shifts: new Set(ls.filter((l) => l.ts).map((l) => l.ts)).size, breakdown };
   }).sort((a, b) => a.g.first.localeCompare(b.g.first));
 }
 function runTotals(run) { const p = runPeople(run); return { people: p.length, hours: r2(p.reduce((n, x) => n + x.hours, 0)), gross: r2(p.reduce((n, x) => n + x.gross, 0)), sup: r2(p.reduce((n, x) => n + x.sup, 0)) }; }
@@ -676,8 +737,8 @@ const toCsv = (rows, sep = ",") => (rows.length ? [Object.keys(rows[0]).join(sep
 function exportText(m) {
   if (m.kind === "run") {
     const run = runOf(m.id);
-    if (m.fmt === "summary") return toCsv(run.lines.map((l) => ({ "Pay run": run.num, Employee: gname(l.guard), "Payroll ID": G(l.guard).ref || "", Date: ymdAu(l.date || dkey(run.end)), "Pay category": l.cat === "ADJUSTMENT" ? l.note : CAT_LABEL[l.cat], Hours: l.cat === "ADJUSTMENT" ? "" : l.hours.toFixed(2), "Hourly rate": l.cat === "ADJUSTMENT" ? "" : hrRate(l.rate, l.mult).toFixed(2), Amount: l.amount.toFixed(2), "Counts for super": l.sup ? "Yes" : "No" })));
-    if (m.fmt === "myob") return toCsv(run.lines.filter((l) => l.cat !== "ADJUSTMENT").map((l) => ({ "Emp. Co./Last Name": G(l.guard).last, "Emp. First Name": G(l.guard).first, "Payroll Category": CAT_LABEL[l.cat], Date: ymdAu(l.date), Units: l.hours.toFixed(2) })), "\t");
+    if (m.fmt === "summary") return toCsv(run.lines.map((l) => ({ "Pay run": run.num, Employee: gname(l.guard), "Payroll ID": G(l.guard).ref || "", Date: ymdAu(l.date || dkey(run.end)), "Pay category": l.cat === "ADJUSTMENT" || l.cat === "ALLOWANCE" ? l.note : CAT_LABEL[l.cat], Hours: l.cat === "ADJUSTMENT" || l.cat === "ALLOWANCE" ? "" : l.hours.toFixed(2), "Hourly rate": l.cat === "ADJUSTMENT" || l.cat === "ALLOWANCE" ? "" : hrRate(l.rate, l.mult).toFixed(2), "Allowance units": l.cat === "ALLOWANCE" ? String(l.hours) : "", "Allowance rate": l.cat === "ALLOWANCE" ? l.rate.toFixed(2) : "", Amount: l.amount.toFixed(2), "Counts for super": l.sup ? "Yes" : "No" })));
+    if (m.fmt === "myob") return toCsv(run.lines.filter((l) => l.cat !== "ADJUSTMENT").map((l) => ({ "Emp. Co./Last Name": G(l.guard).last, "Emp. First Name": G(l.guard).first, "Payroll Category": l.cat === "ALLOWANCE" ? l.note : CAT_LABEL[l.cat], Date: ymdAu(l.date), Units: l.cat === "ALLOWANCE" ? String(l.hours) : l.hours.toFixed(2) })), "\t");
     return toCsv(S.timesheets.filter((t) => t.payRun === run.id).map((t) => { const { start, end } = tsTimes(t); return { "Employee External ID": G(t.guard).ref || "", "Employee Name": gname(t.guard), "Start Date": dmy(start), "Start Time": hm(start), "End Date": dmy(end), "End Time": hm(end), "Break (minutes)": t.brk, Location: sname(t.site) }; }));
   }
   const inv = S.invoices.find((x) => x.id === m.id), c = CLIENT(inv.client), lines = invLines(inv), num = ref("INV", inv.num);
@@ -704,7 +765,7 @@ function pageTimesheets() {
       <div class="tile" style="padding:6px 14px;text-align:center"><div class="eyebrow">${off === 0 ? "This week" : off === -1 ? "Last week" : "Week"}</div><div class="mono">${p.label}</div></div>
       <button class="btn sm" data-a="tsPeriod" data-v="1" ${off >= 0 ? "disabled" : ""} aria-label="Next week">${ic("right")}</button>
     </div>
-    <div class="tiles">${tile("Timesheets", all.length)}${tile("To approve", all.filter((t) => t.status === "PENDING").length, "", all.some((t) => t.status === "PENDING") ? "warn" : "")}${tile("Flagged", all.filter(isFlag).length, "Late, missing clock, long shift", all.some(isFlag) ? "warn" : "")}${tile("Disputed", all.filter((t) => t.status === "DISPUTED").length, "", all.some((t) => t.status === "DISPUTED") ? "bad" : "")}${tile("Approved hours", r2(approvedH).toFixed(1))}</div>` +
+    <div class="tiles">${tile("Timesheets", all.length)}${tile("To approve", all.filter((t) => t.status === "PENDING").length, "", all.some((t) => t.status === "PENDING") ? "warn" : "")}${tile("Flagged", all.filter(isFlag).length, "Late, missing clock, long shift, short break", all.some(isFlag) ? "warn" : "")}${tile("Disputed", all.filter((t) => t.status === "DISPUTED").length, "", all.some((t) => t.status === "DISPUTED") ? "bad" : "")}${tile("Approved hours", r2(approvedH).toFixed(1))}</div>` +
     tabs("ts", [["todo", "To approve", all.filter((t) => t.status === "PENDING").length], ["flagged", "Flagged", all.filter(isFlag).length], ["disputed", "Disputed", all.filter((t) => t.status === "DISPUTED").length], ["approved", "Approved", all.filter((t) => t.status === "APPROVED").length], ["all", "All", all.length]]) +
     `<div class="row" style="margin-bottom:10px"><button class="btn sm primary" data-a="tsBulk" ${sel.size ? "" : "disabled"}>${ic("check")}Approve selected (${[...sel].filter((id) => rows.some((t) => t.id === id)).length})</button>
       <button class="btn sm" data-a="tsClean" ${clean.length ? "" : "disabled"}>Approve all without flags (${clean.length})</button></div>
@@ -718,10 +779,11 @@ function pageTimesheets() {
         <td class="mono small muted">${hm(t.rs)}–${hm(t.re)}</td>
         <td style="white-space:nowrap"><span class="mono">${hm(start)}–${hm(end)}</span> <span class="pill t-${src[1]}">${src[0]}</span></td>
         <td class="r mono small">${t.brk ? `${t.brk}m` : "—"}</td><td class="r mono"><b>${tsHours(t).toFixed(2)}</b></td>
-        <td class="small">${fl.length ? fl.map((f) => `<span class="warn-t" style="display:block">${ic("warn")} ${esc(f)}</span>`).join("") : '<span class="muted">—</span>'}${t.note ? `<div class="muted">“${esc(t.note)}”</div>` : ""}</td>
+        <td class="small">${fl.length ? fl.map((f) => `<span class="warn-t" style="display:block;white-space:nowrap">${ic("warn")} ${esc(f)}</span>`).join("") : '<span class="muted">—</span>'}${(t.claims || []).length ? `<div style="margin-top:3px">${t.claims.map((c) => `<span class="pill t-blue">${esc(allowRule(c.code)?.name || c.code)}${c.qty !== 1 ? ` × ${c.qty}` : ""}</span>`).join(" ")}</div>` : ""}${t.waive ? '<div class="muted">Short-break penalty waived</div>' : ""}${t.note ? `<div class="muted">“${esc(t.note)}”</div>` : ""}</td>
         <td style="white-space:nowrap">${pill(t.status === "PENDING" ? "PENDING" : t.status)}${run ? ` <span class="small muted">${ic("lock")} Run ${run.num}</span>` : ""}</td>
         <td class="r" style="white-space:nowrap">${run ? '<span class="small muted">Locked</span>' : `${t.status !== "APPROVED" ? `<button class="btn sm primary" data-a="tsApprove" data-id="${t.id}">Approve</button>` : ""}
           <button class="btn sm ghost" aria-label="Edit times" data-a="modal" data-m="tsEdit" data-id="${t.id}">${ic("pencil")}</button>
+          <button class="btn sm ghost" aria-label="Allowances" title="Allowances and short-break penalty" data-a="modal" data-m="tsAllow" data-id="${t.id}">${ic("receipt")}</button>
           ${t.status === "APPROVED" ? `<button class="btn sm ghost" data-a="tsReopen" data-id="${t.id}">Reopen</button>` : t.status !== "DISPUTED" ? `<button class="btn sm ghost danger" data-a="modal" data-m="tsDispute" data-id="${t.id}">Dispute</button>` : ""}`}</td></tr>`;
     }).join("") : `<tr><td colspan="11" class="empty">${all.length ? "Nothing in this view." : "No worked shifts in this week."}</td></tr>`}</tbody></table></div>`;
 }
@@ -732,8 +794,9 @@ function pagePayroll() {
   const t = curTab("pay", "runs");
   const head = ph("Payroll", "Turn approved timesheets into pay runs with award penalty rates and super, then send them to your payroll system.") +
     `<div class="note">Vigilo works out hours, gross pay and super. Tax withholding, payslips and Single Touch Payroll reporting to the ATO are done in your payroll system (Xero, MYOB or Employment Hero) when you process the exported run there.</div>` +
-    tabs("pay", [["runs", "Pay runs", S.payRuns.length], ["rules", "Pay rules"], ["holidays", "Public holidays", S.holidays.length]]);
+    tabs("pay", [["runs", "Pay runs", S.payRuns.length], ["rules", "Pay rules"], ["allow", "Allowances", S.rules.allowances.length], ["holidays", "Public holidays", S.holidays.length]]);
   if (t === "rules") return head + payRules();
+  if (t === "allow") return head + payAllowances();
   if (t === "holidays") return head + payHolidays();
   return head + `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn primary" data-a="modal" data-m="newRun">${ic("plus")}New pay run</button></div>` +
     table([["Run", (r) => `<b class="mono">#${r.num}</b>`], ["Period", (r) => `<span class="mono small">${dmy(r.start)} – ${dmy(new Date(r.end - DAY))}</span>`], ["Pay date", (r) => `<span class="mono small">${dmy(r.payDate)}</span>`],
@@ -753,7 +816,7 @@ function payRunView(run) {
     ${people.map((p) => `<tr class="click" data-a="runToggle" data-id="${p.g.id}"><td>${ic(open.has(p.g.id) ? "down" : "right")}</td><td><b>${esc(p.g.first)} ${esc(p.g.last)}</b>${p.g.ref ? ` <span class="mono small muted">${p.g.ref}</span>` : ""}</td><td>${EMP_LABEL[p.g.emp]}</td><td class="r mono">${money(p.g.rate)}</td><td class="r mono">${p.shifts}</td><td class="r mono">${p.hours.toFixed(2)}</td><td class="r mono"><b>${money(p.gross)}</b></td><td class="r mono">${money(p.sup)}</td>
       <td class="r">${draft ? `<button class="btn sm ghost" data-a="modal" data-m="adjust" data-id="${p.g.id}" aria-label="Add adjustment for ${esc(p.g.first)}">${ic("plus")}Adjust</button>` : ""}</td></tr>
       ${open.has(p.g.id) ? `<tr><td></td><td colspan="8" style="background:var(--sunken)"><table style="max-width:640px"><thead><tr><th style="background:none">Pay category</th><th class="r" style="background:none">Hours</th><th class="r" style="background:none">Rate</th><th class="r" style="background:none">Amount</th><th style="background:none"></th></tr></thead><tbody>
-        ${p.breakdown.map((b) => `<tr><td>${esc(b.label)}${b.cat === "ADJUSTMENT" ? ` <span class="pill t-blue">${b.sup ? "Super applies" : "No super"}</span>` : ""}</td><td class="r mono">${b.cat === "ADJUSTMENT" ? "—" : b.hours.toFixed(2)}</td><td class="r mono small muted">${b.cat === "ADJUSTMENT" ? "—" : `${money(hrRate(p.g.rate, b.mult))} (${r2(b.mult * 100)}%)`}</td><td class="r mono ${b.amount < 0 ? "bad-t" : ""}">${money(b.amount)}</td><td class="r">${draft && b.cat === "ADJUSTMENT" ? `<button class="btn sm ghost danger" data-a="runRemoveAdj" data-id="${b.id}">Remove</button>` : ""}</td></tr>`).join("")}
+        ${p.breakdown.map((b) => `<tr><td>${esc(b.label)}${b.cat === "ADJUSTMENT" ? ` <span class="pill t-blue">${b.sup ? "Super applies" : "No super"}</span>` : ""}</td><td class="r mono">${b.cat === "ADJUSTMENT" ? "—" : b.cat === "ALLOWANCE" ? `<span class="muted">× ${r2(b.hours)}</span>` : b.hours.toFixed(2)}</td><td class="r mono small muted">${b.cat === "ADJUSTMENT" ? "—" : b.cat === "ALLOWANCE" ? `${money(b.rate)} ${UNIT_LABEL[b.unit] || ""}` : `${money(hrRate(p.g.rate, b.mult))} (${r2(b.mult * 100)}%)`}</td><td class="r mono ${b.amount < 0 ? "bad-t" : ""}">${money(b.amount)}</td><td class="r">${draft && b.cat === "ADJUSTMENT" ? `<button class="btn sm ghost danger" data-a="runRemoveAdj" data-id="${b.id}">Remove</button>` : ""}</td></tr>`).join("")}
         <tr><td><b>Gross</b></td><td class="r mono">${p.hours.toFixed(2)}</td><td></td><td class="r mono"><b>${money(p.gross)}</b></td><td></td></tr>
         <tr><td class="muted">Super on ${money(p.ote)} at ${run.superRate}%</td><td></td><td></td><td class="r mono muted">${money(p.sup)}</td><td></td></tr></tbody></table></td></tr>` : ""}`).join("")}
     <tr><td></td><td><b>Total</b></td><td></td><td></td><td></td><td class="r mono"><b>${tot.hours.toFixed(2)}</b></td><td class="r mono"><b>${money(tot.gross)}</b></td><td class="r mono"><b>${money(tot.sup)}</b></td><td></td></tr></tbody></table></div>
@@ -766,13 +829,29 @@ function payRules() {
     <section class="panel"><header><h2>Hours and super</h2></header><div class="body form"><div class="two">
       ${num("superRate", "Super guarantee (%)", R.superRate, "0.5", "12% from 1 July 2025")}<div></div>
       ${field("nightStart", "Night rate from", `<input id="nightStart" name="nightStart" class="inp" type="time" value="${R.nightStart}">`)}${field("nightEnd", "Night rate until", `<input id="nightEnd" name="nightEnd" class="inp" type="time" value="${R.nightEnd}">`)}
-      ${num("daily", "Overtime after (hours per shift)", R.daily, "0.5", "Award: 10, or 12 by agreement")}${num("weekly", "Overtime after (hours per week)", R.weekly)}</div>
+      ${num("daily", "Overtime after (hours per shift)", R.daily, "0.5", "Award: 10, or 12 by agreement")}${num("weekly", "Overtime after (hours per week)", R.weekly)}
+      ${num("minBreak", "Minimum break between shifts (hours)", R.minBreak, "0.5", "Award: 8. A shift starting sooner is paid at the short-break rate. 0 turns it off.")}</div>
       <label class="check"><input type="checkbox" name="weeklyCasual" ${R.weeklyCasual ? "checked" : ""}> Apply the weekly limit to casuals too</label></div></section>
     <section class="panel"><header><h2>Pay period</h2></header><div class="body small muted">Weekly, Monday to Sunday, in this demo. In the app you can choose weekly or fortnightly and the day periods start.</div></section></div>
     <section class="panel"><header><h2>Rates, as a multiple of the guard's base rate</h2></header><div class="body"><div style="overflow-x:auto"><table style="min-width:520px"><thead><tr><th>Hours worked</th><th>Full-time / part-time</th><th>Casual (25% loading on ordinary hours, not overtime)</th></tr></thead><tbody>
       ${PAY_CATS.map((c) => `<tr><td>${CAT_LABEL[c]}</td>${["perm", "casual"].map((tb) => `<td><span class="row" style="flex-wrap:nowrap"><input class="inp mono" style="width:90px;height:30px" type="number" step="0.001" name="${tb}.${c}" value="${R[tb][c]}" aria-label="${CAT_LABEL[c]} ${tb}"><span class="mono small muted">${r2(R[tb][c] * 100)}%</span>${R[tb][c] !== DEFAULT_RULES[tb][c] ? `<span class="small warn-t">default ${r2(DEFAULT_RULES[tb][c] * 100)}%</span>` : ""}</span></td>`).join("")}</tr>`).join("")}
-    </tbody></table></div><p class="small muted" style="margin:10px 0 0">Defaults match the Fair Work pay guide for the Security Services Industry Award (MA000016). Casual overtime is paid without the casual loading. Not modelled yet: the 130% / 155% permanent night work rate and the penalty for less than an 8-hour break between shifts.</p></div></section>
+    </tbody></table></div><p class="small muted" style="margin:10px 0 0">Defaults match the Fair Work pay guide for the Security Services Industry Award (MA000016). Casual overtime is paid without the casual loading. The short-break rate pays the whole shift that starts too soon (public holiday hours keep their higher rate); gaps under an hour count as one stretch of work, and you can waive it on a timesheet. The app also has the permanent night work rate (130% / 155%), set per guard.</p></div></section>
     <div class="row" style="justify-content:flex-end"><button class="btn primary">Save pay rules</button></div></form>`;
+}
+function payAllowances() {
+  const A = S.rules.allowances, stand = A.filter((a) => standingUnit(a.unit));
+  const matrix = (rows, kind, name) => `<div style="overflow-x:auto"><table style="min-width:${180 + stand.length * 92}px"><thead><tr><th>${name}</th>${stand.map((a) => `<th class="small" style="text-transform:none;letter-spacing:0;white-space:normal;min-width:84px">${esc(a.name.replace(/ allowance/i, ""))}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map((x) => `<tr><td><b>${esc(x.label)}</b></td>${stand.map((a) => `<td><input type="checkbox" aria-label="${esc(a.name)} for ${esc(x.label)}" data-c="allowToggle" data-kind="${kind}" data-id="${x.id}" data-code="${a.code}" ${(x.allow || []).includes(a.code) ? "checked" : ""}></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return `<form data-f="allowances" class="form"><section class="panel"><header><h2>Allowances</h2></header><div class="body">
+    <p class="small muted" style="margin:0 0 10px">Amounts default to the Fair Work pay guide (effective 1 July 2024); update them each 1 July. Weekly caps apply per Monday–Sunday week. Untick super for reimbursements (meals, km).</p>
+    <div style="overflow-x:auto"><table style="min-width:640px"><thead><tr><th>Allowance</th><th>Amount</th><th>Paid</th><th>Weekly cap</th><th>Super</th></tr></thead><tbody>
+    ${A.map((a) => { const d = DEFAULT_ALLOWANCES.find((x) => x.code === a.code); return `<tr><td>${esc(a.name)}</td><td><span class="row" style="flex-wrap:nowrap"><input class="inp mono" style="width:90px;height:30px" type="number" step="0.01" min="0" name="amt.${a.code}" value="${a.amount}" aria-label="${esc(a.name)} amount">${d && d.amount !== a.amount ? `<span class="small warn-t">default ${money(d.amount)}</span>` : ""}</span></td><td class="small">${UNIT_LABEL[a.unit]}</td><td><input class="inp mono" style="width:90px;height:30px" type="number" step="0.01" min="0" placeholder="None" name="cap.${a.code}" value="${a.cap ?? ""}" aria-label="${esc(a.name)} weekly cap"></td><td><input type="checkbox" name="sup.${a.code}" ${a.sup ? "checked" : ""} aria-label="${esc(a.name)} counts for super"></td></tr>`; }).join("")}
+    </tbody></table></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn primary">Save allowances</button></div></div></section></form>
+    <div class="grid2" style="margin-top:14px">
+      <section class="panel"><header><h2>Guards</h2></header><div class="body"><p class="small muted" style="margin:0 0 8px">Ticked allowances are paid automatically on every shift the guard works. In the app this is on the guard's add and edit form.</p>${matrix(payGuards().map((g) => ({ id: g.id, label: `${g.first} ${g.last}`, allow: g.allow })), "guard", "Guard")}</div></section>
+      <section class="panel"><header><h2>Sites</h2></header><div class="body"><p class="small muted" style="margin:0 0 8px">Paid to every guard on every shift at the site, e.g. aviation at an airport.</p>${matrix(S.sites.map((x) => ({ id: x.id, label: x.name, allow: x.allow })), "site", "Site")}</div></section>
+    </div>
+    <p class="small muted" style="margin:10px 0 0">One-off claims (meals, kilometres, broken shifts) go on the timesheet: the ${ic("receipt")} button in Timesheets. Recalculate a draft pay run to pick up changes.</p>`;
 }
 function payHolidays() {
   return `<div class="grid-main"><div>${table([["Date", (h) => `<span class="mono">${ymdAu(h[0])}</span>`], ["Day", (h) => DOW[new Date(`${h[0]}T12:00:00`).getDay()]], ["Holiday", (h) => esc(h[1])], ["", (h) => `<button class="btn sm ghost danger" data-a="holDel" data-id="${h[0]}" aria-label="Remove ${esc(h[1])}">${ic("x")}</button>`, "r"]],
@@ -799,7 +878,7 @@ function pageIntegrations() {
       <div><div class="row" style="justify-content:space-between"><span class="eyebrow">Payroll: guards linked to Xero employees</span><button class="btn sm" data-a="xeroMatch">${ic("users")}Match by name or email</button></div>
         <p class="small" style="margin:6px 0 0"><span class="mono">${linked.length}</span> of ${payroll.length} guards linked.${linked.length < payroll.length && Object.keys(X.linked).length ? ` Not linked: ${payroll.filter((g) => !X.linked[g.id]).map((g) => esc(g.first + " " + g.last)).join(", ")}. Add them as employees in Xero, then match again.` : ""}</p></div>
       <div><div class="row" style="justify-content:space-between"><span class="eyebrow">Payroll: pay categories → Xero earnings rates</span><button class="btn sm" data-a="xeroAutomap">Map by name</button></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:8px">${PAY_CATS.map((c) => `<label class="row" style="flex-wrap:nowrap;justify-content:space-between;gap:8px"><span class="small">${CAT_LABEL[c]}</span><select class="inp" style="width:170px;height:30px" data-c="xeroMap" data-cat="${c}">${opt("", "Not mapped", X.map[c] || "")}${XERO_RATES.map(([id, n]) => opt(id, n, X.map[c] || "")).join("")}</select></label>`).join("")}</div></div>`}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:8px">${[...PAY_CATS, ...S.rules.allowances.map((a) => "A:" + a.code)].map((c) => `<label class="row" style="flex-wrap:nowrap;justify-content:space-between;gap:8px"><span class="small">${c.startsWith("A:") ? esc(allowRule(c.slice(2))?.name || c) : CAT_LABEL[c]}</span><select class="inp" style="width:170px;height:30px" data-c="xeroMap" data-cat="${c}">${opt("", "Not mapped", X.map[c] || "")}${XERO_RATES.map(([id, n]) => opt(id, n, X.map[c] || "")).join("")}</select></label>`).join("")}</div></div>`}
     </div></section>
     <div style="display:grid;gap:14px;align-content:start">
       <section class="panel"><header><h2>MYOB</h2></header><div class="body small muted">Download invoices as a MYOB service-sales import file, and finalised pay runs as a MYOB timesheet file. Map the columns once when you import.</div></section>
@@ -821,6 +900,16 @@ function payModal(m) {
         ${field("te-b", "Unpaid break (minutes)", `<input id="te-b" name="brk" class="inp" type="number" min="0" max="600" value="${t.brk}">`)}<div></div></div>
         ${field("te-n", "Reason for the change", `<textarea id="te-n" name="note" class="inp" rows="2" placeholder="Forgot to clock out; supervisor confirmed finish at 22:00">${esc(t.note || "")}</textarea>`)}</div>`,
         cancel + `<button class="btn" name="mode" value="save">Save</button><button class="btn primary" name="mode" value="approve">Save and approve</button>`)}</form>`;
+    }
+    case "tsAllow": {
+      const t = S.timesheets.find((x) => x.id === m.id), A = S.rules.allowances, gap = gapBefore(t);
+      if (!m.rows) m.rows = (t.claims || []).map((c) => ({ ...c }));
+      return `<form data-f="tsAllow" data-id="${t.id}">${modalFrame("Allowances", `${esc(gname(t.guard))} · ${dd(t.rs)} · ${esc(sname(t.site))}. Standing allowances set on the guard or site are added automatically; claim anything else here. Saving sends the timesheet back for approval.`, `<div class="form">
+        ${m.rows.length ? m.rows.map((c, i) => { const a = allowRule(c.code); return `<div class="row" style="flex-wrap:nowrap;align-items:end;gap:8px"><div style="flex:1;min-width:0">${field(`cl-${i}`, i ? "" : "Allowance", `<select id="cl-${i}" name="code${i}" class="inp" data-c="claimCode" data-i="${i}">${A.map((x) => opt(x.code, `${x.name} · ${money(x.amount)} ${UNIT_LABEL[x.unit]}`, c.code)).join("")}</select>`)}</div><div style="width:96px">${field(`cq-${i}`, i ? "" : a?.unit === "KM" ? "Kilometres" : "Quantity", `<input id="cq-${i}" name="qty${i}" class="inp mono" type="number" min="0" step="${a?.unit === "KM" || a?.unit === "HOUR" ? "0.1" : "1"}" value="${c.qty}" data-c="claimQty" data-i="${i}">`)}</div><button type="button" class="btn sm ghost danger" aria-label="Remove allowance" data-a="claimDel" data-i="${i}">${ic("x")}</button></div>`; }).join("") : '<p class="muted" style="margin:0">Nothing claimed on this shift.</p>'}
+        <button type="button" class="btn sm" style="justify-self:start" data-a="claimAdd">${ic("plus")}Add allowance</button>
+        <div class="tile" style="padding:10px 12px"><b>Break before this shift</b><div class="small muted">${gap === null ? "No earlier shift in the two days before." : `${r2(gap / 60)} h since the guard's previous shift ended.`} ${S.rules.minBreak > 0 ? `Less than ${S.rules.minBreak} h off is paid at the short-break rate (200%, casual 225%).` : "The short-break penalty is off in the pay rules."}</div>
+          <label class="check" style="margin-top:6px"><input type="checkbox" name="waive" ${t.waive ? "checked" : ""}> Waive the short-break penalty for this shift <span class="small muted">(e.g. a swap the guard asked for)${isShort(gap) ? " · this shift would otherwise get it" : ""}</span></label></div></div>`,
+        cancel + `<button class="btn primary">Save</button>`)}</form>`;
     }
     case "tsDispute": {
       const t = S.timesheets.find((x) => x.id === m.id);
@@ -868,14 +957,16 @@ const PAY_ACT = {
   runFinalise: (d) => { const run = runOf(d.id); Object.assign(run, { status: "FINALISED", finalBy: "You" }); UI.modal = null; log("SHIFT", `Pay run #${run.num} finalised: ${money(runTotals(run).gross)} gross`); toast(`Pay run #${run.num} finalised`); render(); },
   runRemoveAdj: (d) => { const run = runOf(UI.runId); run.lines = run.lines.filter((l) => l.id !== d.id); toast("Adjustment removed"); render(); },
   runXero: (d) => {
-    const run = runOf(d.id), used = [...new Set(run.lines.filter((l) => l.cat !== "ADJUSTMENT").map((l) => l.cat))];
+    const run = runOf(d.id), used = [...new Set(run.lines.filter((l) => l.cat !== "ADJUSTMENT" && l.cat !== "ALLOWANCE").map((l) => l.cat))];
     const unmapped = used.filter((c) => !S.xero.map[c]), unlinked = [...new Set(run.lines.map((l) => l.guard))].filter((g) => !S.xero.linked[g]);
     if (unmapped.length) { syncLog("Xero", false, `Pay run ${run.num}: map ${unmapped.map((c) => CAT_LABEL[c]).join(", ")} first`); toast("Map pay categories first", `In Integrations: ${unmapped.map((c) => CAT_LABEL[c]).join(", ")}`); return render(); }
     if (unlinked.length) { syncLog("Xero", false, `Pay run ${run.num}: link ${unlinked.map(gname).join(", ")} to Xero employees first`); toast("Link guards to Xero first", unlinked.map(gname).join(", ")); return render(); }
-    run.exportedTo = "Xero Payroll"; const adj = run.lines.filter((l) => l.cat === "ADJUSTMENT").length;
-    syncLog("Xero", true, `Pay run ${run.num}: ${runTotals(run).people} draft timesheets sent${adj ? `; ${adj} adjustment(s) to add in Xero by hand` : ""}`);
+    run.exportedTo = "Xero Payroll"; const adj = run.lines.filter((l) => l.cat === "ADJUSTMENT" || (l.cat === "ALLOWANCE" && !S.xero.map["A:" + l.code])).length;
+    syncLog("Xero", true, `Pay run ${run.num}: ${runTotals(run).people} draft timesheets sent${adj ? `; ${adj} adjustment(s) or unmapped allowance(s) to add in Xero by hand` : ""}`);
     toast("Sent to Xero Payroll", "Draft timesheets created. (Demo: nothing sent.)"); render();
   },
+  claimAdd: () => { UI.modal.rows.push({ code: "MEAL", qty: 1 }); render(); },
+  claimDel: (d) => { UI.modal.rows.splice(+d.i, 1); render(); },
   holPreset: () => { const have = new Set(S.holidays.map((h) => h[0])); VIC_HOLIDAYS.forEach((h) => { if (!have.has(h[0])) S.holidays.push([...h]); }); toast("Victorian holidays added", "2026 and 2027"); render(); },
   holDel: (d) => { S.holidays = S.holidays.filter((h) => h[0] !== d.id); toast("Holiday removed"); render(); },
   exportFmt: (d) => { UI.modal.fmt = d.v; render(); },
@@ -905,6 +996,16 @@ const PAY_FORM = {
     if (e?.submitter?.value === "approve") Object.assign(t, { status: "APPROVED", by: "You" });
     toast(e?.submitter?.value === "approve" ? "Updated and approved" : "Timesheet updated", `${gname(t.guard)} · ${tsHours(t).toFixed(2)} h`); UI.modal = null;
   },
+  tsAllow: (f, form) => {
+    const t = S.timesheets.find((x) => x.id === form.dataset.id), rows = UI.modal.rows.filter((c) => +c.qty > 0);
+    const merged = {}; rows.forEach((c) => (merged[c.code] = r2((merged[c.code] || 0) + +c.qty)));
+    Object.assign(t, { claims: Object.entries(merged).map(([code, qty]) => ({ code, qty })), waive: Boolean(form.querySelector('[name="waive"]').checked), status: t.status === "DISPUTED" ? "DISPUTED" : "PENDING", by: null });
+    toast("Allowances saved", t.claims.length ? t.claims.map((c) => `${allowRule(c.code).name} × ${c.qty}`).join(", ") : "No claims"); UI.modal = null;
+  },
+  allowances: (f, form) => {
+    S.rules.allowances.forEach((a) => { const v = +f[`amt.${a.code}`]; if (v >= 0) a.amount = v; const c = f[`cap.${a.code}`]; a.cap = c === "" || !(+c > 0) ? null : +c; a.sup = Boolean(form.querySelector(`[name="sup.${a.code}"]`).checked); });
+    toast("Allowances saved", "Recalculate a draft pay run to use the new amounts.");
+  },
   tsDispute: (f, form) => { const t = S.timesheets.find((x) => x.id === form.dataset.id); Object.assign(t, { status: "DISPUTED", note: f.note, by: null }); toast("Marked as disputed", "It stays out of payroll."); UI.modal = null; },
   newRun: (f) => {
     const p = period(+f.off);
@@ -919,7 +1020,7 @@ const PAY_FORM = {
   adjust: (f, form) => { const run = runOf(UI.runId); run.lines.push({ id: uid("adj"), guard: form.dataset.id, ts: null, date: null, cat: "ADJUSTMENT", hours: 0, rate: 0, mult: 1, amount: r2(+f.amount), sup: Boolean(f.sup), note: f.note }); UI.runOpen.add(form.dataset.id); toast("Adjustment added"); UI.modal = null; },
   rules: (f, form) => {
     const R = S.rules;
-    R.superRate = +f.superRate; R.nightStart = f.nightStart; R.nightEnd = f.nightEnd; R.daily = +f.daily; R.weekly = +f.weekly; R.weeklyCasual = Boolean(form.querySelector('[name="weeklyCasual"]').checked);
+    R.superRate = +f.superRate; R.nightStart = f.nightStart; R.nightEnd = f.nightEnd; R.daily = +f.daily; R.weekly = +f.weekly; R.weeklyCasual = Boolean(form.querySelector('[name="weeklyCasual"]').checked); R.minBreak = Math.max(0, +f.minBreak || 0);
     PAY_CATS.forEach((c) => { R.perm[c] = +f[`perm.${c}`]; R.casual[c] = +f[`casual.${c}`]; });
     toast("Pay rules saved", "Draft pay runs keep their figures until you recalculate them.");
   },
@@ -941,6 +1042,13 @@ const PAY_CHANGE = {
     const rows = S.timesheets.filter((t) => inPeriod(t, p) && !t.payRun && t.status !== "APPROVED" && (tab !== "disputed" || t.status === "DISPUTED") && (tab !== "flagged" || tsFlags(t).length) && (tab !== "todo" || t.status === "PENDING"));
     UI.tsSel = el.checked ? new Set(rows.map((t) => t.id)) : new Set(); render();
   },
+  allowToggle: (el) => {
+    const rec = el.dataset.kind === "guard" ? G(el.dataset.id) : SITE(el.dataset.id), a = allowRule(el.dataset.code);
+    rec.allow = el.checked ? [...new Set([...(rec.allow || []), a.code])] : (rec.allow || []).filter((c) => c !== a.code);
+    toast(el.checked ? "Allowance added" : "Allowance removed", `${a.name} · ${el.dataset.kind === "guard" ? `${rec.first} ${rec.last}` : rec.name}`);
+  },
+  claimCode: (el) => { UI.modal.rows[+el.dataset.i].code = el.value; render(); },
+  claimQty: (el) => { UI.modal.rows[+el.dataset.i].qty = +el.value; },
   xeroMap: (el) => { if (el.value) S.xero.map[el.dataset.cat] = el.value; else delete S.xero.map[el.dataset.cat]; },
 };
 
