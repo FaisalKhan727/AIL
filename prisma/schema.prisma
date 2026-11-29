@@ -668,10 +668,42 @@ model Subcontractor {
   notes           String?
   createdAt       DateTime  @default(now())
 
+  // ABN Lookup result
+  abnStatus       String? // Active | Cancelled
+  abnEntityName   String?
+  abnCheckedAt    DateTime?
+
   guards      Guard[]
   jobRequests JobRequest[]
   invoices    SubInvoice[]
+  labourHireLicences LabourHireLicence[]
 
+  @@index([companyId])
+}
+
+// A subcontractor's labour hire licence in one state, and the latest check of
+// it against that state's register (automatic for VIC and QLD, recorded by a
+// person for SA and ACT).
+model LabourHireLicence {
+  id              String    @id @default(cuid())
+  companyId       String
+  subcontractorId String
+  state           String // VIC | QLD | SA | ACT
+  licenceNumber   String?
+  status          String    @default("UNCHECKED") // UNCHECKED | ACTIVE | EXPIRED | SUSPENDED | CANCELLED | REFUSED | NOT_FOUND | MANUAL_REQUIRED | ERROR
+  registerStatus  String? // the register's own wording
+  holderName      String?
+  expiresAt       DateTime?
+  conditions      String?
+  source          String? // register checked, or "Recorded by <name>"
+  evidence        String? // what the check returned or what the person saw
+  checkedAt       DateTime?
+  checkedBy       String?
+  createdAt       DateTime  @default(now())
+
+  subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+
+  @@unique([subcontractorId, state])
   @@index([companyId])
 }
 

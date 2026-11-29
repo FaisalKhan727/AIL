@@ -29,7 +29,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
   const weekStart = startOfWeekMon(now, tz), weekEnd = endOfWeekSun(now, tz);
   const live = await livePicture(companyId, now);
 
-  const [weekShifts, holidays, timesheets, disputed, licences, overdueInvoices, openAlarms, overdueTraining, unconfirmed24] = await Promise.all([
+  const [weekShifts, holidays, timesheets, disputed, licences, overdueInvoices, openAlarms, overdueTraining, unconfirmed24, subs] = await Promise.all([
     prisma.shift.findMany({
       where: { roster: { companyId }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: weekStart, lte: weekEnd } },
       select: {
@@ -46,7 +46,9 @@ export async function overview(companyId: string, now: Date = new Date()) {
     prisma.alarm.count({ where: { companyId, status: { not: "RESOLVED" } } }),
     prisma.enrollment.count({ where: { companyId, status: { not: "PASSED" }, dueAt: { lt: now }, course: { mandatory: true, active: true } } }),
     prisma.shift.count({ where: { roster: { companyId }, status: "PENDING", guardId: { not: null }, startAt: { gte: now, lte: new Date(now.getTime() + 24 * H) } } }),
+    prisma.subcontractor.findMany({ where: { companyId, status: "ACTIVE" }, select: { name: true, labourHireLicences: { select: { status: true } } } }),
   ]);
+  const unlicensedSubs = subs.filter((s) => !s.labourHireLicences.some((l) => l.status === "ACTIVE") || s.labourHireLicences.some((l) => ["SUSPENDED", "CANCELLED", "EXPIRED", "REFUSED", "NOT_FOUND"].includes(l.status)));
 
   // Today
   const today = weekShifts.filter((s) => s.startAt >= dayStart && s.startAt <= dayEnd);
@@ -115,6 +117,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
   add({ key: "expired", severity: "high", title: `${expired} expired ${expired === 1 ? "licence" : "licences"}`, detail: "Those employees can't be rostered until they're renewed.", href: "/compliance", cta: "Review" }, expired > 0);
   add({ key: "unconfirmed", severity: "high", title: `${unconfirmed24} ${unconfirmed24 === 1 ? "shift isn't" : "shifts aren't"} confirmed`, detail: "Starting in the next 24 hours.", href: "/rosters", cta: "Follow up" }, unconfirmed24 > 0);
   add({ key: "noclockout", severity: "high", title: `${c.noClockOut} ${c.noClockOut === 1 ? "employee hasn't" : "employees haven't"} clocked out`, detail: "Their shift ended more than 15 minutes ago.", href: "/live", cta: "Check" }, c.noClockOut > 0);
+  add({ key: "labourhire", severity: "high", title: `${unlicensedSubs.length} ${unlicensedSubs.length === 1 ? "subcontractor has" : "subcontractors have"} no current labour hire licence`, detail: unlicensedSubs.slice(0, 3).map((s) => s.name).join(", ") + ". Using an unlicensed provider is an offence in states with a scheme.", href: "/subcontractors", cta: "Check" }, unlicensedSubs.length > 0);
   add({ key: "timesheets", severity: "normal", title: `${timesheets} ${timesheets === 1 ? "timesheet" : "timesheets"} to approve`, detail: disputed ? `${disputed} disputed.` : "Approve them before the pay run.", href: "/timesheets", cta: "Approve" }, timesheets > 0);
   add({ key: "expiring", severity: "normal", title: `${expiring14} ${expiring14 === 1 ? "licence expires" : "licences expire"} within 14 days`, detail: "Employees are reminded automatically; follow up with them.", href: "/compliance", cta: "Review" }, expiring14 > 0);
   add({ key: "training", severity: "normal", title: `${overdueTraining} overdue mandatory ${overdueTraining === 1 ? "course" : "courses"}`, detail: "Assigned training past its due date.", href: "/training", cta: "Review" }, overdueTraining > 0);

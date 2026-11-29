@@ -18,6 +18,7 @@ export const options = {
   include: {
     guards: { select: { id: true, firstName: true, lastName: true, active: true } },
     _count: { select: { jobRequests: true, invoices: true } },
+    labourHireLicences: { select: { state: true, status: true, expiresAt: true } },
   },
   orderBy: { name: "asc" },
 };

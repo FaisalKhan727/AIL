@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/fetcher";
 import { money } from "@/lib/ops";
+import { LabourHireCell, LabourHireDialog } from "@/components/subcontractors/labour-hire";
 import { DataTable, MultiPick, ResourceDialog, Stat, StatusPill, Tabs, auDate, useAct, type Col, type Field } from "@/components/ops/kit";
 
 interface Sub {
   id: string; name: string; abn: string | null; contactName: string | null; phone: string | null; email: string | null; status: string;
   specialties: string | null; insuranceExpiry: string | null; rating: number | null;
   guards: { id: string; firstName: string; lastName: string; active: boolean }[]; _count: { jobRequests: number; invoices: number };
+  labourHireLicences: { state: string; status: string; expiresAt: string | null }[];
+  abnStatus: string | null;
 }
 interface Job { id: string; subcontractorId: string; subcontractor: { name: string }; siteId: string | null; description: string; startDate: string; endDate: string; headcount: number; status: string }
 interface Inv { id: string; subcontractorId: string; subcontractor: { name: string }; number: string; period: string | null; amount: string; status: string; note: string | null; receivedAt: string }
@@ -46,6 +49,7 @@ export default function SubcontractorsPage() {
   const [job, setJob] = React.useState<Job | undefined>();
   const [inv, setInv] = React.useState<Inv | undefined>();
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  const [lh, setLh] = React.useState<Sub | null>(null);
 
   const refresh = (...keys: string[]) => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const setStatus = (url: string, status: string, key: string) => act(async () => { await api(url, { method: "PATCH", body: JSON.stringify({ status }) }); refresh(key); });
@@ -62,6 +66,7 @@ export default function SubcontractorsPage() {
     { h: "Contact", c: (s) => <>{s.contactName ?? "—"}<div className="text-xs text-muted-foreground">{[s.phone, s.email].filter(Boolean).join(" · ")}</div></> },
     { h: "Specialties", c: (s) => <span className="text-xs text-muted-foreground">{s.specialties ?? "—"}</span> },
     { h: "Guards supplied", c: (s) => <span className="num">{s.guards.filter((g) => g.active).length}</span> },
+    { h: "Labour hire licence", c: (s) => <span onClick={(e) => e.stopPropagation()}><LabourHireCell sub={s} onOpen={() => setLh(s)} /></span> },
     { h: "Insurance", c: (s) => <span className={s.insuranceExpiry && +new Date(s.insuranceExpiry) < Date.now() ? "text-red-700" : ""}>{auDate(s.insuranceExpiry)}</span> },
     { h: "Rating", c: (s) => (s.rating ? <span className="flex items-center gap-1 text-amber-700"><Star className="h-3.5 w-3.5 fill-current" /><span className="num">{s.rating}</span></span> : <span className="text-muted-foreground">—</span>) },
     { h: "Status", c: (s) => <StatusPill status={s.status} /> },
@@ -155,6 +160,7 @@ export default function SubcontractorsPage() {
           { name: "period", label: "Period covered", placeholder: "1–14 Nov" },
           { name: "note", label: "Note", type: "textarea" },
         ]} />
+      <LabourHireDialog sub={lh} onClose={() => setLh(null)} onChanged={() => refresh("subcontractors")} />
     </>
   );
 }
