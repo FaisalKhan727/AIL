@@ -7,7 +7,7 @@
 // mapping one click per column.
 
 import Papa from "papaparse";
-import { CATEGORY_LABEL, type Category } from "@/lib/payroll";
+import { CATEGORY_LABEL, hourlyRate, type Category } from "@/lib/payroll";
 
 export interface AccountingSettings {
   xeroAccountCode: string;
@@ -168,7 +168,7 @@ export function payRunSummaryCsv(lines: ExportPayLine[], meta: { number: number;
       Hours: l.hours ? (Math.round(l.hours * 100) / 100).toFixed(2) : "",
       "Base rate": l.baseRate ? money(l.baseRate) : "",
       Multiplier: l.category === "ADJUSTMENT" ? "" : l.multiplier,
-      "Hourly rate": l.baseRate ? money(l.baseRate * l.multiplier) : "",
+      "Hourly rate": l.baseRate ? money(hourlyRate(l.baseRate, l.multiplier)) : "",
       Amount: money(l.amount),
       "Counts for super": l.superable ? "Yes" : "No",
     })),

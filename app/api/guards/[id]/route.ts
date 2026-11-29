@@ -48,6 +48,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         licenceExpiry: data.licenceExpiry ? new Date(data.licenceExpiry) : undefined,
         payRate: data.payRate?.toString(),
         employmentType: data.employmentType,
+        permanentNight: data.permanentNight,
         payrollRef: data.payrollRef,
         notes: data.notes,
         active: data.active,

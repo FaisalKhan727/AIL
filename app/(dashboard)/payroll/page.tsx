@@ -173,7 +173,7 @@ function Rules() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
             <thead className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-              <tr><th className="py-1.5">Hours worked</th><th className="py-1.5">Full-time / part-time</th><th className="py-1.5">Casual (includes 25% loading)</th></tr>
+              <tr><th className="py-1.5">Hours worked</th><th className="py-1.5">Full-time / part-time</th><th className="py-1.5">Casual (25% loading, except overtime)</th></tr>
             </thead>
             <tbody>
               {RATE_KEYS.map((k) => (
@@ -194,8 +194,8 @@ function Rules() {
           </table>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Defaults follow the Security Services Industry Award 2020 (MA000016): weekday 6pm–6am 121.7%, Saturday 150%, Sunday 200%, public holidays 250%, overtime 150% for two hours then 200%.
-          Casual overtime rates and the 130% permanent-night loading aren&apos;t confirmed from the award text, so check them against the current Fair Work pay guide before your first run.
+          Defaults match the Fair Work pay guide for the Security Services Industry Award (MA000016). Casuals get the 25% loading on ordinary, night, weekend and public holiday hours but not on overtime.
+          Permanent night work applies to guards marked as permanent night workers. Not modelled: the penalty for less than 8 hours between shifts, and allowances (add those as adjustments). Check the rates against the current pay guide each 1 July.
         </p>
       </Panel>
       {owner && <div className="flex justify-end"><Button onClick={save}>Save pay rules</Button></div>}

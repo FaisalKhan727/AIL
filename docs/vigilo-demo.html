@@ -282,7 +282,7 @@ textarea.inp { height: auto; padding: 8px 10px; resize: vertical; }
 </style>
 <div id="app"></div><div id="modal"></div><div id="toasts" class="toasts" aria-live="polite"></div>
 <script>
-const ICONS={"dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"></rect>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"></path><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"></path><path d=\"M21 12h1\"></path><path d=\"M18.5 4.5 18 5\"></path><path d=\"M2 12h1\"></path><path d=\"M12 2v1\"></path><path d=\"m4.929 4.929.707.707\"></path><path d=\"M12 12v6\"></path>","incident":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>","calendar":"<path d=\"M8 2v4\"></path><path d=\"M16 2v4\"></path><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"></rect><path d=\"M3 10h18\"></path><path d=\"M8 14h.01\"></path><path d=\"M12 14h.01\"></path><path d=\"M16 14h.01\"></path><path d=\"M8 18h.01\"></path><path d=\"M12 18h.01\"></path><path d=\"M16 18h.01\"></path>","clipboard":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"></path><path d=\"M12 11h4\"></path><path d=\"M12 16h4\"></path><path d=\"M8 11h.01\"></path><path d=\"M8 16h.01\"></path>","badge":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"></path><path d=\"m9 12 2 2 4-4\"></path>","training":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"></path><path d=\"M22 10v6\"></path><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"></path>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"></circle><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"></path><circle cx=\"18\" cy=\"5\" r=\"3\"></circle>","truck":"<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"></path><path d=\"M15 18H9\"></path><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"></path><circle cx=\"17\" cy=\"18\" r=\"2\"></circle><circle cx=\"7\" cy=\"18\" r=\"2\"></circle>","receipt":"<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"></path><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"></path><path d=\"M12 17.5v-11\"></path>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"></path><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"></rect>","building":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"></path><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"></path><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"></path><path d=\"M10 6h4\"></path><path d=\"M10 10h4\"></path><path d=\"M10 14h4\"></path><path d=\"M10 18h4\"></path>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"></path><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"></path><path d=\"m21 3 1 11h-2\"></path><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"></path><path d=\"M3 4h8\"></path>","chart":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"></path><path d=\"M18 17V9\"></path><path d=\"M13 17V5\"></path><path d=\"M8 17v-3\"></path>","card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"></rect><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"></line>","plus":"<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>","x":"<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>","check":"<path d=\"M20 6 9 17l-5-5\"></path>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"></path><path d=\"m21.854 2.147-10.94 10.939\"></path>","message":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>","down":"<path d=\"m6 9 6 6 6-6\"></path>","up":"<path d=\"m18 15-6-6-6 6\"></path>","right":"<path d=\"m9 18 6-6-6-6\"></path>","pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"></path><circle cx=\"12\" cy=\"10\" r=\"3\"></circle>","phone":"<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z\"></path>","alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>","home":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path>","tasks":"<path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path><path d=\"M13 6h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 18h8\"></path>","user":"<circle cx=\"12\" cy=\"8\" r=\"5\"></circle><path d=\"M20 21a8 8 0 0 0-16 0\"></path>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"></path><circle cx=\"12\" cy=\"13\" r=\"3\"></circle>","fileplus":"<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M3 15h6\"></path><path d=\"M6 12v6\"></path>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"></path><circle cx=\"12\" cy=\"8\" r=\"6\"></circle>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"></path>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"></circle><path d=\"m21 21-4.3-4.3\"></path>","back":"<path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path>","monitor":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"></rect><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"></line><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"></line>","phoneapp":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"></rect><path d=\"M12 18h.01\"></path>","split":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M12 3v18\"></path>","clip":"<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"></path>","logout":"<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"></path><polyline points=\"16 17 21 12 16 7\"></polyline><line x1=\"21\" x2=\"9\" y1=\"12\" y2=\"12\"></line>","reset":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"></path><path d=\"m9 12 2 2 4-4\"></path>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"></line><line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"></line><line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"></line>"};
+const ICONS={"dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"></rect>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"></path><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"></path><path d=\"M21 12h1\"></path><path d=\"M18.5 4.5 18 5\"></path><path d=\"M2 12h1\"></path><path d=\"M12 2v1\"></path><path d=\"m4.929 4.929.707.707\"></path><path d=\"M12 12v6\"></path>","incident":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>","calendar":"<path d=\"M8 2v4\"></path><path d=\"M16 2v4\"></path><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"></rect><path d=\"M3 10h18\"></path><path d=\"M8 14h.01\"></path><path d=\"M12 14h.01\"></path><path d=\"M16 14h.01\"></path><path d=\"M8 18h.01\"></path><path d=\"M12 18h.01\"></path><path d=\"M16 18h.01\"></path>","clipboard":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"></path><path d=\"M12 11h4\"></path><path d=\"M12 16h4\"></path><path d=\"M8 11h.01\"></path><path d=\"M8 16h.01\"></path>","badge":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"></path><path d=\"m9 12 2 2 4-4\"></path>","training":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"></path><path d=\"M22 10v6\"></path><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"></path>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"></circle><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"></path><circle cx=\"18\" cy=\"5\" r=\"3\"></circle>","truck":"<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"></path><path d=\"M15 18H9\"></path><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"></path><circle cx=\"17\" cy=\"18\" r=\"2\"></circle><circle cx=\"7\" cy=\"18\" r=\"2\"></circle>","receipt":"<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"></path><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"></path><path d=\"M12 17.5v-11\"></path>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"></path><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"></rect>","building":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"></path><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"></path><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"></path><path d=\"M10 6h4\"></path><path d=\"M10 10h4\"></path><path d=\"M10 14h4\"></path><path d=\"M10 18h4\"></path>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"></path><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"></path><path d=\"m21 3 1 11h-2\"></path><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"></path><path d=\"M3 4h8\"></path>","chart":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"></path><path d=\"M18 17V9\"></path><path d=\"M13 17V5\"></path><path d=\"M8 17v-3\"></path>","card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"></rect><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"></line>","plus":"<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>","x":"<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>","check":"<path d=\"M20 6 9 17l-5-5\"></path>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"></path><path d=\"m21.854 2.147-10.94 10.939\"></path>","message":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>","down":"<path d=\"m6 9 6 6 6-6\"></path>","up":"<path d=\"m18 15-6-6-6 6\"></path>","right":"<path d=\"m9 18 6-6-6-6\"></path>","pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"></path><circle cx=\"12\" cy=\"10\" r=\"3\"></circle>","phone":"<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z\"></path>","alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>","home":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path>","tasks":"<path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path><path d=\"M13 6h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 18h8\"></path>","user":"<circle cx=\"12\" cy=\"8\" r=\"5\"></circle><path d=\"M20 21a8 8 0 0 0-16 0\"></path>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"></path><circle cx=\"12\" cy=\"13\" r=\"3\"></circle>","fileplus":"<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M3 15h6\"></path><path d=\"M6 12v6\"></path>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"></path><circle cx=\"12\" cy=\"8\" r=\"6\"></circle>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"></path>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"></circle><path d=\"m21 21-4.3-4.3\"></path>","back":"<path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path>","monitor":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"></rect><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"></line><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"></line>","phoneapp":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"></rect><path d=\"M12 18h.01\"></path>","split":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M12 3v18\"></path>","clip":"<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"></path>","logout":"<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"></path><polyline points=\"16 17 21 12 16 7\"></polyline><line x1=\"21\" x2=\"9\" y1=\"12\" y2=\"12\"></line>","reset":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"></path><path d=\"m9 12 2 2 4-4\"></path>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"></line><line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"></line><line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"></line>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"></path><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"></path>","plug":"<path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\"></path><path d=\"m2 22 3-3\"></path><path d=\"M7.5 13.5 10 11\"></path><path d=\"M10.5 16.5 13 14\"></path><path d=\"m18 3-4 4h6l-4 4\"></path>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"></rect><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"></path>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"></path><path d=\"m15 5 4 4\"></path>","refresh":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"></path><path d=\"M21 3v5h-5\"></path><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"></path><path d=\"M8 16H3v5\"></path>","download":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><polyline points=\"7 10 12 15 17 10\"></polyline><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"></line>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"></path>","warn":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>"};
 // Sample data for the demo. Every time is relative to page load so the demo
 // always looks live. Nothing here is a real person or record.
 const NOW = Date.now();
@@ -483,7 +483,7 @@ function seed() {
     { at: at(-2 * HOUR), k: "SMS", t: "Roster for next week sent to 6 guards" },
   ];
 
-  return {
+  return seedPay({
     company: "Auswide Security", guards, clients, sites, onShift, alarms, history, incidents, licences, shifts, today, runs, jobs, vehicles, equipment, checks,
     invoices, courses, enrollments, subs, jobReqs, subInv, feed,
     contacts: [{ name: "Client emergency contact — Southbank", phone: "+61 400 111 222" }, { name: "Regional manager", phone: "+61 400 333 444" }, { name: "Police liaison (non-urgent)", phone: "+61 400 555 666" }],
@@ -492,8 +492,457 @@ function seed() {
       shift: { site: "x1", start: at(10 * MIN), end: at(8 * HOUR + 10 * MIN), role: "Static", in: null, out: null, notes: "Report to the control room on arrival. Radio channel 4." },
       pending: { id: "pend", site: "x1", start: atDay(1, 14), end: atDay(1, 22), role: "Static", status: "PENDING" },
     },
-  };
+  });
 }
+
+// Demo: timesheets, payroll, invoice payments and accounting integrations.
+// Loaded before app.js; everything here is a declaration that runs later.
+
+const PAY_CATS = ["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY", "OT_150", "OT_200", "OT_SUNDAY", "OT_PUBLIC_HOLIDAY"];
+const CAT_LABEL = {
+  ORDINARY: "Ordinary hours", NIGHT: "Night shift", SATURDAY: "Saturday", SUNDAY: "Sunday", PUBLIC_HOLIDAY: "Public holiday",
+  OT_150: "Overtime (first 2 hours)", OT_200: "Overtime (after 2 hours)", OT_SUNDAY: "Overtime (Sunday)", OT_PUBLIC_HOLIDAY: "Overtime (public holiday)", ADJUSTMENT: "Adjustment",
+};
+const SUPERABLE = new Set(["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY"]);
+const DEFAULT_RULES = {
+  superRate: 12, nightStart: "18:00", nightEnd: "06:00", daily: 10, weekly: 38, weeklyCasual: true,
+  perm: { ORDINARY: 1, NIGHT: 1.217, SATURDAY: 1.5, SUNDAY: 2, PUBLIC_HOLIDAY: 2.5, OT_150: 1.5, OT_200: 2, OT_SUNDAY: 2, OT_PUBLIC_HOLIDAY: 2.5 },
+  // Per the Fair Work pay guide (MA000016): casual overtime carries no casual loading.
+  casual: { ORDINARY: 1.25, NIGHT: 1.467, SATURDAY: 1.75, SUNDAY: 2.25, PUBLIC_HOLIDAY: 2.75, OT_150: 1.5, OT_200: 2, OT_SUNDAY: 2, OT_PUBLIC_HOLIDAY: 2.5 },
+};
+const EMP_LABEL = { CASUAL: "Casual", PART_TIME: "Part-time", FULL_TIME: "Full-time" };
+const VIC_HOLIDAYS = [
+  ["2026-01-01", "New Year's Day"], ["2026-01-26", "Australia Day"], ["2026-03-09", "Labour Day"], ["2026-04-03", "Good Friday"], ["2026-04-04", "Easter Saturday"],
+  ["2026-04-05", "Easter Sunday"], ["2026-04-06", "Easter Monday"], ["2026-04-25", "ANZAC Day"], ["2026-06-08", "King's Birthday"], ["2026-09-25", "Friday before the AFL Grand Final"],
+  ["2026-11-03", "Melbourne Cup"], ["2026-12-25", "Christmas Day"], ["2026-12-26", "Boxing Day"], ["2026-12-28", "Boxing Day (additional day)"],
+  ["2027-01-01", "New Year's Day"], ["2027-01-26", "Australia Day"], ["2027-03-08", "Labour Day"], ["2027-03-26", "Good Friday"], ["2027-03-27", "Easter Saturday"],
+  ["2027-03-28", "Easter Sunday"], ["2027-03-29", "Easter Monday"], ["2027-04-25", "ANZAC Day"], ["2027-06-14", "King's Birthday"], ["2027-11-02", "Melbourne Cup"],
+  ["2027-12-25", "Christmas Day"], ["2027-12-26", "Boxing Day"], ["2027-12-27", "Christmas Day (additional day)"], ["2027-12-28", "Boxing Day (additional day)"],
+];
+const XERO_RATES = [["er-ord", "Ordinary Hours"], ["er-night", "Night Shift 121.7%"], ["er-sat", "Saturday 150%"], ["er-sun", "Sunday 200%"], ["er-ph", "Public Holiday 250%"], ["er-ot15", "Overtime 150%"], ["er-ot20", "Overtime 200%"]];
+const XERO_AUTO = { ORDINARY: "er-ord", NIGHT: "er-night", SATURDAY: "er-sat", SUNDAY: "er-sun", PUBLIC_HOLIDAY: "er-ph", OT_150: "er-ot15", OT_200: "er-ot20", OT_SUNDAY: "er-sun", OT_PUBLIC_HOLIDAY: "er-ph" };
+const XERO_EMPLOYEES = ["g1", "g2", "g3", "g4", "g7"]; // Priya isn't set up in Xero yet, on purpose
+const PAY_METHODS = ["Bank transfer", "Card", "Cheque", "Cash"];
+
+/* ------------------------------------------------------------ seed */
+function seedPay(o) {
+  const pay = { g1: ["CASUAL", 28.42, "E0001"], g2: ["FULL_TIME", 28.42, "E0002"], g3: ["PART_TIME", 29.73, "E0003"], g4: ["CASUAL", 28.42, null], g5: ["CASUAL", 0, null], g6: ["CASUAL", 29.73, "E0006"], g7: ["FULL_TIME", 28.42, "E0007"], g8: ["CASUAL", 0, null] };
+  o.guards.forEach((g) => { [g.emp, g.rate, g.ref] = pay[g.id]; });
+  const bill = { x1: 58, x3: 62, x4: 56, x5: 60 };
+  o.sites.forEach((s) => (s.bill = bill[s.id] ?? null));
+
+  const T = [];
+  let n = 0;
+  const mk = (guard, site, wd, s, e, x = {}) => {
+    const [sh, sm] = s.split(":").map(Number), [eh, em] = e.split(":").map(Number);
+    const rs = atDay(wd, sh, sm), re = atDay(wd + (e <= s ? 1 : 0), eh, em);
+    const cin = x.noIn ? null : new Date(rs.getTime() + (x.late ? x.late * MIN : -2 * MIN));
+    const cout = x.noIn || x.noOut ? null : new Date(re.getTime() + (x.over || 0) * MIN);
+    T.push({ id: `t${++n}`, guard, site, rs, re, cin, cout, ws: null, we: null, brk: x.brk || 0, status: x.status || "PENDING", note: null, by: x.status === "APPROVED" ? "Rachel Ng" : null, payRun: null, invoice: null });
+  };
+  const L = (d) => -o.today - 7 + d; // day d (Mon = 0) of last week
+  mk("g1", "x1", L(0), "18:00", "02:00");
+  mk("g1", "x1", L(2), "22:00", "06:00");
+  mk("g1", "x1", L(5), "22:00", "06:00", { over: 5 });
+  mk("g1", "x1", L(6), "14:00", "22:00");
+  mk("g2", "x2", L(0), "06:00", "18:00", { brk: 30 });
+  for (const d of [1, 3, 4, 5]) mk("g2", "x1", L(d), "09:00", "17:00", { brk: 30 });
+  mk("g3", "x3", L(1), "14:00", "22:00", { noOut: true });
+  mk("g3", "x3", L(3), "14:00", "22:00");
+  mk("g4", "x1", L(4), "22:00", "06:00", { late: 40 });
+  mk("g4", "x1", L(6), "10:00", "18:00", { noIn: true });
+  for (const d of [0, 1, 2, 3, 4]) mk("g7", "x4", L(d), "07:00", "15:00", { brk: 30, status: "APPROVED" });
+  mk("g6", "x5", L(5), "06:00", "14:00");
+  mk("g6", "x5", L(6), "06:00", "14:00");
+  for (let d = 0; d < o.today; d++) {
+    mk("g7", "x4", -o.today + d, "07:00", "15:00", { brk: 30 });
+    if (d % 2 === 0) mk("g2", "x1", -o.today + d, "09:00", "17:00", { brk: 30 });
+  }
+  o.timesheets = T;
+  o.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+  o.holidays = [];
+  o.payRuns = [];
+  o.xero = { connected: false, tenant: null, linked: {}, map: {}, status: "DRAFT", account: "200" };
+  o.syncLog = [];
+  o.invoices.forEach((i) => (i.payments = []));
+  return o;
+}
+
+/* ------------------------------------------------------------ helpers */
+const r2 = (n) => Math.round(n * 100) / 100;
+// Hourly penalty rate rounded to the cent, half up, as in the Fair Work pay guide.
+const hrRate = (base, m) => Math.round(Math.round(base * m * 1e6) / 1e4) / 100;
+const dkey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm2m = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+const localInput = (d) => `${dkey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const ymdAu = (k) => k.split("-").reverse().join("/");
+function tsTimes(t) {
+  return { start: t.ws || (t.cin ? new Date(Math.max(t.cin.getTime(), t.rs.getTime())) : t.rs), end: t.we || t.cout || t.re };
+}
+function tsHours(t) { const { start, end } = tsTimes(t); return Math.max(0, Math.round((end - start) / MIN) - t.brk) / 60; }
+function tsSource(t) { return t.cin ? ["Clocked", "green"] : t.ws ? ["Edited", "blue"] : ["Roster", "grey"]; }
+function tsFlags(t) {
+  const f = [], mins = (a, b) => Math.round((a - b) / MIN), { end } = tsTimes(t);
+  if (!t.cin && !t.ws) f.push("No clock-in");
+  if (t.cin && !t.cout && !t.we && t.re < new Date()) f.push("No clock-out");
+  if (t.cin && mins(t.cin, t.rs) > 15) f.push(`Started ${mins(t.cin, t.rs)} min late`);
+  if ((t.cout || t.we) && mins(t.re, end) > 15) f.push(`Finished ${mins(t.re, end)} min early`);
+  if ((t.cout || t.we) && mins(end, t.re) > 15) f.push(`${mins(end, t.re)} min past rostered end`);
+  if (tsHours(t) > 12) f.push(`${tsHours(t).toFixed(1)} h shift`);
+  return f;
+}
+function period(off) { const start = atDay(-S.today + 7 * off); const end = atDay(-S.today + 7 * off + 7); return { start, end, label: `${dmy(start)} – ${dmy(new Date(end - DAY))}` }; }
+const inPeriod = (t, p) => t.rs >= p.start && t.rs < p.end;
+const payGuards = () => S.guards.filter((g) => !g.sub);
+const runOf = (id) => S.payRuns.find((r) => r.id === id);
+
+/* ------------------------------------------------------------ pay calculation (mirrors lib/payroll.ts) */
+function classify(d, rules, hol) {
+  if (hol.has(dkey(d))) return "PUBLIC_HOLIDAY";
+  const w = d.getDay();
+  if (w === 0) return "SUNDAY";
+  if (w === 6) return "SATURDAY";
+  const m = d.getHours() * 60 + d.getMinutes(), s = hm2m(rules.nightStart), e = hm2m(rules.nightEnd);
+  return (s < e ? m >= s && m < e : m >= s || m < e) ? "NIGHT" : "ORDINARY";
+}
+function weekOf(k) { const d = new Date(`${k}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dkey(d); }
+function calcPay(list, guard, rules) {
+  const hol = new Set(S.holidays.map((h) => h[0]));
+  const table = guard.emp === "CASUAL" ? rules.casual : rules.perm;
+  const weekly = guard.emp !== "CASUAL" || rules.weeklyCasual;
+  const used = {}, out = [];
+  for (const t of [...list].sort((a, b) => tsTimes(a).start - tsTimes(b).start)) {
+    const { start, end } = tsTimes(t);
+    let ps = [];
+    for (let ms = start.getTime(); ms < end.getTime(); ms += MIN) {
+      const d = new Date(ms), k = dkey(d), c = classify(d, rules, hol), p = ps[ps.length - 1];
+      if (p && p.k === k && p.c === c) p.m++; else ps.push({ k, c, m: 1 });
+    }
+    const total = ps.reduce((n, p) => n + p.m, 0), brk = Math.min(t.brk, total);
+    let rem = brk;
+    ps = ps.map((p, i) => { const share = i === ps.length - 1 ? rem : Math.min(rem, Math.round((p.m / total) * brk)); rem -= share; return { ...p, m: p.m - share }; }).filter((p) => p.m > 0);
+    const paid = ps.reduce((n, p) => n + p.m, 0);
+    if (!paid) continue;
+    const wk = weekOf(ps[0].k), u = used[wk] || 0;
+    const ord = Math.min(paid, rules.daily * 60, weekly ? Math.max(0, rules.weekly * 60 - u) : Infinity);
+    used[wk] = u + ord;
+    let ot = paid - ord;
+    const otp = [];
+    for (let i = ps.length - 1; i >= 0 && ot > 0; i--) { const take = Math.min(ot, ps[i].m); ps[i].m -= take; otp.unshift({ ...ps[i], m: take }); ot -= take; }
+    const push = (k, c, m) => { if (m <= 0) return; const e = out.find((l) => l.ts === t.id && l.date === k && l.cat === c); if (e) e.min += m; else out.push({ ts: t.id, date: k, cat: c, min: m }); };
+    ps.forEach((p) => push(p.k, p.c, p.m));
+    let two = 120;
+    otp.forEach((p) => {
+      if (p.c === "PUBLIC_HOLIDAY") push(p.k, "OT_PUBLIC_HOLIDAY", p.m);
+      else if (p.c === "SUNDAY") push(p.k, "OT_SUNDAY", p.m);
+      else { const lo = Math.min(two, p.m); push(p.k, "OT_150", lo); push(p.k, "OT_200", p.m - lo); two -= lo; }
+    });
+  }
+  return out.map((l) => ({ guard: guard.id, ts: l.ts, date: l.date, cat: l.cat, hours: l.min / 60, rate: guard.rate, mult: table[l.cat], amount: r2((l.min / 60) * hrRate(guard.rate, table[l.cat])), sup: SUPERABLE.has(l.cat), note: null }));
+}
+function buildRunLines(run) {
+  const ts = S.timesheets.filter((t) => t.payRun === run.id);
+  const lines = [];
+  for (const g of payGuards()) { const mine = ts.filter((t) => t.guard === g.id); if (mine.length) lines.push(...calcPay(mine, g, S.rules)); }
+  return lines;
+}
+function runPeople(run) {
+  const ids = [...new Set(run.lines.map((l) => l.guard))];
+  return ids.map((id) => {
+    const g = G(id), ls = run.lines.filter((l) => l.guard === id);
+    const gross = r2(ls.reduce((n, l) => n + l.amount, 0)), ote = r2(ls.filter((l) => l.sup).reduce((n, l) => n + l.amount, 0));
+    const groups = {};
+    ls.forEach((l) => { const k = l.cat === "ADJUSTMENT" ? l.id : `${l.cat}|${l.mult}`; const e = (groups[k] ??= { cat: l.cat, label: l.cat === "ADJUSTMENT" ? l.note : CAT_LABEL[l.cat], hours: 0, mult: l.mult, amount: 0, sup: l.sup, id: l.id }); e.hours += l.hours; e.amount = r2(e.amount + l.amount); });
+    const breakdown = Object.values(groups).sort((a, b) => (a.cat === "ADJUSTMENT") - (b.cat === "ADJUSTMENT") || PAY_CATS.indexOf(a.cat) - PAY_CATS.indexOf(b.cat));
+    return { g, hours: r2(ls.reduce((n, l) => n + l.hours, 0)), gross, ote, sup: r2((ote * run.superRate) / 100), shifts: new Set(ls.filter((l) => l.ts).map((l) => l.ts)).size, breakdown };
+  }).sort((a, b) => a.g.first.localeCompare(b.g.first));
+}
+function runTotals(run) { const p = runPeople(run); return { people: p.length, hours: r2(p.reduce((n, x) => n + x.hours, 0)), gross: r2(p.reduce((n, x) => n + x.gross, 0)), sup: r2(p.reduce((n, x) => n + x.sup, 0)) }; }
+function syncLog(sys, ok, text) { S.syncLog.unshift({ at: new Date(), sys, ok, text }); }
+
+/* ------------------------------------------------------------ invoices: payments */
+function invPaid(inv) { return inv.status === "PAID" && !inv.payments.length ? invTotals(inv).total : r2(inv.payments.reduce((n, p) => n + p.amount, 0)); }
+function invBalance(inv) { return r2(invTotals(inv).total - invPaid(inv)); }
+function hourlyAvailable(cid) {
+  const sites = S.sites.filter((s) => s.client === cid);
+  const ok = S.timesheets.filter((t) => t.status === "APPROVED" && !t.invoice && sites.some((s) => s.id === t.site));
+  return { rows: ok.filter((t) => SITE(t.site).bill), unrated: [...new Set(ok.filter((t) => !SITE(t.site).bill).map((t) => sname(t.site)))] };
+}
+function tsLine(t) { const { start, end } = tsTimes(t); return { d: `${dmy(start)} — ${sname(t.site)}, ${hm(start)}–${hm(end)} (${gname(t.guard)})`, q: r2(tsHours(t)), u: SITE(t.site).bill }; }
+
+/* ------------------------------------------------------------ CSV */
+const csvCell = (v) => { const s = String(v ?? ""); return /[",\n\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const toCsv = (rows, sep = ",") => (rows.length ? [Object.keys(rows[0]).join(sep), ...rows.map((r) => Object.values(r).map(csvCell).join(sep))].join("\n") : "");
+function exportText(m) {
+  if (m.kind === "run") {
+    const run = runOf(m.id);
+    if (m.fmt === "summary") return toCsv(run.lines.map((l) => ({ "Pay run": run.num, Employee: gname(l.guard), "Payroll ID": G(l.guard).ref || "", Date: ymdAu(l.date || dkey(run.end)), "Pay category": l.cat === "ADJUSTMENT" ? l.note : CAT_LABEL[l.cat], Hours: l.cat === "ADJUSTMENT" ? "" : l.hours.toFixed(2), "Hourly rate": l.cat === "ADJUSTMENT" ? "" : hrRate(l.rate, l.mult).toFixed(2), Amount: l.amount.toFixed(2), "Counts for super": l.sup ? "Yes" : "No" })));
+    if (m.fmt === "myob") return toCsv(run.lines.filter((l) => l.cat !== "ADJUSTMENT").map((l) => ({ "Emp. Co./Last Name": G(l.guard).last, "Emp. First Name": G(l.guard).first, "Payroll Category": CAT_LABEL[l.cat], Date: ymdAu(l.date), Units: l.hours.toFixed(2) })), "\t");
+    return toCsv(S.timesheets.filter((t) => t.payRun === run.id).map((t) => { const { start, end } = tsTimes(t); return { "Employee External ID": G(t.guard).ref || "", "Employee Name": gname(t.guard), "Start Date": dmy(start), "Start Time": hm(start), "End Date": dmy(end), "End Time": hm(end), "Break (minutes)": t.brk, Location: sname(t.site) }; }));
+  }
+  const inv = S.invoices.find((x) => x.id === m.id), c = CLIENT(inv.client), lines = invLines(inv), num = ref("INV", inv.num);
+  if (m.fmt === "xero") return toCsv(lines.map((l) => ({ "*ContactName": c.name, "*InvoiceNumber": num, "*InvoiceDate": dmy(inv.issued), "*DueDate": dmy(inv.due), "*Description": l.d, "*Quantity": l.q, "*UnitAmount": l.u.toFixed(2), "*AccountCode": S.xero.account, "*TaxType": "GST on Income", Currency: "AUD" })));
+  if (m.fmt === "myob") return toCsv(lines.map((l) => ({ "Co./Last Name": c.name, "Invoice No.": String(inv.num), Date: dmy(inv.issued), Description: l.d, "Account No.": "4-1000", Amount: (l.q * l.u).toFixed(2), "Inc-Tax Amount": (l.q * l.u * 1.1).toFixed(2), "Tax Code": "GST" })), "\t");
+  return toCsv(lines.map((l) => ({ InvoiceNo: num, Customer: c.name, InvoiceDate: dmy(inv.issued), DueDate: dmy(inv.due), "Item(Product/Service)": "Security services", ItemDescription: l.d, ItemQuantity: l.q, ItemRate: l.u.toFixed(2), ItemAmount: (l.q * l.u).toFixed(2), ItemTaxCode: "GST" })));
+}
+
+/* ------------------------------------------------------------ timesheets page */
+function pageTimesheets() {
+  const off = UI.tsOff ?? -1, p = period(off);
+  const all = S.timesheets.filter((t) => inPeriod(t, p)).sort((a, b) => gname(a.guard).localeCompare(gname(b.guard)) || a.rs - b.rs);
+  const tab = curTab("ts", "todo");
+  const isFlag = (t) => tsFlags(t).length && t.status !== "APPROVED";
+  const rows = all.filter((t) => tab === "all" || (tab === "todo" && t.status === "PENDING") || (tab === "flagged" && isFlag(t)) || (tab === "disputed" && t.status === "DISPUTED") || (tab === "approved" && t.status === "APPROVED"));
+  const sel = UI.tsSel || (UI.tsSel = new Set());
+  const clean = all.filter((t) => !t.payRun && t.status === "PENDING" && !tsFlags(t).length);
+  const selectable = rows.filter((t) => !t.payRun && t.status !== "APPROVED");
+  const approvedH = all.filter((t) => t.status === "APPROVED").reduce((n, t) => n + tsHours(t), 0);
+  return ph("Timesheets", "Hours come from guards clocking in and out in the app. Approve them here; approved hours go to payroll and hourly invoices.",
+    `<a class="btn" href="#payroll" data-a="go" data-r="payroll">Go to payroll ${ic("right")}</a>`) +
+    `<div class="row" style="margin-bottom:14px">
+      <button class="btn sm" data-a="tsPeriod" data-v="-1" ${off <= -3 ? "disabled" : ""} aria-label="Previous week">${ic("back")}</button>
+      <div class="tile" style="padding:6px 14px;text-align:center"><div class="eyebrow">${off === 0 ? "This week" : off === -1 ? "Last week" : "Week"}</div><div class="mono">${p.label}</div></div>
+      <button class="btn sm" data-a="tsPeriod" data-v="1" ${off >= 0 ? "disabled" : ""} aria-label="Next week">${ic("right")}</button>
+    </div>
+    <div class="tiles">${tile("Timesheets", all.length)}${tile("To approve", all.filter((t) => t.status === "PENDING").length, "", all.some((t) => t.status === "PENDING") ? "warn" : "")}${tile("Flagged", all.filter(isFlag).length, "Late, missing clock, long shift", all.some(isFlag) ? "warn" : "")}${tile("Disputed", all.filter((t) => t.status === "DISPUTED").length, "", all.some((t) => t.status === "DISPUTED") ? "bad" : "")}${tile("Approved hours", r2(approvedH).toFixed(1))}</div>` +
+    tabs("ts", [["todo", "To approve", all.filter((t) => t.status === "PENDING").length], ["flagged", "Flagged", all.filter(isFlag).length], ["disputed", "Disputed", all.filter((t) => t.status === "DISPUTED").length], ["approved", "Approved", all.filter((t) => t.status === "APPROVED").length], ["all", "All", all.length]]) +
+    `<div class="row" style="margin-bottom:10px"><button class="btn sm primary" data-a="tsBulk" ${sel.size ? "" : "disabled"}>${ic("check")}Approve selected (${[...sel].filter((id) => rows.some((t) => t.id === id)).length})</button>
+      <button class="btn sm" data-a="tsClean" ${clean.length ? "" : "disabled"}>Approve all without flags (${clean.length})</button></div>
+    <div class="tablewrap"><table><thead><tr>
+      <th><input type="checkbox" aria-label="Select all" data-c="tsSelAll" ${selectable.length && selectable.every((t) => sel.has(t.id)) ? "checked" : ""}></th><th>Guard</th><th>Date</th><th>Site</th><th>Rostered</th><th>Worked</th><th class="r">Break</th><th class="r">Hours</th><th>Checks</th><th>Status</th><th class="r">Actions</th>
+    </tr></thead><tbody>${rows.length ? rows.map((t) => {
+      const { start, end } = tsTimes(t), src = tsSource(t), fl = tsFlags(t), run = t.payRun && runOf(t.payRun);
+      return `<tr ${t.status === "DISPUTED" ? 'style="background:#fff7f6"' : ""}>
+        <td>${!run && t.status !== "APPROVED" ? `<input type="checkbox" aria-label="Select ${esc(gname(t.guard))} ${dd(t.rs)}" data-c="tsSel" data-id="${t.id}" ${sel.has(t.id) ? "checked" : ""}>` : ""}</td>
+        <td><b>${esc(gname(t.guard))}</b></td><td class="small" style="white-space:nowrap">${dd(t.rs)}</td><td>${esc(sname(t.site))}</td>
+        <td class="mono small muted">${hm(t.rs)}–${hm(t.re)}</td>
+        <td style="white-space:nowrap"><span class="mono">${hm(start)}–${hm(end)}</span> <span class="pill t-${src[1]}">${src[0]}</span></td>
+        <td class="r mono small">${t.brk ? `${t.brk}m` : "—"}</td><td class="r mono"><b>${tsHours(t).toFixed(2)}</b></td>
+        <td class="small">${fl.length ? fl.map((f) => `<span class="warn-t" style="display:block">${ic("warn")} ${esc(f)}</span>`).join("") : '<span class="muted">—</span>'}${t.note ? `<div class="muted">“${esc(t.note)}”</div>` : ""}</td>
+        <td style="white-space:nowrap">${pill(t.status === "PENDING" ? "PENDING" : t.status)}${run ? ` <span class="small muted">${ic("lock")} Run ${run.num}</span>` : ""}</td>
+        <td class="r" style="white-space:nowrap">${run ? '<span class="small muted">Locked</span>' : `${t.status !== "APPROVED" ? `<button class="btn sm primary" data-a="tsApprove" data-id="${t.id}">Approve</button>` : ""}
+          <button class="btn sm ghost" aria-label="Edit times" data-a="modal" data-m="tsEdit" data-id="${t.id}">${ic("pencil")}</button>
+          ${t.status === "APPROVED" ? `<button class="btn sm ghost" data-a="tsReopen" data-id="${t.id}">Reopen</button>` : t.status !== "DISPUTED" ? `<button class="btn sm ghost danger" data-a="modal" data-m="tsDispute" data-id="${t.id}">Dispute</button>` : ""}`}</td></tr>`;
+    }).join("") : `<tr><td colspan="11" class="empty">${all.length ? "Nothing in this view." : "No worked shifts in this week."}</td></tr>`}</tbody></table></div>`;
+}
+
+/* ------------------------------------------------------------ payroll page */
+function pagePayroll() {
+  if (UI.runId && runOf(UI.runId)) return payRunView(runOf(UI.runId));
+  const t = curTab("pay", "runs");
+  const head = ph("Payroll", "Turn approved timesheets into pay runs with award penalty rates and super, then send them to your payroll system.") +
+    `<div class="note">Vigilo works out hours, gross pay and super. Tax withholding, payslips and Single Touch Payroll reporting to the ATO are done in your payroll system (Xero, MYOB or Employment Hero) when you process the exported run there.</div>` +
+    tabs("pay", [["runs", "Pay runs", S.payRuns.length], ["rules", "Pay rules"], ["holidays", "Public holidays", S.holidays.length]]);
+  if (t === "rules") return head + payRules();
+  if (t === "holidays") return head + payHolidays();
+  return head + `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn primary" data-a="modal" data-m="newRun">${ic("plus")}New pay run</button></div>` +
+    table([["Run", (r) => `<b class="mono">#${r.num}</b>`], ["Period", (r) => `<span class="mono small">${dmy(r.start)} – ${dmy(new Date(r.end - DAY))}</span>`], ["Pay date", (r) => `<span class="mono small">${dmy(r.payDate)}</span>`],
+      ["Guards", (r) => `<span class="mono">${runTotals(r).people}</span>`, "r"], ["Hours", (r) => `<span class="mono">${runTotals(r).hours.toFixed(2)}</span>`, "r"], ["Gross", (r) => `<span class="mono">${money(runTotals(r).gross)}</span>`, "r"], ["Super", (r) => `<span class="mono">${money(runTotals(r).sup)}</span>`, "r"],
+      ["Status", (r) => pill(r.status === "FINALISED" ? "COMPLETED" : "DRAFT", r.status === "FINALISED" ? "Finalised" : "Draft")], ["Sent to", (r) => `<span class="small muted">${esc(r.exportedTo || "—")}</span>`]],
+      [...S.payRuns].sort((a, b) => b.num - a.num), "No pay runs yet. Approve last week's timesheets, then create one.", (r) => `data-a="runOpen" data-id="${r.id}"`);
+}
+function payRunView(run) {
+  const people = runPeople(run), tot = runTotals(run), draft = run.status === "DRAFT";
+  const open = UI.runOpen || (UI.runOpen = new Set());
+  return `<button class="btn ghost sm" data-a="runBack" style="margin-bottom:8px">${ic("back")}Pay runs</button>` +
+    ph(`Pay run #${run.num}`, `${dmy(run.start)} – ${dmy(new Date(run.end - DAY))} · paid ${dmy(run.payDate)} · ${S.timesheets.filter((t) => t.payRun === run.id).length} timesheets · ${draft ? "draft" : `finalised by ${esc(run.finalBy)}`}${run.exportedTo ? ` · sent to ${esc(run.exportedTo)}` : ""}`,
+      draft ? `<button class="btn danger" data-a="runDelete" data-id="${run.id}">Delete draft</button><button class="btn" data-a="runRecalc" data-id="${run.id}">${ic("refresh")}Recalculate</button><button class="btn primary" data-a="modal" data-m="finalise" data-id="${run.id}">${ic("lock")}Finalise</button>`
+        : `<button class="btn" data-a="modal" data-m="export" data-kind="run" data-fmt="summary" data-id="${run.id}">${ic("download")}Summary CSV</button><button class="btn" data-a="modal" data-m="export" data-kind="run" data-fmt="eh" data-id="${run.id}">${ic("download")}Employment Hero</button><button class="btn" data-a="modal" data-m="export" data-kind="run" data-fmt="myob" data-id="${run.id}">${ic("download")}MYOB</button><button class="btn primary" data-a="runXero" data-id="${run.id}" ${S.xero.connected ? "" : 'disabled title="Connect Xero in Integrations"'}>${ic("send")}Send to Xero Payroll</button>`) +
+    `<div class="tiles">${tile("Guards", tot.people)}${tile("Hours", tot.hours.toFixed(2))}${tile("Gross pay", money(tot.gross), "Before tax")}${tile(`Super (${run.superRate}%)`, money(tot.sup), "On ordinary time earnings")}</div>
+    <div class="tablewrap"><table><thead><tr><th></th><th>Guard</th><th>Employment</th><th class="r">Base rate</th><th class="r">Shifts</th><th class="r">Hours</th><th class="r">Gross</th><th class="r">Super</th><th></th></tr></thead><tbody>
+    ${people.map((p) => `<tr class="click" data-a="runToggle" data-id="${p.g.id}"><td>${ic(open.has(p.g.id) ? "down" : "right")}</td><td><b>${esc(p.g.first)} ${esc(p.g.last)}</b>${p.g.ref ? ` <span class="mono small muted">${p.g.ref}</span>` : ""}</td><td>${EMP_LABEL[p.g.emp]}</td><td class="r mono">${money(p.g.rate)}</td><td class="r mono">${p.shifts}</td><td class="r mono">${p.hours.toFixed(2)}</td><td class="r mono"><b>${money(p.gross)}</b></td><td class="r mono">${money(p.sup)}</td>
+      <td class="r">${draft ? `<button class="btn sm ghost" data-a="modal" data-m="adjust" data-id="${p.g.id}" aria-label="Add adjustment for ${esc(p.g.first)}">${ic("plus")}Adjust</button>` : ""}</td></tr>
+      ${open.has(p.g.id) ? `<tr><td></td><td colspan="8" style="background:var(--sunken)"><table style="max-width:640px"><thead><tr><th style="background:none">Pay category</th><th class="r" style="background:none">Hours</th><th class="r" style="background:none">Rate</th><th class="r" style="background:none">Amount</th><th style="background:none"></th></tr></thead><tbody>
+        ${p.breakdown.map((b) => `<tr><td>${esc(b.label)}${b.cat === "ADJUSTMENT" ? ` <span class="pill t-blue">${b.sup ? "Super applies" : "No super"}</span>` : ""}</td><td class="r mono">${b.cat === "ADJUSTMENT" ? "—" : b.hours.toFixed(2)}</td><td class="r mono small muted">${b.cat === "ADJUSTMENT" ? "—" : `${money(hrRate(p.g.rate, b.mult))} (${r2(b.mult * 100)}%)`}</td><td class="r mono ${b.amount < 0 ? "bad-t" : ""}">${money(b.amount)}</td><td class="r">${draft && b.cat === "ADJUSTMENT" ? `<button class="btn sm ghost danger" data-a="runRemoveAdj" data-id="${b.id}">Remove</button>` : ""}</td></tr>`).join("")}
+        <tr><td><b>Gross</b></td><td class="r mono">${p.hours.toFixed(2)}</td><td></td><td class="r mono"><b>${money(p.gross)}</b></td><td></td></tr>
+        <tr><td class="muted">Super on ${money(p.ote)} at ${run.superRate}%</td><td></td><td></td><td class="r mono muted">${money(p.sup)}</td><td></td></tr></tbody></table></td></tr>` : ""}`).join("")}
+    <tr><td></td><td><b>Total</b></td><td></td><td></td><td></td><td class="r mono"><b>${tot.hours.toFixed(2)}</b></td><td class="r mono"><b>${money(tot.gross)}</b></td><td class="r mono"><b>${money(tot.sup)}</b></td><td></td></tr></tbody></table></div>
+    ${draft ? "" : `<section class="panel" style="margin-top:14px"><header><h2>Next steps</h2></header><div class="body"><ol style="margin:0;padding-left:18px;display:grid;gap:4px" class="muted"><li>Send the run to your payroll system: Xero Payroll (button above), or the Employment Hero or MYOB file.</li><li>In that system, check the timesheets, process the pay run, and let it calculate tax and super.</li><li>Lodge with Single Touch Payroll and pay the guards from there.</li></ol></div></section>`}`;
+}
+function payRules() {
+  const R = S.rules;
+  const num = (id, label, v, step = "0.5", hint = "") => field(id, label, `<input id="${id}" name="${id}" class="inp" type="number" step="${step}" value="${v}">${hint ? `<span class="small muted">${hint}</span>` : ""}`);
+  return `<form data-f="rules" class="form"><div class="grid2">
+    <section class="panel"><header><h2>Hours and super</h2></header><div class="body form"><div class="two">
+      ${num("superRate", "Super guarantee (%)", R.superRate, "0.5", "12% from 1 July 2025")}<div></div>
+      ${field("nightStart", "Night rate from", `<input id="nightStart" name="nightStart" class="inp" type="time" value="${R.nightStart}">`)}${field("nightEnd", "Night rate until", `<input id="nightEnd" name="nightEnd" class="inp" type="time" value="${R.nightEnd}">`)}
+      ${num("daily", "Overtime after (hours per shift)", R.daily, "0.5", "Award: 10, or 12 by agreement")}${num("weekly", "Overtime after (hours per week)", R.weekly)}</div>
+      <label class="check"><input type="checkbox" name="weeklyCasual" ${R.weeklyCasual ? "checked" : ""}> Apply the weekly limit to casuals too</label></div></section>
+    <section class="panel"><header><h2>Pay period</h2></header><div class="body small muted">Weekly, Monday to Sunday, in this demo. In the app you can choose weekly or fortnightly and the day periods start.</div></section></div>
+    <section class="panel"><header><h2>Rates, as a multiple of the guard's base rate</h2></header><div class="body"><div style="overflow-x:auto"><table style="min-width:520px"><thead><tr><th>Hours worked</th><th>Full-time / part-time</th><th>Casual (25% loading on ordinary hours, not overtime)</th></tr></thead><tbody>
+      ${PAY_CATS.map((c) => `<tr><td>${CAT_LABEL[c]}</td>${["perm", "casual"].map((tb) => `<td><span class="row" style="flex-wrap:nowrap"><input class="inp mono" style="width:90px;height:30px" type="number" step="0.001" name="${tb}.${c}" value="${R[tb][c]}" aria-label="${CAT_LABEL[c]} ${tb}"><span class="mono small muted">${r2(R[tb][c] * 100)}%</span>${R[tb][c] !== DEFAULT_RULES[tb][c] ? `<span class="small warn-t">default ${r2(DEFAULT_RULES[tb][c] * 100)}%</span>` : ""}</span></td>`).join("")}</tr>`).join("")}
+    </tbody></table></div><p class="small muted" style="margin:10px 0 0">Defaults match the Fair Work pay guide for the Security Services Industry Award (MA000016). Casual overtime is paid without the casual loading. Not modelled yet: the 130% / 155% permanent night work rate and the penalty for less than an 8-hour break between shifts.</p></div></section>
+    <div class="row" style="justify-content:flex-end"><button class="btn primary">Save pay rules</button></div></form>`;
+}
+function payHolidays() {
+  return `<div class="grid-main"><div>${table([["Date", (h) => `<span class="mono">${ymdAu(h[0])}</span>`], ["Day", (h) => DOW[new Date(`${h[0]}T12:00:00`).getDay()]], ["Holiday", (h) => esc(h[1])], ["", (h) => `<button class="btn sm ghost danger" data-a="holDel" data-id="${h[0]}" aria-label="Remove ${esc(h[1])}">${ic("x")}</button>`, "r"]],
+    [...S.holidays].sort((a, b) => a[0].localeCompare(b[0])).map((h) => Object.assign([...h], { id: h[0] })), "No public holidays set. Hours on a public holiday are paid at the normal day rate until you add them.")}</div>
+    <div style="display:grid;gap:14px"><section class="panel"><header><h2>Add Victorian holidays</h2></header><div class="body"><p class="small muted" style="margin:0 0 10px">The 2026 and 2027 Victorian public holidays.</p><button class="btn" style="width:100%;justify-content:center" data-a="holPreset">Add VIC 2026–27</button></div></section>
+    <section class="panel"><header><h2>Add a holiday</h2></header><div class="body"><form data-f="holiday" class="form">${field("hd", "Date", `<input id="hd" name="date" class="inp" type="date" required>`)}${field("hn", "Name", `<input id="hn" name="name" class="inp" required placeholder="Local show day">`)}<button class="btn primary">Add holiday</button></form>
+      <p class="small muted" style="margin:10px 0 0">Tip: add one on a day last week, then recalculate a draft pay run to see public holiday rates.</p></div></section></div></div>`;
+}
+
+/* ------------------------------------------------------------ integrations page */
+function pageIntegrations() {
+  const X = S.xero, payroll = payGuards().filter((g) => g.rate);
+  const linked = payroll.filter((g) => X.linked[g.id]);
+  return ph("Integrations", "Connect your accounting and payroll software so invoices and pay runs don't have to be typed in twice.") + `
+  <div class="grid-main">
+    <section class="panel"><header><h2>Xero</h2>${X.connected ? pill("CONFIRMED", "Connected") : pill("SCHEDULED", "Not connected")}</header><div class="body" style="display:grid;gap:16px">
+      ${!X.connected ? `<p style="margin:0">Send invoices to Xero as sales invoices, bring payments back, and send pay runs to Xero Payroll as draft timesheets.</p><button class="btn primary" style="justify-self:start" data-a="modal" data-m="xeroConnect">Connect Xero</button>` : `
+      <div class="row" style="justify-content:space-between"><span><span class="ok-t">${ic("check")}</span> <b>${esc(X.tenant)}</b> <span class="muted small">· connected by you</span></span>
+        <span class="row"><button class="btn sm" data-a="xeroPayments">${ic("refresh")}Bring payments across</button><button class="btn sm ghost danger" data-a="xeroDisconnect">Disconnect</button></span></div>
+      <form data-f="xeroSettings" class="two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end">
+        ${field("xa", "Sales account code", `<input id="xa" name="account" class="inp" value="${esc(X.account)}">`)}
+        ${field("xs", "Create invoices in Xero as", `<select id="xs" name="status" class="inp">${opt("DRAFT", "Draft (review in Xero first)", X.status)}${opt("AUTHORISED", "Approved (ready to send)", X.status)}</select>`)}
+        <button class="btn sm" style="justify-self:start">Save</button></form>
+      <div><div class="row" style="justify-content:space-between"><span class="eyebrow">Payroll: guards linked to Xero employees</span><button class="btn sm" data-a="xeroMatch">${ic("users")}Match by name or email</button></div>
+        <p class="small" style="margin:6px 0 0"><span class="mono">${linked.length}</span> of ${payroll.length} guards linked.${linked.length < payroll.length && Object.keys(X.linked).length ? ` Not linked: ${payroll.filter((g) => !X.linked[g.id]).map((g) => esc(g.first + " " + g.last)).join(", ")}. Add them as employees in Xero, then match again.` : ""}</p></div>
+      <div><div class="row" style="justify-content:space-between"><span class="eyebrow">Payroll: pay categories → Xero earnings rates</span><button class="btn sm" data-a="xeroAutomap">Map by name</button></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:8px">${PAY_CATS.map((c) => `<label class="row" style="flex-wrap:nowrap;justify-content:space-between;gap:8px"><span class="small">${CAT_LABEL[c]}</span><select class="inp" style="width:170px;height:30px" data-c="xeroMap" data-cat="${c}">${opt("", "Not mapped", X.map[c] || "")}${XERO_RATES.map(([id, n]) => opt(id, n, X.map[c] || "")).join("")}</select></label>`).join("")}</div></div>`}
+    </div></section>
+    <div style="display:grid;gap:14px;align-content:start">
+      <section class="panel"><header><h2>MYOB</h2></header><div class="body small muted">Download invoices as a MYOB service-sales import file, and finalised pay runs as a MYOB timesheet file. Map the columns once when you import.</div></section>
+      <section class="panel"><header><h2>QuickBooks Online</h2></header><div class="body small muted">Download invoices as a QuickBooks import CSV. Credit lines aren't accepted by the import, so those invoices are left out.</div></section>
+      <section class="panel"><header><h2>Employment Hero (KeyPay)</h2></header><div class="body small muted">Download finalised pay runs as raw start and finish times so Employment Hero applies its own award rules. ${payroll.filter((g) => g.ref).length} of ${payroll.length} guards have a payroll ID.</div></section>
+    </div>
+  </div>
+  <h2 style="font:600 13px var(--font-ui);margin:20px 0 8px">Activity</h2>` +
+    table([["When", (l) => `<span class="small">${dd(l.at)} ${hm(l.at)}</span>`], ["System", (l) => esc(l.sys)], ["Result", (l) => pill(l.ok ? "CONFIRMED" : "FAILED", l.ok ? "OK" : "Failed")], ["Detail", (l) => esc(l.text)]], S.syncLog.map((l, i) => ({ ...l, id: i })), "Nothing sent or downloaded yet.");
+}
+
+/* ------------------------------------------------------------ modals */
+function payModal(m) {
+  switch (m.m) {
+    case "tsEdit": {
+      const t = S.timesheets.find((x) => x.id === m.id), { start, end } = tsTimes(t);
+      return `<form data-f="tsEdit" data-id="${t.id}">${modalFrame("Edit timesheet", `${esc(gname(t.guard))} · ${esc(sname(t.site))} · rostered ${hm(t.rs)}–${hm(t.re)}${t.cin ? ` · clocked in ${hm(t.cin)}` : ""}`, `<div class="form"><div class="two">
+        ${field("te-s", "Started", `<input id="te-s" name="start" class="inp" type="datetime-local" value="${localInput(start)}" required>`)}${field("te-e", "Finished", `<input id="te-e" name="end" class="inp" type="datetime-local" value="${localInput(end)}" required>`)}
+        ${field("te-b", "Unpaid break (minutes)", `<input id="te-b" name="brk" class="inp" type="number" min="0" max="600" value="${t.brk}">`)}<div></div></div>
+        ${field("te-n", "Reason for the change", `<textarea id="te-n" name="note" class="inp" rows="2" placeholder="Forgot to clock out; supervisor confirmed finish at 22:00">${esc(t.note || "")}</textarea>`)}</div>`,
+        cancel + `<button class="btn" name="mode" value="save">Save</button><button class="btn primary" name="mode" value="approve">Save and approve</button>`)}</form>`;
+    }
+    case "tsDispute": {
+      const t = S.timesheets.find((x) => x.id === m.id);
+      return `<form data-f="tsDispute" data-id="${t.id}">${modalFrame("Dispute timesheet", `${esc(gname(t.guard))} · ${dd(t.rs)} · ${esc(sname(t.site))}. It stays out of payroll until it's fixed and approved.`, `<textarea name="note" class="inp" rows="3" required minlength="3" aria-label="Reason" placeholder="Site says the guard left at 23:00"></textarea>`, cancel + `<button class="btn danger">Mark disputed</button>`)}</form>`;
+    }
+    case "newRun": {
+      const opts = [-1, -2, 0].map((o) => [o, period(o)]);
+      return `<form data-f="newRun">${modalFrame("New pay run", "Includes every approved timesheet in the period that hasn't been paid. Unapproved ones wait for a later run.", `<div class="form">
+        ${field("nr-p", "Pay period", `<select id="nr-p" name="off" class="inp">${opts.map(([o, p]) => opt(String(o), `${o === -1 ? "Last week" : o === 0 ? "This week" : "Two weeks ago"}: ${p.label} (${S.timesheets.filter((t) => inPeriod(t, p) && t.status === "APPROVED" && !t.payRun).length} approved)`, "-1")).join("")}</select>`)}
+        ${field("nr-d", "Pay date", `<input id="nr-d" name="payDate" class="inp" type="date" value="${dkey(atDay(-S.today + 2))}" required>`)}</div>`, cancel + `<button class="btn primary">Create draft</button>`)}</form>`;
+    }
+    case "adjust": {
+      const g = G(m.id);
+      return `<form data-f="adjust" data-id="${g.id}">${modalFrame("Add adjustment", `${esc(g.first)} ${esc(g.last)}. Allowances, reimbursements or corrections. A negative amount is a deduction.`, `<div class="form"><div class="two">
+        ${field("ad-n", "Description", `<input id="ad-n" name="note" class="inp" required value="Uniform allowance">`)}${field("ad-a", "Amount ($)", `<input id="ad-a" name="amount" class="inp" type="number" step="0.01" required value="25">`)}</div>
+        <label class="check"><input type="checkbox" name="sup"> Counts toward super (ordinary time earnings)</label></div>`, cancel + `<button class="btn primary">Add</button>`)}</form>`;
+    }
+    case "finalise": {
+      const run = runOf(m.id), t = runTotals(run);
+      return modalFrame(`Finalise pay run #${run.num}?`, `${money(t.gross)} gross for ${t.people} guards. Its timesheets stay locked and the run can no longer be changed or deleted.`, "", `<button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="runFinalise" data-id="${run.id}">Finalise</button>`);
+    }
+    case "export": {
+      const fmts = m.kind === "run" ? [["summary", "Summary CSV"], ["eh", "Employment Hero"], ["myob", "MYOB timesheets"]] : [["xero", "Xero CSV"], ["myob", "MYOB file"], ["qbo", "QuickBooks CSV"]];
+      return modalFrame("Export file", "In the app this downloads straight away. Here's exactly what's in the file.", `<div class="seg" role="group" aria-label="Format" style="margin-bottom:10px">${fmts.map(([k, l]) => `<button data-a="exportFmt" data-v="${k}" aria-pressed="${m.fmt === k}">${l}</button>`).join("")}</div>
+        <pre id="exp-pre" style="max-height:320px;overflow:auto;background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.5 var(--font-mono);white-space:pre;margin:0">${esc(exportText(m))}</pre>`,
+        `<button class="btn" data-a="copyText">${ic("copy")}Copy</button><button class="btn primary" data-a="close">Done</button>`, true);
+    }
+    case "xeroConnect": return modalFrame("Connect Xero", "In the app you're sent to Xero to sign in and pick an organisation, then brought back here.", `<p style="margin:0">The demo skips the Xero sign-in and connects to a sample organisation, <b>Auswide Security Pty Ltd</b>. Nothing is sent to Xero.</p>`, `<button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="xeroConnectNow">Connect</button>`);
+  }
+  return "";
+}
+
+/* ------------------------------------------------------------ actions */
+const PAY_ACT = {
+  tsPeriod: (d) => { UI.tsOff = Math.max(-3, Math.min(0, (UI.tsOff ?? -1) + +d.v)); UI.tsSel = new Set(); render(); },
+  tsApprove: (d) => { const t = S.timesheets.find((x) => x.id === d.id); Object.assign(t, { status: "APPROVED", by: "You" }); UI.tsSel?.delete(t.id); toast("Approved", `${gname(t.guard)} · ${dd(t.rs)}`); render(); },
+  tsReopen: (d) => { const t = S.timesheets.find((x) => x.id === d.id); Object.assign(t, { status: "PENDING", by: null }); toast("Moved back to approval"); render(); },
+  tsBulk: () => { const ids = [...(UI.tsSel || [])]; ids.forEach((id) => { const t = S.timesheets.find((x) => x.id === id); if (t && !t.payRun) Object.assign(t, { status: "APPROVED", by: "You" }); }); UI.tsSel = new Set(); toast(`${ids.length} timesheet${ids.length === 1 ? "" : "s"} approved`); render(); },
+  tsClean: () => { const p = period(UI.tsOff ?? -1); const c = S.timesheets.filter((t) => inPeriod(t, p) && !t.payRun && t.status === "PENDING" && !tsFlags(t).length); c.forEach((t) => Object.assign(t, { status: "APPROVED", by: "You" })); toast(`${c.length} timesheets approved`, "The flagged ones are left for you to check."); render(); },
+  runOpen: (d) => { UI.runId = d.id; UI.runOpen = new Set(); render(); },
+  runBack: () => { UI.runId = null; render(); },
+  runToggle: (d, el, e) => { if (e.target.closest("button")) return; const s = UI.runOpen || (UI.runOpen = new Set()); s.has(d.id) ? s.delete(d.id) : s.add(d.id); render(); },
+  runRecalc: (d) => { const run = runOf(d.id); run.lines = [...buildRunLines(run), ...run.lines.filter((l) => l.cat === "ADJUSTMENT")]; run.superRate = S.rules.superRate; toast("Recalculated", "Using the current pay rules, holidays and guard rates."); render(); },
+  runDelete: (d) => { const run = runOf(d.id); S.timesheets.forEach((t) => { if (t.payRun === run.id) t.payRun = null; }); S.payRuns = S.payRuns.filter((r) => r !== run); UI.runId = null; toast(`Draft pay run #${run.num} deleted`, "Its timesheets are released."); render(); },
+  runFinalise: (d) => { const run = runOf(d.id); Object.assign(run, { status: "FINALISED", finalBy: "You" }); UI.modal = null; log("SHIFT", `Pay run #${run.num} finalised: ${money(runTotals(run).gross)} gross`); toast(`Pay run #${run.num} finalised`); render(); },
+  runRemoveAdj: (d) => { const run = runOf(UI.runId); run.lines = run.lines.filter((l) => l.id !== d.id); toast("Adjustment removed"); render(); },
+  runXero: (d) => {
+    const run = runOf(d.id), used = [...new Set(run.lines.filter((l) => l.cat !== "ADJUSTMENT").map((l) => l.cat))];
+    const unmapped = used.filter((c) => !S.xero.map[c]), unlinked = [...new Set(run.lines.map((l) => l.guard))].filter((g) => !S.xero.linked[g]);
+    if (unmapped.length) { syncLog("Xero", false, `Pay run ${run.num}: map ${unmapped.map((c) => CAT_LABEL[c]).join(", ")} first`); toast("Map pay categories first", `In Integrations: ${unmapped.map((c) => CAT_LABEL[c]).join(", ")}`); return render(); }
+    if (unlinked.length) { syncLog("Xero", false, `Pay run ${run.num}: link ${unlinked.map(gname).join(", ")} to Xero employees first`); toast("Link guards to Xero first", unlinked.map(gname).join(", ")); return render(); }
+    run.exportedTo = "Xero Payroll"; const adj = run.lines.filter((l) => l.cat === "ADJUSTMENT").length;
+    syncLog("Xero", true, `Pay run ${run.num}: ${runTotals(run).people} draft timesheets sent${adj ? `; ${adj} adjustment(s) to add in Xero by hand` : ""}`);
+    toast("Sent to Xero Payroll", "Draft timesheets created. (Demo: nothing sent.)"); render();
+  },
+  holPreset: () => { const have = new Set(S.holidays.map((h) => h[0])); VIC_HOLIDAYS.forEach((h) => { if (!have.has(h[0])) S.holidays.push([...h]); }); toast("Victorian holidays added", "2026 and 2027"); render(); },
+  holDel: (d) => { S.holidays = S.holidays.filter((h) => h[0] !== d.id); toast("Holiday removed"); render(); },
+  exportFmt: (d) => { UI.modal.fmt = d.v; render(); },
+  copyText: () => {
+    const pre = document.getElementById("exp-pre");
+    const pick = () => { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Text selected", "Press Ctrl+C or ⌘C to copy."); };
+    try { navigator.clipboard.writeText(pre.textContent).then(() => toast("Copied"), pick); } catch { pick(); }
+  },
+  xeroConnectNow: () => { Object.assign(S.xero, { connected: true, tenant: "Auswide Security Pty Ltd" }); syncLog("Xero", true, "Connected to Auswide Security Pty Ltd"); UI.modal = null; toast("Xero connected", "Auswide Security Pty Ltd (sample organisation)"); render(); },
+  xeroDisconnect: () => { Object.assign(S.xero, { connected: false, tenant: null }); syncLog("Xero", true, "Disconnected"); toast("Xero disconnected", "Nothing in Xero is deleted."); render(); },
+  xeroMatch: () => { const p = payGuards().filter((g) => g.rate); p.forEach((g) => { if (XERO_EMPLOYEES.includes(g.id)) S.xero.linked[g.id] = true; }); const n = p.filter((g) => S.xero.linked[g.id]).length; syncLog("Xero", true, `Matched ${n} of ${p.length} guards to Xero employees`); toast(`Matched ${n} of ${p.length} guards`, n < p.length ? "Priya Sharma isn't set up in Xero yet." : ""); render(); },
+  xeroAutomap: () => { Object.assign(S.xero.map, XERO_AUTO); toast("Pay categories mapped", "Matched to Xero earnings rates by name."); render(); },
+  xeroPayments: () => {
+    const open = S.invoices.filter((i) => i.xero && i.status === "SENT");
+    open.forEach((i) => { const bal = invBalance(i); if (bal > 0) i.payments.push({ amount: bal, date: new Date(), method: "Recorded in Xero", source: "XERO" }); i.status = "PAID"; });
+    syncLog("Xero", true, `Checked ${open.length} open invoice${open.length === 1 ? "" : "s"}; ${open.length} payment${open.length === 1 ? "" : "s"} brought across`);
+    toast(open.length ? `${open.length} invoice${open.length === 1 ? "" : "s"} now paid` : "Nothing new in Xero", open.length ? "In this demo Xero reports them as paid in full." : "Send an invoice to Xero first."); render();
+  },
+  invXero: (d) => { const inv = S.invoices.find((x) => x.id === d.id); inv.xero = true; syncLog("Xero", true, `Sent ${ref("INV", inv.num)} to Xero (${S.xero.status === "DRAFT" ? "draft" : "approved"})`); toast(`${ref("INV", inv.num)} sent to Xero`, "(Demo: nothing sent.)"); render(); },
+  delPayment: (d) => { const inv = S.invoices.find((x) => x.id === UI.modal.id); inv.payments.splice(+d.i, 1); if (inv.status === "PAID") inv.status = "SENT"; toast("Payment removed"); render(); },
+};
+const PAY_FORM = {
+  tsEdit: (f, form, e) => {
+    const t = S.timesheets.find((x) => x.id === form.dataset.id), s = new Date(f.start), en = new Date(f.end);
+    if (!(en > s)) { toast("Check the times", "The finish must be after the start."); return false; }
+    Object.assign(t, { ws: s, we: en, brk: +f.brk || 0, note: f.note || null, status: "PENDING", by: null });
+    if (e?.submitter?.value === "approve") Object.assign(t, { status: "APPROVED", by: "You" });
+    toast(e?.submitter?.value === "approve" ? "Updated and approved" : "Timesheet updated", `${gname(t.guard)} · ${tsHours(t).toFixed(2)} h`); UI.modal = null;
+  },
+  tsDispute: (f, form) => { const t = S.timesheets.find((x) => x.id === form.dataset.id); Object.assign(t, { status: "DISPUTED", note: f.note, by: null }); toast("Marked as disputed", "It stays out of payroll."); UI.modal = null; },
+  newRun: (f) => {
+    const p = period(+f.off);
+    const ts = S.timesheets.filter((t) => inPeriod(t, p) && t.status === "APPROVED" && !t.payRun && !G(t.guard).sub);
+    if (!ts.length) { toast("Nothing to pay", "There are no approved, unpaid timesheets in that week. Approve some in Timesheets first."); return false; }
+    const run = { id: uid("pr"), num: (Math.max(0, ...S.payRuns.map((r) => r.num)) + 1), start: p.start, end: p.end, payDate: new Date(`${f.payDate}T12:00:00`), status: "DRAFT", superRate: S.rules.superRate, lines: [], exportedTo: null };
+    ts.forEach((t) => (t.payRun = run.id));
+    run.lines = buildRunLines(run);
+    S.payRuns.push(run); UI.runId = run.id; UI.runOpen = new Set(); UI.modal = null;
+    toast(`Draft pay run #${run.num} created`, `${ts.length} timesheets, ${money(runTotals(run).gross)} gross`);
+  },
+  adjust: (f, form) => { const run = runOf(UI.runId); run.lines.push({ id: uid("adj"), guard: form.dataset.id, ts: null, date: null, cat: "ADJUSTMENT", hours: 0, rate: 0, mult: 1, amount: r2(+f.amount), sup: Boolean(f.sup), note: f.note }); UI.runOpen.add(form.dataset.id); toast("Adjustment added"); UI.modal = null; },
+  rules: (f, form) => {
+    const R = S.rules;
+    R.superRate = +f.superRate; R.nightStart = f.nightStart; R.nightEnd = f.nightEnd; R.daily = +f.daily; R.weekly = +f.weekly; R.weeklyCasual = Boolean(form.querySelector('[name="weeklyCasual"]').checked);
+    PAY_CATS.forEach((c) => { R.perm[c] = +f[`perm.${c}`]; R.casual[c] = +f[`casual.${c}`]; });
+    toast("Pay rules saved", "Draft pay runs keep their figures until you recalculate them.");
+  },
+  holiday: (f) => { if (S.holidays.some((h) => h[0] === f.date)) { toast("That date is already a holiday"); return false; } S.holidays.push([f.date, f.name]); toast("Holiday added", `${ymdAu(f.date)} · ${f.name}`); },
+  xeroSettings: (f) => { S.xero.account = f.account || "200"; S.xero.status = f.status; toast("Xero settings saved"); },
+  payment: (f, form) => {
+    const inv = S.invoices.find((x) => x.id === form.dataset.id), bal = invBalance(inv), amt = r2(+f.amount);
+    if (!(amt > 0)) { toast("Enter an amount"); return false; }
+    if (amt > bal + 0.005) { toast("That's more than is owing", `${money(bal)} is still owing.`); return false; }
+    inv.payments.push({ amount: amt, date: new Date(`${f.date}T12:00:00`), method: f.method, ref: f.ref, source: "MANUAL" });
+    if (amt >= bal - 0.005) { inv.status = "PAID"; log("INVOICE", `${ref("INV", inv.num)} paid by ${CLIENT(inv.client).name}`); }
+    toast("Payment recorded", `${money(amt)} · ${money(invBalance(inv))} still owing`);
+  },
+};
+const PAY_CHANGE = {
+  tsSel: (el) => { const s = UI.tsSel || (UI.tsSel = new Set()); el.checked ? s.add(el.dataset.id) : s.delete(el.dataset.id); render(); },
+  tsSelAll: (el) => {
+    const p = period(UI.tsOff ?? -1), tab = curTab("ts", "todo");
+    const rows = S.timesheets.filter((t) => inPeriod(t, p) && !t.payRun && t.status !== "APPROVED" && (tab !== "disputed" || t.status === "DISPUTED") && (tab !== "flagged" || tsFlags(t).length) && (tab !== "todo" || t.status === "PENDING"));
+    UI.tsSel = el.checked ? new Set(rows.map((t) => t.id)) : new Set(); render();
+  },
+  xeroMap: (el) => { if (el.value) S.xero.map[el.dataset.cat] = el.value; else delete S.xero.map[el.dataset.cat]; },
+};
 
 // Vigilo interactive demo. Plain JS: state object -> HTML strings -> one
 // delegated set of event handlers. The console and the guard app share state.
@@ -540,9 +989,9 @@ const TONE = {
   ASSIGNED: "blue", PASSED: "green", FAILED: "red", CONFIRMED: "green", PENDING: "amber", REJECTED: "red",
   ACCEPTED: "green", DECLINED: "red", APPROVED: "blue", DISPUTED: "red", SUSPENDED: "red",
   IN_SERVICE: "amber", AVAILABLE: "green", IN_USE: "blue", MAINTENANCE: "amber", LOST: "red",
-  VALID: "green", EXPIRING: "amber", URGENT: "red", EXPIRED: "crit", AWAITING: "violet",
+  VALID: "green", EXPIRING: "amber", URGENT: "red", EXPIRED: "crit", AWAITING: "violet", PART_PAID: "amber",
 };
-const LABEL = { EN_ROUTE: "En route", ON_SCENE: "On scene", CCTV_CONFIRMED: "CCTV confirmed", GUARD_CONFIRMED: "Guard confirmed", FALSE_ALARM: "False alarm", UNDER_REVIEW: "Under review", IN_SERVICE: "In service", IN_USE: "In use", AWAITING: "Awaiting check" };
+const LABEL = { EN_ROUTE: "En route", ON_SCENE: "On scene", CCTV_CONFIRMED: "CCTV confirmed", GUARD_CONFIRMED: "Guard confirmed", FALSE_ALARM: "False alarm", UNDER_REVIEW: "Under review", IN_SERVICE: "In service", IN_USE: "In use", AWAITING: "Awaiting check", PART_PAID: "Part paid" };
 const pill = (s, txt) => `<span class="pill t-${TONE[s] || "grey"}">${esc(txt || LABEL[s] || s.replace(/_/g, " ").toLowerCase())}</span>`;
 
 const LT = {
@@ -603,7 +1052,11 @@ function invTotals(inv) {
   const gst = Math.round(sub * 10) / 100;
   return { sub, gst, total: Math.round((sub + gst) * 100) / 100 };
 }
-const invStatus = (inv) => (inv.status === "SENT" && inv.due && new Date(inv.due).getTime() < NOW ? "OVERDUE" : inv.status);
+const invStatus = (inv) => {
+  if (inv.status !== "SENT") return inv.status;
+  if (inv.due && new Date(inv.due).getTime() < Date.now() && invBalance(inv) > 0) return "OVERDUE";
+  return invPaid(inv) > 0 ? "PART_PAID" : "SENT";
+};
 const log = (k, t) => S.feed.unshift({ at: new Date(), k, t });
 const alarmLog = (a, who, t) => a.tl.push({ at: new Date(), who, t });
 
@@ -621,10 +1074,10 @@ function toast(title, sub) {
 /* ------------------------------------------------------------ shell */
 const NAV = [
   ["Operations", [["dashboard", "Dashboard", "dashboard"], ["alarms", "Alarm Response", "siren", "alarms"], ["incidents", "Incident Reports", "incident", "incidents"]]],
-  ["Workforce", [["rosters", "Rosters", "calendar", "pending"], ["compliance", "Licences & Compliance", "badge", "compliance"], ["training", "Training", "training"]]],
-  ["Patrol", [["patrols", "Patrol Runs", "route", "patrols"], ["vehicles", "Vehicles & Equipment", "truck"], ["invoicing", "Patrol Invoicing", "receipt"]]],
-  ["Business", [["clients", "Clients", "briefcase"], ["subcontractors", "Subcontractors", "handshake"], ["analytics", "Analytics", "chart"]]],
-  ["Platform", [["billing", "Billing", "card"]]],
+  ["Workforce", [["rosters", "Rosters", "calendar", "pending"], ["timesheets", "Timesheets", "clipboard", "timesheets"], ["payroll", "Payroll", "wallet"], ["compliance", "Licences & Compliance", "badge", "compliance"], ["training", "Training", "training"]]],
+  ["Patrol", [["patrols", "Patrol Runs", "route", "patrols"], ["vehicles", "Vehicles & Equipment", "truck"]]],
+  ["Business", [["clients", "Clients", "briefcase"], ["invoicing", "Invoicing", "receipt"], ["subcontractors", "Subcontractors", "handshake"], ["analytics", "Analytics", "chart"]]],
+  ["Platform", [["integrations", "Integrations", "plug"], ["billing", "Billing", "card"]]],
 ];
 function badges() {
   return {
@@ -633,6 +1086,7 @@ function badges() {
     compliance: S.licences.filter((l) => ["EXPIRED", "URGENT", "AWAITING"].includes(licStatus(l))).length,
     patrols: S.jobs.filter((j) => j.status === "ACTIVE").length,
     pending: S.shifts.filter((s) => s.status === "PENDING").length,
+    timesheets: S.timesheets.filter((t) => t.status !== "APPROVED" && !t.payRun).length,
   };
 }
 function tip() {
@@ -643,7 +1097,10 @@ function tip() {
   if (a1 && a1.guard === "g1" && a1.status !== "ON_SCENE") return `Now open the <b>guard app</b> (Tasks tab) and respond to the dispatch as Liam.`;
   if (liamLic && liamLic.ver !== "VERIFIED") return `Try this: in <b>Licences &amp; Compliance</b>, verify Liam's uploaded licence. The warning in his app clears.`;
   if (j1 && j1.status === "SCHEDULED") return `Try this: run tonight's patrol <b>R01</b> from the guard app's Tasks tab and watch it in <b>Patrol Runs</b>.`;
-  return `Try this: build an invoice from completed runs in <b>Patrol Invoicing</b>.`;
+  if (!S.payRuns.length) return `Try this: in <b>Timesheets</b>, approve last week's hours (check the flagged ones), then create a pay run in <b>Payroll</b>.`;
+  if (S.payRuns.some((r) => r.status === "DRAFT")) return `Open the draft pay run in <b>Payroll</b>, expand a guard to see the penalty rates, then finalise it.`;
+  if (!S.xero.connected) return `Try this: connect Xero in <b>Integrations</b>, match employees and map pay categories, then send the pay run.`;
+  return `Try this: build an invoice in <b>Invoicing</b> from approved hours and patrol runs, then record a payment or send it to Xero.`;
 }
 function demobar() {
   const b = (v, label, icon, cls = "") => `<button class="${cls}" data-a="view" data-v="${v}" aria-pressed="${UI.view === v}">${ic(icon)}${label}</button>`;
@@ -890,13 +1347,13 @@ function pageVehicles() {
 
 /* ------------------------------------------------------------ invoicing */
 function pageInvoicing() {
-  const sum = (f) => S.invoices.filter(f).reduce((n, i) => n + invTotals(i).total, 0);
+  const owing = (f) => S.invoices.filter((i) => i.status === "SENT" && f(i)).reduce((n, i) => n + invBalance(i), 0);
   const rows = [...S.invoices].sort((a, b) => b.num - a.num);
-  return ph("Patrol Invoicing", "Bill clients for completed patrol runs.", `<button class="btn primary" data-a="modal" data-m="builder">${ic("plus")}New invoice</button>`) +
-    `<div class="note">Invoices are built from patrol jobs: completed runs × contracted rate, pro-rata for partial runs. Guard timesheets are not part of this.</div>
-    <div class="tiles">${tile("Outstanding", money(sum((i) => i.status === "SENT")))}${tile("Overdue", money(sum((i) => invStatus(i) === "OVERDUE")), "", sum((i) => invStatus(i) === "OVERDUE") ? "bad" : "")}${tile("Collected", money(sum((i) => i.status === "PAID")))}${tile("Drafts", S.invoices.filter((i) => i.status === "DRAFT").length)}</div>` +
+  return ph("Invoicing", "Bill clients for approved guard hours and completed patrol runs, record payments, and send invoices to your accounting software.", `<button class="btn primary" data-a="modal" data-m="builder">${ic("plus")}New invoice</button>`) +
+    `<div class="note">Hourly lines come from approved timesheets at each site's bill rate. Patrol lines are completed runs × the run rate, pro-rata for partial runs. Each timesheet and run can only be billed once.</div>
+    <div class="tiles">${tile("Outstanding", money(owing(() => true)))}${tile("Overdue", money(owing((i) => invStatus(i) === "OVERDUE")), "", owing((i) => invStatus(i) === "OVERDUE") ? "bad" : "")}${tile("Collected", money(S.invoices.reduce((n, i) => n + invPaid(i), 0)))}${tile("Drafts", S.invoices.filter((i) => i.status === "DRAFT").length)}</div>` +
     table([["Invoice", (i) => `<b class="mono">${ref("INV", i.num)}</b>`], ["Client", (i) => esc(CLIENT(i.client).name)], ["Period", (i) => `<span class="mono small">${dmy(i.from)} → ${dmy(i.to)}</span>`], ["Issued", (i) => `<span class="mono small">${dmy(i.issued)}</span>`],
-      ["Due", (i) => `<span class="mono small ${invStatus(i) === "OVERDUE" ? "bad-t" : ""}">${dmy(i.due)}</span>`], ["Total inc. GST", (i) => `<span class="mono">${money(invTotals(i).total)}</span>`, "r"], ["Status", (i) => pill(invStatus(i))]], rows, "", (i) => `data-a="modal" data-m="invoice" data-id="${i.id}"`);
+      ["Due", (i) => `<span class="mono small ${invStatus(i) === "OVERDUE" ? "bad-t" : ""}">${dmy(i.due)}</span>`], ["Total inc. GST", (i) => `<span class="mono">${money(invTotals(i).total)}</span>`, "r"], ["Owing", (i) => (i.status === "SENT" ? `<span class="mono">${money(invBalance(i))}</span>` : '<span class="muted">—</span>'), "r"], ["Status", (i) => `${pill(invStatus(i))}${i.xero ? ' <span class="pill t-blue">Xero</span>' : ""}`]], rows, "", (i) => `data-a="modal" data-m="invoice" data-id="${i.id}"`);
 }
 
 /* ------------------------------------------------------------ clients */
@@ -1095,32 +1552,46 @@ function renderModal() {
     case "builder": {
       const cid = m.client || "c1";
       const avail = S.jobs.filter((j) => !j.invoice && ["COMPLETED", "PARTIAL"].includes(j.status) && RUN(j.run).client === cid).sort((a, b) => a.day - b.day);
-      const sub = avail.reduce((n, j) => n + billable(j), 0);
-      return `<form data-f="builder" data-client="${cid}">${modalFrame("New invoice", "Finished patrol runs that haven't been billed are pulled in automatically.", `<div class="form">
+      const hourly = hourlyAvailable(cid);
+      const sub = avail.reduce((n, j) => n + billable(j), 0) + hourly.rows.reduce((n, t) => { const l = tsLine(t); return n + l.q * l.u; }, 0);
+      return `<form data-f="builder" data-client="${cid}">${modalFrame("New invoice", "Approved guard hours and finished patrol runs that haven't been billed are pulled in automatically.", `<div class="form">
         ${field("b-c", "Client", `<select id="b-c" class="inp" data-c="builderClient">${S.clients.map((c) => opt(c.id, c.name, cid)).join("")}</select>`)}
+        <div class="eyebrow">Guard hours</div>
+        ${hourly.unrated.length ? `<div class="callout warn small">Approved hours at ${esc(hourly.unrated.join(", "))} can't be billed until the site has a bill rate.</div>` : ""}
+        <div class="tablewrap"><table><thead><tr><th></th><th>Date</th><th>Site and guard</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${hourly.rows.length ? hourly.rows.map((t) => { const l = tsLine(t), { start, end } = tsTimes(t); return `<tr><td><input type="checkbox" name="t" value="${t.id}" checked data-c="builderSum" aria-label="Include ${esc(sname(t.site))} ${dmy(start)}"></td><td class="mono small">${dmy(start)}</td><td>${esc(sname(t.site))} <span class="muted small">· ${esc(gname(t.guard))} · <span class="mono">${hm(start)}–${hm(end)}</span></span></td><td class="r mono">${l.q.toFixed(2)}</td><td class="r mono small muted">${money(l.u)}</td><td class="r mono" data-amt="${r2(l.q * l.u)}">${money(l.q * l.u)}</td></tr>`; }).join("") : `<tr><td colspan="6" class="empty">No approved, unbilled hours at this client's sites. Approve timesheets first.</td></tr>`}</tbody></table></div>
+        <div class="eyebrow">Patrol runs</div>
         <div class="tablewrap"><table><thead><tr><th></th><th>Date</th><th>Run</th><th>Stops</th><th class="r">Amount</th></tr></thead><tbody>${avail.length ? avail.map((j) => `<tr><td><input type="checkbox" name="j" value="${j.id}" checked data-c="builderSum" aria-label="Include ${RUN(j.run).code} ${dmy(jobDate(j))}"></td><td class="mono small">${dmy(jobDate(j))}</td><td><b class="mono">${RUN(j.run).code}</b> <span class="muted">${esc(RUN(j.run).name)}</span></td><td class="mono small">${scanned(j)}/${RUN(j.run).stops.length}${j.status === "PARTIAL" ? ' <span class="warn-t">partial</span>' : ""}</td><td class="r mono" data-amt="${billable(j)}">${money(billable(j))}</td></tr>`).join("") : `<tr><td colspan="5" class="empty">No unbilled patrol runs for this client.</td></tr>`}</tbody></table></div>
         <div class="two">${field("b-x", "Extra charge (optional)", `<input id="b-x" name="extra" class="inp" placeholder="Alarm call-out fee">`)}${field("b-xa", "Amount ($)", `<input id="b-xa" name="extraAmt" class="inp" type="number" step="0.01" data-c="builderSum">`)}</div>
         <div id="btot" style="display:grid;gap:4px;justify-self:end;min-width:220px">${totalsHtml(sub)}</div></div>`, cancel + `<button class="btn primary">Save as draft</button>`, true)}</form>`;
     }
     case "invoice": {
-      const inv = S.invoices.find((x) => x.id === m.id), c = CLIENT(inv.client), t = invTotals(inv), st = invStatus(inv);
+      const inv = S.invoices.find((x) => x.id === m.id), c = CLIENT(inv.client), t = invTotals(inv), st = invStatus(inv), paid = invPaid(inv), bal = invBalance(inv);
       return modalFrame(`${ref("INV", inv.num)}`, `${esc(c.name)} · ${pill(st)}`, `<div class="sheet">
         <div class="row" style="justify-content:space-between;align-items:flex-start"><div><div style="font-family:var(--font-head);font-size:22px;font-weight:700">${esc(S.company)}</div><div class="eyebrow" style="color:#555">Tax invoice</div></div><div style="text-align:right"><div class="mono" style="font-size:18px;font-weight:600">${ref("INV", inv.num)}</div>${st === "DRAFT" ? '<div class="eyebrow">Draft, not issued</div>' : ""}${st === "PAID" ? '<div class="eyebrow ok-t">Paid</div>' : ""}</div></div>
         <div class="row" style="justify-content:space-between;align-items:flex-start;margin-top:18px"><div><div class="eyebrow" style="color:#555">Bill to</div><b>${esc(c.name)}</b><div>Attn: ${esc(c.contact)}</div></div><div class="small" style="text-align:right">Period ${dmy(inv.from)} – ${dmy(inv.to)}<br>Issued ${dmy(inv.issued)}<br>Due ${inv.due ? dmy(inv.due) : `${c.terms} days from issue`}</div></div>
         <div style="overflow-x:auto;margin-top:16px"><table><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Unit</th><th class="r">Amount</th></tr></thead><tbody>${invLines(inv).map((l) => `<tr><td>${esc(l.d)}</td><td class="r mono">${l.q}</td><td class="r mono">${money(l.u)}</td><td class="r mono">${money(l.q * l.u)}</td></tr>`).join("")}</tbody></table></div>
-        <div class="tot"><div><span>Subtotal</span><span class="mono">${money(t.sub)}</span></div><div><span>GST 10%</span><span class="mono">${money(t.gst)}</span></div><div class="grand"><span>Total AUD</span><span class="mono">${money(t.total)}</span></div></div></div>`,
+        <div class="tot"><div><span>Subtotal</span><span class="mono">${money(t.sub)}</span></div><div><span>GST 10%</span><span class="mono">${money(t.gst)}</span></div><div class="grand"><span>Total AUD</span><span class="mono">${money(t.total)}</span></div>
+        ${paid > 0 && inv.status !== "VOID" ? `<div><span>Paid</span><span class="mono">−${money(paid)}</span></div><div style="font-weight:700"><span>Amount owing</span><span class="mono">${money(bal)}</span></div>` : ""}</div></div>
+        ${inv.status === "SENT" || inv.payments.length ? `<section class="panel" style="margin-top:14px"><header><h2>Payments · ${money(paid)} received, ${money(bal)} owing</h2></header><div class="body" style="display:grid;gap:12px">
+          ${inv.payments.length ? `<table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="r">Amount</th><th></th></tr></thead><tbody>${inv.payments.map((p, i) => `<tr><td class="mono small">${dmy(p.date)}</td><td>${esc(p.method)}${p.source === "XERO" ? ' <span class="pill t-blue">From Xero</span>' : ""}</td><td class="muted">${esc(p.ref || "—")}</td><td class="r mono">${money(p.amount)}</td><td class="r">${p.source !== "XERO" ? `<button class="btn sm ghost danger" data-a="delPayment" data-i="${i}" aria-label="Remove payment">${ic("x")}</button>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}
+          ${inv.status === "SENT" && inv.xero ? `<p class="small muted" style="margin:0">This invoice is in Xero. Record payments there; they come across when you press “Bring payments across” in Integrations.</p>` : ""}
+          ${inv.status === "SENT" && !inv.xero ? `<form data-f="payment" data-id="${inv.id}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:end">${field("pa", "Amount", `<input id="pa" name="amount" class="inp" type="number" step="0.01" min="0.01" required placeholder="${bal.toFixed(2)}">`)}${field("pd", "Received", `<input id="pd" name="date" class="inp" type="date" value="${dkey(new Date())}" required>`)}${field("pm", "Method", `<select id="pm" name="method" class="inp">${PAY_METHODS.map((x) => opt(x, x)).join("")}</select>`)}${field("pr", "Reference", `<input id="pr" name="ref" class="inp" placeholder="Bank ref">`)}<button class="btn primary">Record payment</button></form>` : ""}
+        </div></section>` : ""}`,
         (inv.status === "DRAFT" ? `<button class="btn danger" data-a="inv" data-op="void" data-id="${inv.id}">Void</button><button class="btn primary" data-a="inv" data-op="send" data-id="${inv.id}">Mark as sent</button>` : "") +
-        (inv.status === "SENT" ? `<button class="btn" data-a="inv" data-op="remind" data-id="${inv.id}">Send SMS reminder</button><button class="btn primary" data-a="inv" data-op="paid" data-id="${inv.id}">Mark paid</button>` : "") + (["PAID", "VOID"].includes(inv.status) ? `<button class="btn" data-a="close">Close</button>` : ""), true);
+        (["SENT", "PAID"].includes(inv.status) ? `<button class="btn" data-a="modal" data-m="export" data-kind="inv" data-fmt="xero" data-id="${inv.id}">${ic("download")}Export file</button>` : "") +
+        (["SENT", "PAID"].includes(inv.status) && !inv.xero ? `<button class="btn" data-a="invXero" data-id="${inv.id}" ${S.xero.connected ? "" : 'disabled title="Connect Xero in Integrations"'}>${ic("send")}Send to Xero</button>` : "") +
+        (inv.status === "SENT" ? `<button class="btn" data-a="inv" data-op="remind" data-id="${inv.id}">SMS reminder</button>${inv.xero ? "" : `<button class="btn primary" data-a="inv" data-op="paid" data-id="${inv.id}">Paid in full</button>`}` : "") + (["PAID", "VOID"].includes(inv.status) ? `<button class="btn" data-a="close">Close</button>` : ""), true);
     }
     case "addClient": return `<form data-f="addClient">${modalFrame("Add client", "", `<div class="form">${field("c-n", "Client name", `<input id="c-n" name="name" class="inp" required>`)}
       <div class="two">${field("c-c", "Contact", `<input id="c-c" name="contact" class="inp">`)}${field("c-p", "Phone", `<input id="c-p" name="phone" class="inp" type="tel">`)}
       ${field("c-t", "Payment terms (days)", `<input id="c-t" name="terms" class="inp" type="number" value="14">`)}${field("c-s", "SLA: alarm response (mins)", `<input id="c-s" name="sla" class="inp" type="number" value="10">`)}</div></div>`, cancel + `<button class="btn primary">Add client</button>`)}</form>`;
+    case "__never": return "";
     case "jobReq": return `<form data-f="jobReq">${modalFrame("New job request", "Ask a subcontractor to supply guards.", `<div class="form">
       ${field("j-s", "Subcontractor", `<select id="j-s" name="sub" class="inp">${S.subs.filter((s) => s.status === "ACTIVE").map((s) => opt(s.id, s.name)).join("")}</select>`)}
       ${field("j-d", "What you need", `<input id="j-d" name="desc" class="inp" required placeholder="2 crowd controllers for Friday night">`)}
       <div class="two">${field("j-x", "Site", `<select id="j-x" name="site" class="inp">${S.sites.map((s) => opt(s.id, s.name)).join("")}</select>`)}${field("j-h", "Guards", `<input id="j-h" name="heads" class="inp" type="number" min="1" value="2">`)}</div></div>`, cancel + `<button class="btn primary">Send request</button>`)}</form>`;
   }
-  return "";
+  return payModal(m);
 }
 function complCallout(gid) {
   const c = clearance(gid);
@@ -1232,7 +1703,7 @@ function gProfile() {
 }
 
 /* ------------------------------------------------------------ render */
-const PAGES = { dashboard: pageDashboard, alarms: pageAlarms, incidents: pageIncidents, rosters: pageRosters, compliance: pageCompliance, training: pageTraining, patrols: pagePatrols, vehicles: pageVehicles, invoicing: pageInvoicing, clients: pageClients, subcontractors: pageSubs, analytics: pageAnalytics, billing: pageBilling };
+const PAGES = { timesheets: pageTimesheets, payroll: pagePayroll, integrations: pageIntegrations, dashboard: pageDashboard, alarms: pageAlarms, incidents: pageIncidents, rosters: pageRosters, compliance: pageCompliance, training: pageTraining, patrols: pagePatrols, vehicles: pageVehicles, invoicing: pageInvoicing, clients: pageClients, subcontractors: pageSubs, analytics: pageAnalytics, billing: pageBilling };
 function render() {
   const root = document.getElementById("app");
   const mainEl = root.querySelector(".main"), gEl = root.querySelector("#gbody"), mEl = document.querySelector(".modal");
@@ -1247,7 +1718,7 @@ function render() {
   if (ng) ng.scrollTop = keep.g;
   if (nmo) nmo.scrollTop = keep.m;
 }
-function go(route) { UI.route = route; UI.modal = null; history.replaceState(null, "", "#" + route); render(); const m = document.querySelector(".main"); if (m) m.scrollTop = 0; if (UI.view === "guard") { UI.view = "console"; render(); } }
+function go(route) { UI.route = route; UI.modal = null; UI.runId = null; history.replaceState(null, "", "#" + route); render(); const m = document.querySelector(".main"); if (m) m.scrollTop = 0; if (UI.view === "guard") { UI.view = "console"; render(); } }
 
 /* ------------------------------------------------------------ actions */
 const ACT = {
@@ -1277,15 +1748,15 @@ const ACT = {
   inv: (d) => {
     const inv = S.invoices.find((x) => x.id === d.id), c = CLIENT(inv.client);
     if (d.op === "send") { inv.status = "SENT"; inv.issued = new Date(); inv.due = new Date(Date.now() + c.terms * DAY); toast(`${ref("INV", inv.num)} marked as sent`, `Due ${dmy(inv.due)}`); }
-    if (d.op === "paid") { inv.status = "PAID"; inv.paid = new Date(); log("INVOICE", `${ref("INV", inv.num)} paid by ${c.name}`); toast(`${ref("INV", inv.num)} marked paid`); }
+    if (d.op === "paid") { const bal = invBalance(inv); if (bal > 0) inv.payments.push({ amount: bal, date: new Date(), method: "Bank transfer", source: "MANUAL" }); inv.status = "PAID"; inv.paid = new Date(); log("INVOICE", `${ref("INV", inv.num)} paid by ${c.name}`); toast(`${ref("INV", inv.num)} paid in full`, money(bal)); }
     if (d.op === "remind") toast("Reminder recorded", `${c.contact}, ${c.phone}. (Demo: nothing sent.)`);
-    if (d.op === "void") { inv.status = "VOID"; S.jobs.forEach((j) => { if (j.invoice === inv.id) j.invoice = null; }); toast(`${ref("INV", inv.num)} voided`, "Its patrol runs can be billed again."); }
+    if (d.op === "void") { inv.status = "VOID"; S.jobs.forEach((j) => { if (j.invoice === inv.id) j.invoice = null; }); S.timesheets.forEach((t) => { if (t.invoice === inv.id) t.invoice = null; }); toast(`${ref("INV", inv.num)} voided`, "Its timesheets and patrol runs can be billed again."); }
     render();
   },
   subinv: (d) => { const i = S.subInv.find((x) => x.id === d.id); i.status = d.v; toast(`Invoice ${i.num}: ${d.v.toLowerCase()}`); render(); },
   // guard app
   gpage: (d) => { const M = me(); M.page = d.p; if (d.p === "patrol") M.jobId = d.id; if (d.p === "course") { M.courseId = d.id; M.quiz = false; M.lastScore = null; } M.missing = null; render(); const g = document.getElementById("gbody"); if (g) g.scrollTop = 0; },
-  clock: (d) => { const sh = me().shift; if (d.op === "in") { sh.in = new Date(); log("SHIFT", `Liam Nguyen clocked in at ${sname(sh.site)}`); toast("Clocked in", `${sname(sh.site)} · location recorded`); } else { sh.out = new Date(); log("SHIFT", `Liam Nguyen clocked out at ${sname(sh.site)}`); toast("Clocked out", "Added to your timesheet"); } render(); },
+  clock: (d) => { const sh = me().shift; if (d.op === "in") { sh.in = new Date(); log("SHIFT", `Liam Nguyen clocked in at ${sname(sh.site)}`); toast("Clocked in", `${sname(sh.site)} · location recorded`); } else { sh.out = new Date(); S.timesheets.push({ id: uid("t"), guard: "g1", site: sh.site, rs: sh.start, re: sh.end, cin: sh.in, cout: sh.out, ws: null, we: null, brk: 0, status: "PENDING", note: null, by: null, payRun: null, invoice: null }); log("SHIFT", `Liam Nguyen clocked out at ${sname(sh.site)}`); toast("Clocked out", "Added to this week's timesheets for approval"); } render(); },
   gshift: (d) => { const p = me().pending; p.status = d.op === "confirm" ? "CONFIRMED" : "REJECTED"; const s = S.shifts.find((x) => x.guard === "g1" && x.day === S.today + 1); if (s) s.status = p.status; log("SHIFT", `Liam Nguyen ${d.op === "confirm" ? "confirmed" : "declined"} ${dd(p.start)}`); toast(d.op === "confirm" ? "Shift confirmed" : "Shift declined", dd(p.start)); render(); },
   gal: (d) => {
     const a = S.alarms.find((x) => x.id === d.id);
@@ -1310,6 +1781,7 @@ const ACT = {
   gaddlic: () => { me().addingLic = !me().addingLic; render(); },
   gsignout: () => { Object.assign(me(), { signedIn: false, step: "phone", page: "today" }); render(); },
 };
+Object.assign(ACT, PAY_ACT);
 const FORM = {
   logAlarm: (f) => { const a = { id: uid("a"), ref: Math.max(...S.alarms.map((x) => x.ref), 4012) + 1, site: f.site, zone: f.zone, type: f.type, pri: f.pri, ver: "UNVERIFIED", status: "UNASSIGNED", guard: null, eta: null, trig: new Date(), onScene: null, sop: [], tl: [{ at: new Date(), who: "You", t: "Alarm logged" }] }; S.alarms.push(a); log("ALARM", `${a.type} at ${sname(a.site)}, ${a.zone}`); toast("Alarm logged", `${ref("ALM", a.ref)} · ${a.pri}`); UI.modal = null; UI.tab.alarms = "active"; },
   dispatch: (f, form) => { const a = S.alarms.find((x) => x.id === form.dataset.id); a.guard = f.guard; a.eta = +f.eta; a.status = "DISPATCHED"; a.onScene = null; alarmLog(a, "You", `Dispatched ${gname(f.guard)}, ETA ${f.eta} min${f.sms ? " (SMS + app)" : " (app)"}${f.note ? ` — ${f.note}` : ""}`); log("DISPATCH", `${gname(f.guard)} dispatched to ${ref("ALM", a.ref)}, ETA ${f.eta} min`); toast("Guard dispatched", `${gname(f.guard)} · ETA ${f.eta} min${f.guard === "g1" ? " · now open the guard app" : ""}`); UI.modal = null; },
@@ -1325,11 +1797,13 @@ const FORM = {
   assign: (f, form) => { const gs = [...form.querySelectorAll('input[name="g"]:checked:not(:disabled)')].map((x) => x.value); if (!gs.length) { toast("Pick at least one guard"); return false; } gs.forEach((g) => S.enrollments.push({ id: uid("en"), course: form.dataset.id, guard: g, status: "ASSIGNED", due: f.due ? new Date(f.due) : null })); toast(`Assigned to ${gs.length} guard${gs.length === 1 ? "" : "s"}`, f.sms ? "Each was texted. (Demo: nothing sent.)" : ""); UI.modal = null; },
   builder: (f, form) => {
     const ids = [...form.querySelectorAll('input[name="j"]:checked')].map((x) => x.value);
+    const tids = [...form.querySelectorAll('input[name="t"]:checked')].map((x) => x.value);
     const extra = f.extra && f.extraAmt ? [{ d: f.extra, q: 1, u: +f.extraAmt }] : [];
-    if (!ids.length && !extra.length) { toast("Nothing to bill", "Tick at least one run or add a charge."); return false; }
-    const inv = { id: uid("n"), num: Math.max(...S.invoices.map((x) => x.num)) + 1, client: form.dataset.client, from: atDay(-14), to: atDay(0), status: "DRAFT", issued: null, due: null, lines: null, extra };
+    if (!ids.length && !tids.length && !extra.length) { toast("Nothing to bill", "Tick at least one line or add a charge."); return false; }
+    const inv = { id: uid("n"), num: Math.max(...S.invoices.map((x) => x.num)) + 1, client: form.dataset.client, from: atDay(-14), to: atDay(0), status: "DRAFT", issued: null, due: null, lines: null, payments: [] };
     ids.forEach((id) => (S.jobs.find((j) => j.id === id).invoice = inv.id));
-    if (extra.length) inv.lines = [...S.jobs.filter((j) => j.invoice === inv.id).map((j) => ({ d: `${dmy(jobDate(j))} — ${RUN(j.run).code} ${RUN(j.run).name}${j.status === "PARTIAL" ? " (partial)" : ""}`, q: 1, u: billable(j) })), ...extra];
+    tids.forEach((id) => (S.timesheets.find((t) => t.id === id).invoice = inv.id));
+    inv.lines = [...S.timesheets.filter((t) => t.invoice === inv.id).map(tsLine), ...S.jobs.filter((j) => j.invoice === inv.id).map((j) => ({ d: `${dmy(jobDate(j))} — ${RUN(j.run).code} ${RUN(j.run).name}${j.status === "PARTIAL" ? ` (partial: ${scanned(j)}/${RUN(j.run).stops.length} stops)` : ""}`, q: 1, u: billable(j) })), ...extra];
     S.invoices.push(inv); toast("Draft invoice created", ref("INV", inv.num)); UI.modal = { m: "invoice", id: inv.id };
   },
   addClient: (f) => { S.clients.push({ id: uid("c"), name: f.name, contact: f.contact || "—", phone: f.phone || "—", terms: +f.terms || 14, slaPatrol: 95, slaAlarm: +f.sla || 10, end: atDay(365) }); toast("Client added", f.name); UI.modal = null; },
@@ -1343,6 +1817,7 @@ const FORM = {
   gQuiz: (f) => { const M = me(), e = S.enrollments.find((x) => x.id === M.courseId), c = S.courses.find((x) => x.id === e.course); const right = c.qs.filter((q, i) => +f["q" + i] === q.a).length; const score = Math.round((right / c.qs.length) * 100); e.attempts = (e.attempts || 0) + 1; e.score = score; if (score >= c.pass) { Object.assign(e, { status: "PASSED", done: new Date(), exp: c.renew ? atDay(c.renew * 30) : null }); log("TRAINING", `Liam Nguyen passed ${c.title} (${score}%)`); toast("Course passed", `${score}%`); } else { e.status = "FAILED"; M.lastScore = score; toast("Not passed yet", `${score}%. Pass mark ${c.pass}%.`); } M.quiz = false; },
   gLic: (f) => { S.licences.push({ id: uid("l"), guard: "g1", type: f.type, number: f.number, state: "VIC", exp: new Date(f.exp), ver: "UNVERIFIED", source: "GUARD", doc: true }); me().addingLic = false; log("LICENCE", `Liam Nguyen uploaded a ${LT[f.type][1]}`); toast("Sent to the office", "It's now in the console's verification queue"); },
 };
+Object.assign(FORM, PAY_FORM);
 function closeAlarm(id, outcome, isFalse) {
   const a = S.alarms.find((x) => x.id === id);
   S.alarms = S.alarms.filter((x) => x.id !== id);
@@ -1363,6 +1838,7 @@ const CHANGE = {
   builderSum: () => { const f = document.querySelector('[data-f="builder"]'); const sub = [...f.querySelectorAll('input[name="j"]:checked')].reduce((n, x) => n + +x.closest("tr").querySelector("[data-amt]").dataset.amt, 0) + (+f.querySelector('[name="extraAmt"]').value || 0); document.getElementById("btot").innerHTML = totalsHtml(sub); },
   gphoto: (el) => { const n = el.files?.[0]?.name; document.getElementById("gphoto").textContent = n ? `Photo attached: ${n}` : "Add a photo (optional)"; },
 };
+Object.assign(CHANGE, PAY_CHANGE);
 
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]");
@@ -1378,7 +1854,7 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   const fd = new FormData(form), f = {};
   for (const [k, v] of fd.entries()) f[k] = v;
-  if (FORM[form.dataset.f](f, form) !== false) render();
+  if (FORM[form.dataset.f](f, form, e) !== false) render();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && UI.modal) ACT.close(); });
 

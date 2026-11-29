@@ -58,6 +58,7 @@ model Guard {
   subcontractor   Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
   // Payroll
   employmentType     String  @default("CASUAL") // CASUAL | PART_TIME | FULL_TIME
+  permanentNight     Boolean @default(false) // award cl. 20.3: paid the permanent-night rate for weekday night hours
   payrollRef         String? // employee code used in payroll exports
   externalEmployeeId String? // e.g. Xero Payroll EmployeeID
 

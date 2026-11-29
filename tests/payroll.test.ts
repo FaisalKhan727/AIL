@@ -3,6 +3,7 @@ import { fromZonedTime } from "date-fns-tz";
 import {
   DEFAULT_RULES,
   calculatePay,
+  hourlyRate,
   normaliseRules,
   paidMinutes,
   payTotals,
@@ -62,6 +63,41 @@ describe("calculatePay — classification", () => {
     // Clocks go back at 03:00 on Sun 5 Apr 2026 in Melbourne: 22:00→06:00 is 9 real hours.
     const l = calculatePay([shift("a", "2026-04-04T22:00", "2026-04-05T06:00")], perm, DEFAULT_RULES, none, TZ);
     expect(l.reduce((n, x) => n + x.minutes, 0)).toBe(540);
+  });
+});
+
+describe("calculatePay — pay guide rates", () => {
+  it("pays casual overtime without the casual loading", () => {
+    const rules = { ...DEFAULT_RULES, dailyOtHours: 8 };
+    const l = calculatePay([shift("a", "2026-11-11T06:00", "2026-11-11T17:00")], casual, rules, none, TZ);
+    expect(l.find((x) => x.category === "ORDINARY")?.multiplier).toBe(1.25);
+    expect(l.find((x) => x.category === "OT_150")?.multiplier).toBe(1.5);
+    expect(l.find((x) => x.category === "OT_200")?.multiplier).toBe(2);
+  });
+
+  it("pays a permanent night worker's weekday night hours at 130% (155% casual)", () => {
+    const night = shift("a", "2026-11-11T22:00", "2026-11-12T06:00");
+    const p = calculatePay([night], { ...perm, permanentNight: true }, DEFAULT_RULES, none, TZ);
+    expect(byCat(p)).toEqual({ PERMANENT_NIGHT: 480 });
+    expect(p[0].multiplier).toBe(1.3);
+    const c = calculatePay([night], { ...casual, permanentNight: true }, DEFAULT_RULES, none, TZ);
+    expect(c[0].multiplier).toBe(1.55);
+  });
+
+  it("leaves weekend hours at weekend rates for permanent night workers", () => {
+    const l = calculatePay([shift("a", "2026-11-13T22:00", "2026-11-14T06:00")], { ...perm, permanentNight: true }, DEFAULT_RULES, none, TZ);
+    expect(byCat(l)).toEqual({ PERMANENT_NIGHT: 120, SATURDAY: 360 });
+  });
+
+  it("matches the pay guide's Level 1 dollar rates", () => {
+    // 2024 pay guide: base $26.22; Sat $39.33; Sun $52.44; PH $65.55; night span $31.91; permanent night $34.09;
+    // casual $32.78, Sat $45.89, Sun $59.00, PH $72.11, night $38.46, permanent night $40.64, overtime $39.33 / $52.44.
+    const base = 26.22;
+    const r = (m: number) => hourlyRate(base, m);
+    const P = DEFAULT_RULES.permanent, C = DEFAULT_RULES.casual;
+    expect([r(P.SATURDAY), r(P.SUNDAY), r(P.PUBLIC_HOLIDAY), r(P.NIGHT), r(P.PERMANENT_NIGHT)]).toEqual([39.33, 52.44, 65.55, 31.91, 34.09]);
+    expect([r(C.ORDINARY), r(C.SATURDAY), r(C.SUNDAY), r(C.PUBLIC_HOLIDAY), r(C.NIGHT), r(C.PERMANENT_NIGHT)]).toEqual([32.78, 45.89, 59.0, 72.11, 38.46, 40.64]);
+    expect([r(C.OT_150), r(C.OT_200), r(C.OT_SUNDAY), r(C.OT_PUBLIC_HOLIDAY)]).toEqual([39.33, 52.44, 52.44, 65.55]);
   });
 });
 

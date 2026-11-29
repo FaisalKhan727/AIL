@@ -19,6 +19,7 @@ interface FormValues {
   licenceExpiry?: string;
   payRate?: string;
   employmentType?: string;
+  permanentNight?: boolean;
   payrollRef?: string;
   notes?: string;
   active?: boolean;
@@ -115,6 +116,10 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
           <p className="-mt-1 text-xs text-muted-foreground">
             Before casual loading and penalties. Award minimum from 1 July 2026: Level 1 $28.42, Level 3 $29.73. Payroll adds loadings from the pay rules.
           </p>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" {...register("permanentNight")} />
+            <span>Permanent night worker<span className="block text-xs text-muted-foreground">Most rostered shifts include midnight to 6am (award cl. 20.3). Weekday night hours are paid at 130%, or 155% for casuals.</span></span>
+          </label>
           <div className="space-y-1">
             <Label>Payroll ID (optional)</Label>
             <Input placeholder="Employee code in your payroll system" {...register("payrollRef")} />

@@ -7,19 +7,24 @@
 // the shift backwards. Every rate is a multiple of the guard's base hourly
 // rate; casual multipliers include the casual loading.
 //
-// Defaults follow the Security Services Industry Award 2020 (MA000016):
-// weekday 6pm–6am 121.7% (casual 146.7%), Saturday 150/175%, Sunday
-// 200/225%, public holiday 250/275%, overtime 150% for two hours then 200%
-// (Sunday 200%, public holiday 250%). Casual overtime rates and the 130%
-// permanent-night loading (cl. 20.3) are not modelled from a confirmed
-// source; every number is a company setting and must be checked against the
-// current award before anyone is paid.
+// Defaults match the Fair Work Ombudsman pay guide for the Security Services
+// Industry Award (MA000016), as percentages of the base hourly rate:
+//   full-time/part-time: night span Mon–Fri 121.7%, permanent night work
+//   130%, Saturday 150%, Sunday 200%, public holiday 250%;
+//   casual: ordinary 125%, night 146.7%, permanent night 155%, Saturday 175%,
+//   Sunday 225%, public holiday 275%;
+//   overtime for everyone, casuals included (no casual loading on overtime):
+//   Mon–Sat 150% for two hours then 200%, Sunday 200%, public holiday 250%.
+// Not modelled: the "less than 8 hours between shifts" penalty and
+// allowances (add those as pay run adjustments). Every number is a company
+// setting; check them against the current pay guide each 1 July.
 
 import { toZonedTime } from "date-fns-tz";
 
 export const CATEGORIES = [
   "ORDINARY",
   "NIGHT",
+  "PERMANENT_NIGHT",
   "SATURDAY",
   "SUNDAY",
   "PUBLIC_HOLIDAY",
@@ -34,6 +39,7 @@ export type Category = (typeof CATEGORIES)[number];
 export const CATEGORY_LABEL: Record<Category, string> = {
   ORDINARY: "Ordinary hours",
   NIGHT: "Night shift",
+  PERMANENT_NIGHT: "Permanent night work",
   SATURDAY: "Saturday",
   SUNDAY: "Sunday",
   PUBLIC_HOLIDAY: "Public holiday",
@@ -74,6 +80,7 @@ export const DEFAULT_RULES: PayRules = {
   permanent: {
     ORDINARY: 1,
     NIGHT: 1.217,
+    PERMANENT_NIGHT: 1.3,
     SATURDAY: 1.5,
     SUNDAY: 2,
     PUBLIC_HOLIDAY: 2.5,
@@ -85,13 +92,15 @@ export const DEFAULT_RULES: PayRules = {
   casual: {
     ORDINARY: 1.25,
     NIGHT: 1.467,
+    PERMANENT_NIGHT: 1.55,
     SATURDAY: 1.75,
     SUNDAY: 2.25,
     PUBLIC_HOLIDAY: 2.75,
-    OT_150: 1.75,
-    OT_200: 2.25,
-    OT_SUNDAY: 2.25,
-    OT_PUBLIC_HOLIDAY: 2.75,
+    // No casual loading on overtime (pay guide, casual table 2).
+    OT_150: 1.5,
+    OT_200: 2,
+    OT_SUNDAY: 2,
+    OT_PUBLIC_HOLIDAY: 2.5,
   },
 };
 
@@ -122,6 +131,7 @@ export function normaliseRules(raw: unknown): PayRules {
 export const SUPERABLE: Record<Category, boolean> = {
   ORDINARY: true,
   NIGHT: true,
+  PERMANENT_NIGHT: true,
   SATURDAY: true,
   SUNDAY: true,
   PUBLIC_HOLIDAY: true,
@@ -151,6 +161,15 @@ export interface PayLine {
 
 const MIN = 60_000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The hourly rate for a penalty, rounded to the cent the way the Fair Work
+ * pay guide does (half up): $26.22 × 125% = $32.775 → $32.78. Rounding to
+ * 6 places first stops floating-point error (32.774999…) tipping it down.
+ */
+export function hourlyRate(base: number, multiplier: number): number {
+  return Math.round(Math.round(base * multiplier * 1e6) / 1e4) / 100;
+}
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Paid hours on a timesheet: elapsed time less the unpaid break, never negative. */
@@ -163,7 +182,7 @@ interface Piece {
   start: number; // epoch ms
   minutes: number;
   date: string; // local yyyy-MM-dd
-  base: "ORDINARY" | "NIGHT" | "SATURDAY" | "SUNDAY" | "PUBLIC_HOLIDAY";
+  base: "ORDINARY" | "NIGHT" | "PERMANENT_NIGHT" | "SATURDAY" | "SUNDAY" | "PUBLIC_HOLIDAY";
 }
 
 function hhmm(t: string): number {
@@ -243,7 +262,9 @@ export function weekKey(date: string): string {
  */
 export function calculatePay(
   shifts: TimesheetShift[],
-  guard: { employmentType: string; baseRate: number },
+  /** permanentNight: the guard is a permanent night worker (award cl. 20.3),
+   *  so weekday night hours are paid at the permanent-night rate. */
+  guard: { employmentType: string; baseRate: number; permanentNight?: boolean },
   rules: PayRules,
   holidays: Set<string>,
   tz: string,
@@ -254,7 +275,9 @@ export function calculatePay(
   const lines: PayLine[] = [];
 
   for (const shift of [...shifts].sort((a, b) => a.start.getTime() - b.start.getTime())) {
-    const ps = deductBreak(pieces(shift, rules, holidays, tz), shift.breakMins);
+    const ps = deductBreak(pieces(shift, rules, holidays, tz), shift.breakMins).map((p) =>
+      guard.permanentNight && p.base === "NIGHT" ? { ...p, base: "PERMANENT_NIGHT" as const } : p,
+    );
     const paid = ps.reduce((n, p) => n + p.minutes, 0);
     if (!paid) continue;
 
@@ -299,7 +322,7 @@ export function calculatePay(
 
   for (const l of lines) {
     l.multiplier = table[l.category as keyof RateTable];
-    l.amount = round2((l.minutes / 60) * guard.baseRate * l.multiplier);
+    l.amount = round2((l.minutes / 60) * hourlyRate(guard.baseRate, l.multiplier));
   }
   return lines;
 }

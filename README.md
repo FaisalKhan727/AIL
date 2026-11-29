@@ -232,13 +232,15 @@ needs approving again); or dispute one, which keeps it out of payroll.
 5. Send it to Xero Payroll, or download it for Employment Hero, MYOB or as a
    summary CSV.
 
-Defaults follow the Security Services Industry Award 2020 (MA000016) as
-confirmed from Fair Work sources in November 2026: weekday 6pm–6am 121.7%
-(casual 146.7%), Saturday 150/175%, Sunday 200/225%, public holiday
-250/275%, overtime 150% for two hours then 200% (Sunday 200%, public holiday
-250%). **Casual overtime rates and the 130% permanent-night loading were not
-confirmed and are not modelled; check every rate against the current Fair
-Work pay guide before the first real pay run.** Victorian public holidays for
+Defaults match the Fair Work Ombudsman pay guide for the Security Services
+Industry Award (MA000016): night span Mon–Fri 121.7%, permanent night work
+130% (guards flagged as permanent night workers), Saturday 150%, Sunday 200%,
+public holiday 250%; casuals 125%, 146.7%, 155%, 175%, 225% and 275%.
+Overtime is 150% for two hours then 200% (Sunday 200%, public holiday 250%)
+**for casuals too: there is no casual loading on overtime.** Not modelled: the
+penalty for less than 8 hours between shifts, and allowances (add them as pay
+run adjustments). Check the rates against the current pay guide every 1 July.
+Victorian public holidays for
 2026–27 can be added in one click; other states add their own.
 
 Vigilo does **not** calculate PAYG withholding, produce payslips or lodge

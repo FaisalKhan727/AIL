@@ -106,7 +106,7 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
     if (!rate) { missingRate.push(`${g.firstName} ${g.lastName}`); continue; }
     const pay = calculatePay(
       list.map((s) => ({ id: s.id, ...actualTimes(s), breakMins: s.breakMins })),
-      { employmentType: g.employmentType, baseRate: rate },
+      { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight },
       settings.rules,
       holidays,
       settings.tz,

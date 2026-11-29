@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/fetcher";
 import { money } from "@/lib/ops";
+import { hourlyRate } from "@/lib/payroll";
 import { cn } from "@/lib/utils";
 import { Panel, Pill, Stat, useAct } from "@/components/ops/kit";
 
@@ -138,7 +139,7 @@ export default function PayRunPage() {
                                 <tr key={i} className="border-t">
                                   <td className="py-1.5">{b.label}{b.category === "ADJUSTMENT" && <Pill tone="blue" className="ml-2">{adj?.superable ? "Super applies" : "No super"}</Pill>}</td>
                                   <td className="num py-1.5 text-right">{b.category === "ADJUSTMENT" ? "—" : b.hours.toFixed(2)}</td>
-                                  <td className="num py-1.5 text-right text-muted-foreground">{b.category === "ADJUSTMENT" ? "—" : `${money(p.baseRate * b.multiplier)} (${Math.round(b.multiplier * 1000) / 10}%)`}</td>
+                                  <td className="num py-1.5 text-right text-muted-foreground">{b.category === "ADJUSTMENT" ? "—" : `${money(hourlyRate(p.baseRate, b.multiplier))} (${Math.round(b.multiplier * 1000) / 10}%)`}</td>
                                   <td className={cn("num py-1.5 text-right", b.amount < 0 && "text-red-700")}>{money(b.amount)}</td>
                                   <td className="text-right">{draft && adj && (
                                     <button className="text-xs text-red-700 hover:underline" onClick={() => post({ action: "remove-adjustment", lineId: adj.id }, "Adjustment removed")}>Remove</button>

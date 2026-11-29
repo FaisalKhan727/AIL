@@ -54,6 +54,7 @@ export async function POST(req: Request) {
         licenceExpiry: data.licenceExpiry ? new Date(data.licenceExpiry) : null,
         payRate: data.payRate?.toString(),
         employmentType: data.employmentType,
+        permanentNight: data.permanentNight,
         payrollRef: data.payrollRef,
         notes: data.notes,
         active: data.active ?? true,

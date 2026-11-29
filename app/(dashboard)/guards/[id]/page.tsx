@@ -29,6 +29,7 @@ interface GuardDetail {
   licenceExpiry: string | null;
   payRate: string | null;
   employmentType: string;
+  permanentNight: boolean;
   payrollRef: string | null;
   notes: string | null;
   active: boolean;
@@ -231,6 +232,7 @@ export default function GuardDetailPage() {
           licenceExpiry: data.licenceExpiry ? new Date(data.licenceExpiry).toISOString().slice(0, 10) : undefined,
           payRate: data.payRate ? String(data.payRate) : undefined,
           employmentType: data.employmentType,
+          permanentNight: data.permanentNight,
           payrollRef: data.payrollRef ?? undefined,
           notes: data.notes ?? undefined,
           active: data.active,
