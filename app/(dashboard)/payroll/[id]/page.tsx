@@ -17,7 +17,7 @@ import { Panel, Pill, Stat, useAct } from "@/components/ops/kit";
 interface Person {
   guardId: string; name: string; employmentType: string; baseRate: number; payrollRef: string | null; externalEmployeeId: string | null;
   shifts: number; hours: number; gross: number; ote: number; super: number;
-  breakdown: { category: string; label: string; hours: number; multiplier: number; amount: number }[];
+  breakdown: { category: string; label: string; hours: number; multiplier: number; amount: number; unitRate?: number | null }[];
   adjustments: { id: string; note: string | null; amount: number; superable: boolean }[];
 }
 interface Run {
@@ -138,8 +138,8 @@ export default function PayRunPage() {
                               return (
                                 <tr key={i} className="border-t">
                                   <td className="py-1.5">{b.label}{b.category === "ADJUSTMENT" && <Pill tone="blue" className="ml-2">{adj?.superable ? "Super applies" : "No super"}</Pill>}</td>
-                                  <td className="num py-1.5 text-right">{b.category === "ADJUSTMENT" ? "—" : b.hours.toFixed(2)}</td>
-                                  <td className="num py-1.5 text-right text-muted-foreground">{b.category === "ADJUSTMENT" ? "—" : `${money(hourlyRate(p.baseRate, b.multiplier))} (${Math.round(b.multiplier * 1000) / 10}%)`}</td>
+                                  <td className="num py-1.5 text-right">{b.category === "ADJUSTMENT" ? "—" : b.category === "ALLOWANCE" ? <span className="text-muted-foreground">× {b.hours}</span> : b.hours.toFixed(2)}</td>
+                                  <td className="num py-1.5 text-right text-muted-foreground">{b.category === "ADJUSTMENT" ? "—" : b.category === "ALLOWANCE" ? `${money(b.unitRate ?? 0)} each` : `${money(hourlyRate(p.baseRate, b.multiplier))} (${Math.round(b.multiplier * 1000) / 10}%)`}</td>
                                   <td className={cn("num py-1.5 text-right", b.amount < 0 && "text-red-700")}>{money(b.amount)}</td>
                                   <td className="text-right">{draft && adj && (
                                     <button className="text-xs text-red-700 hover:underline" onClick={() => post({ action: "remove-adjustment", lineId: adj.id }, "Adjustment removed")}>Remove</button>

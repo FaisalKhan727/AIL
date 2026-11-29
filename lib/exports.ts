@@ -14,8 +14,9 @@ export interface AccountingSettings {
   xeroInvoiceStatus: "DRAFT" | "AUTHORISED";
   myobIncomeAccount: string;
   qboItem: string;
-  /** Xero Payroll EarningsRateID per Vigilo pay category. */
-  earningsRates: Partial<Record<Category, string>>;
+  /** Xero Payroll EarningsRateID per Vigilo pay category, and per allowance
+   *  as "ALLOWANCE:<code>". */
+  earningsRates: Partial<Record<Category | `ALLOWANCE:${string}`, string>>;
 }
 
 export const DEFAULT_ACCOUNTING: AccountingSettings = {
@@ -29,9 +30,12 @@ export const DEFAULT_ACCOUNTING: AccountingSettings = {
 export function normaliseAccounting(raw: unknown): AccountingSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<AccountingSettings>;
   const str = (v: unknown, d: string, max = 60) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : d);
-  const rates: Partial<Record<Category, string>> = {};
+  const rates: AccountingSettings["earningsRates"] = {};
   if (r.earningsRates && typeof r.earningsRates === "object") {
-    for (const [k, v] of Object.entries(r.earningsRates)) if (k in CATEGORY_LABEL && typeof v === "string" && v) rates[k as Category] = v;
+    for (const [k, v] of Object.entries(r.earningsRates)) {
+      if (typeof v !== "string" || !v || v.length > 60) continue;
+      if (k in CATEGORY_LABEL || /^ALLOWANCE:[A-Z0-9_]{1,40}$/.test(k)) rates[k as Category] = v;
+    }
   }
   return {
     xeroAccountCode: str(r.xeroAccountCode, DEFAULT_ACCOUNTING.xeroAccountCode, 10),
@@ -150,7 +154,10 @@ export interface ExportPayLine {
   amount: number;
   superable: boolean;
   note: string | null;
+  code?: string | null;
 }
+
+const isPaidHours = (c: string) => c !== "ADJUSTMENT" && c !== "ALLOWANCE";
 
 /** One row per guard per pay category per day, with rates spelled out. */
 export function payRunSummaryCsv(lines: ExportPayLine[], meta: { number: number; periodStart: string; periodEnd: string; payDate: string }): string {
@@ -164,11 +171,13 @@ export function payRunSummaryCsv(lines: ExportPayLine[], meta: { number: number;
       "Payroll ID": l.payrollRef ?? "",
       Employment: l.employmentType,
       Date: au(l.workDate),
-      "Pay category": l.category === "ADJUSTMENT" ? l.note ?? "Adjustment" : CATEGORY_LABEL[l.category as Category] ?? l.category,
-      Hours: l.hours ? (Math.round(l.hours * 100) / 100).toFixed(2) : "",
-      "Base rate": l.baseRate ? money(l.baseRate) : "",
-      Multiplier: l.category === "ADJUSTMENT" ? "" : l.multiplier,
-      "Hourly rate": l.baseRate ? money(hourlyRate(l.baseRate, l.multiplier)) : "",
+      "Pay category": isPaidHours(l.category) ? CATEGORY_LABEL[l.category as Category] ?? l.category : l.note ?? CATEGORY_LABEL[l.category as Category],
+      Hours: isPaidHours(l.category) && l.hours ? (Math.round(l.hours * 100) / 100).toFixed(2) : "",
+      "Base rate": isPaidHours(l.category) && l.baseRate ? money(l.baseRate) : "",
+      Multiplier: isPaidHours(l.category) ? l.multiplier : "",
+      "Hourly rate": isPaidHours(l.category) && l.baseRate ? money(hourlyRate(l.baseRate, l.multiplier)) : "",
+      "Allowance units": l.category === "ALLOWANCE" ? String(Math.round(l.hours * 10000) / 10000) : "",
+      "Allowance rate": l.category === "ALLOWANCE" ? money(l.baseRate) : "",
       Amount: money(l.amount),
       "Counts for super": l.superable ? "Yes" : "No",
     })),
@@ -183,9 +192,10 @@ export function myobTimesheetTsv(lines: ExportPayLine[]): string {
       .map((l) => ({
         "Emp. Co./Last Name": l.lastName,
         "Emp. First Name": l.firstName,
-        "Payroll Category": CATEGORY_LABEL[l.category as Category] ?? l.category,
+        // Allowances go in as units of an allowance payroll category of the same name.
+        "Payroll Category": l.category === "ALLOWANCE" ? l.note ?? l.code ?? "Allowance" : CATEGORY_LABEL[l.category as Category] ?? l.category,
         Date: au(l.workDate),
-        Units: (Math.round(l.hours * 100) / 100).toFixed(2),
+        Units: l.category === "ALLOWANCE" ? String(Math.round(l.hours * 10000) / 10000) : (Math.round(l.hours * 100) / 100).toFixed(2),
         Notes: "Vigilo",
       })),
     { delimiter: "\t" },

@@ -15,6 +15,7 @@ export const guardCreateSchema = z.object({
   payRate: z.coerce.number().nonnegative().optional(),
   employmentType: z.enum(["CASUAL", "PART_TIME", "FULL_TIME"]).optional(),
   permanentNight: z.boolean().optional(),
+  allowances: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   payrollRef: z.string().trim().max(40).optional().or(z.literal("").transform(() => undefined)),
   notes: z.string().optional().or(z.literal("").transform(() => undefined)),
   active: z.boolean().optional(),
@@ -31,6 +32,7 @@ export const siteCreateSchema = z.object({
   billRate: z.union([z.number(), z.string()]).nullish().transform((v) => (v === undefined ? undefined : v === null || v === "" ? null : Number(v))).refine((v) => v === undefined || v === null || (Number.isFinite(v) && v >= 0), "Bill rate must be a positive number"),
   notes: z.string().optional().or(z.literal("").transform(() => undefined)),
   active: z.boolean().optional(),
+  allowances: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
 export const siteUpdateSchema = siteCreateSchema.partial();

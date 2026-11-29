@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { periodFor } from "@/lib/payroll";
-import { getPaySettings, periodBounds, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
+import { actualTimes, getPaySettings, periodBounds, priorShiftEnds, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
 
 // Timesheets for one pay period: every assigned shift in the period that has
 // started, with worked times, flags and approval state.
@@ -29,9 +29,25 @@ export async function GET(req: Request) {
     include: timesheetInclude,
     orderBy: [{ startAt: "asc" }],
   });
+  // Time off before each shift, for the short-break check: the guard's
+  // previous shift in this list, or the last one before the period.
+  const firstStart = new Map<string, Date>();
+  for (const s of shifts) if (s.guardId && !firstStart.has(s.guardId)) firstStart.set(s.guardId, actualTimes(s).start);
+  const prior = await priorShiftEnds(Array.from(firstStart.keys()), firstStart);
+  const lastEnd = new Map(prior);
+  const timesheets = shifts.map((s) => {
+    const prevEnd = s.guardId ? lastEnd.get(s.guardId) ?? null : null;
+    if (s.guardId) {
+      const end = actualTimes(s).end;
+      if (!prevEnd || end > prevEnd) lastEnd.set(s.guardId, end);
+    }
+    return serialiseTimesheet(s, now, { prevEnd, minBreakHours: settings.rules.minBreakHours });
+  });
   return NextResponse.json({
     period: { start, end },
     frequency: settings.frequency,
-    timesheets: shifts.map((s) => serialiseTimesheet(s, now)),
+    allowances: settings.rules.allowances,
+    minBreakHours: settings.rules.minBreakHours,
+    timesheets,
   });
 }

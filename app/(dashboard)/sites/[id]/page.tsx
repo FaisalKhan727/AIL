@@ -18,6 +18,7 @@ interface SiteDetail {
   name: string;
   address: string;
   billRate: string | null;
+  allowances: string[];
   contactName: string | null;
   contactPhone: string | null;
   notes: string | null;
@@ -107,6 +108,7 @@ export default function SiteDetailPage() {
           contactName: data.contactName ?? undefined, contactPhone: data.contactPhone ?? undefined,
           notes: data.notes ?? undefined, active: data.active,
           billRate: data.billRate ?? undefined,
+          allowances: data.allowances ?? [],
         }}
         onSaved={() => qc.invalidateQueries({ queryKey: ["site", id] })}
       />

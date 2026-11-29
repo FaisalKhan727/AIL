@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
+import { AllowancePicker } from "@/components/payroll/allowance-picker";
 
 interface FormValues {
   name: string;
@@ -17,6 +18,7 @@ interface FormValues {
   billRate?: string | null;
   notes?: string;
   active?: boolean;
+  allowances?: string[];
 }
 
 interface Props {
@@ -27,11 +29,11 @@ interface Props {
 }
 
 export function SiteFormDialog({ open, onOpenChange, initial, onSaved }: Props) {
-  const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, watch, setValue, formState: { isSubmitting } } = useForm<FormValues>({
     defaultValues: { active: true, ...initial },
   });
   const { toast } = useToast();
-  React.useEffect(() => { if (open) reset({ active: true, ...initial }); }, [open, initial, reset]);
+  React.useEffect(() => { if (open) reset({ active: true, allowances: [], ...initial }); }, [open, initial, reset]);
 
   const onSubmit = async (values: FormValues) => {
     try {
@@ -65,6 +67,12 @@ export function SiteFormDialog({ open, onOpenChange, initial, onSaved }: Props) 
             <Input type="number" step="0.01" min="0" placeholder="e.g. 58.00" {...register("billRate")} />
             <p className="text-xs text-muted-foreground">Used to invoice the client for approved hours at this site. Leave blank if the site isn&apos;t billed hourly.</p>
           </div>
+          <AllowancePicker
+            idPrefix="s-allow"
+            value={watch("allowances") ?? []}
+            onChange={(v: string[]) => setValue("allowances", v, { shouldDirty: true })}
+            hint="Paid to every guard on every shift at this site, e.g. the aviation allowance at an airport."
+          />
           <div className="space-y-1"><Label>Notes</Label><Textarea rows={2} {...register("notes")} /></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register("active")} /> Active</label>
           <DialogFooter>

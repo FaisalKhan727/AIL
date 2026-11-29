@@ -19,10 +19,11 @@ export async function serialisePayRun(run: Row) {
   const people = guards
     .map((g) => {
       const ls = run.lines.filter((l) => l.guardId === g.id).map((l) => ({ ...l, hours: n(l.hours), amount: n(l.amount), baseRate: n(l.baseRate), multiplier: n(l.multiplier) }));
-      const byCat = new Map<string, { category: string; label: string; hours: number; multiplier: number; amount: number }>();
+      const byCat = new Map<string, { category: string; label: string; hours: number; multiplier: number; amount: number; unitRate: number | null }>();
       for (const l of ls) {
-        const key = `${l.category}|${l.multiplier}|${l.category === "ADJUSTMENT" ? l.id : ""}`;
-        const e = byCat.get(key) ?? { category: l.category, label: l.category === "ADJUSTMENT" ? l.note || "Adjustment" : CATEGORY_LABEL[l.category as Category], hours: 0, multiplier: l.multiplier, amount: 0 };
+        const key = `${l.category}|${l.multiplier}|${l.category === "ADJUSTMENT" ? l.id : l.category === "ALLOWANCE" ? `${l.code}|${l.baseRate}` : ""}`;
+        const label = l.category === "ADJUSTMENT" ? l.note || "Adjustment" : l.category === "ALLOWANCE" ? l.note || l.code || "Allowance" : CATEGORY_LABEL[l.category as Category];
+        const e = byCat.get(key) ?? { category: l.category, label, hours: 0, multiplier: l.multiplier, amount: 0, unitRate: l.category === "ALLOWANCE" ? l.baseRate : null };
         e.hours = round2(e.hours + l.hours);
         e.amount = round2(e.amount + l.amount);
         byCat.set(key, e);
@@ -31,10 +32,11 @@ export async function serialisePayRun(run: Row) {
         guardId: g.id,
         name: `${g.firstName} ${g.lastName}`,
         employmentType: g.employmentType,
-        baseRate: ls.find((l) => l.category !== "ADJUSTMENT")?.baseRate ?? (g.payRate ? n(g.payRate) : 0),
+        baseRate: ls.find((l) => l.category !== "ADJUSTMENT" && l.category !== "ALLOWANCE")?.baseRate ?? (g.payRate ? n(g.payRate) : 0),
         payrollRef: g.payrollRef,
         externalEmployeeId: g.externalEmployeeId,
         shifts: new Set(ls.filter((l) => l.shiftId).map((l) => l.shiftId)).size,
+        allowances: round2(ls.filter((l) => l.category === "ALLOWANCE").reduce((t, l) => t + l.amount, 0)),
         ...payTotals(ls, superRate),
         // Award order, adjustments last.
         breakdown: Array.from(byCat.values()).sort((a, b) => CATEGORIES.indexOf(a.category as Category) - CATEGORIES.indexOf(b.category as Category)),

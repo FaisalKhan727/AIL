@@ -20,7 +20,7 @@ model Company {
   settings   Setting[]
   licences   Licence[]
   // SaaS tier. Changed by Vigilo staff, not by the customer.
-  plan       String    @default("PROFESSIONAL") // STARTER | PROFESSIONAL | ENTERPRISE
+  plan       String      @default("PROFESSIONAL") // STARTER | PROFESSIONAL | ENTERPRISE
 }
 
 model AdminUser {
@@ -37,28 +37,29 @@ model AdminUser {
 }
 
 model Guard {
-  id            String    @id @default(cuid())
-  firstName     String
-  lastName      String
-  phone         String
-  email         String?
-  licenceNumber String?
-  licenceExpiry DateTime?
-  payRate       Decimal?
-  notes         String?
-  active        Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  companyId     String
-  company       Company   @relation(fields: [companyId], references: [id])
-  shifts        Shift[]
-  smsLogs       SmsLog[]
-  licences      Licence[]
+  id                 String         @id @default(cuid())
+  firstName          String
+  lastName           String
+  phone              String
+  email              String?
+  licenceNumber      String?
+  licenceExpiry      DateTime?
+  payRate            Decimal?
+  notes              String?
+  active             Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  companyId          String
+  company            Company        @relation(fields: [companyId], references: [id])
+  shifts             Shift[]
+  smsLogs            SmsLog[]
+  licences           Licence[]
   // Set when the guard is supplied by a subcontractor rather than employed.
-  subcontractorId String?
-  subcontractor   Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  subcontractorId    String?
+  subcontractor      Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
   // Payroll
-  employmentType     String  @default("CASUAL") // CASUAL | PART_TIME | FULL_TIME
-  permanentNight     Boolean @default(false) // award cl. 20.3: paid the permanent-night rate for weekday night hours
+  employmentType     String         @default("CASUAL") // CASUAL | PART_TIME | FULL_TIME
+  permanentNight     Boolean        @default(false) // award cl. 20.3: paid the permanent-night rate for weekday night hours
+  allowances         String[]       @default([]) // standing allowance codes (pay rules), paid automatically
   payrollRef         String? // employee code used in payroll exports
   externalEmployeeId String? // e.g. Xero Payroll EmployeeID
 
@@ -75,6 +76,7 @@ model Site {
   contactPhone   String?
   notes          String?
   active         Boolean         @default(true)
+  allowances     String[]        @default([]) // standing allowance codes paid on every shift here (e.g. AVIATION)
   companyId      String
   company        Company         @relation(fields: [companyId], references: [id])
   shifts         Shift[]
@@ -90,8 +92,8 @@ model ShiftTemplate {
   id                String   @id @default(cuid())
   siteId            String
   name              String
-  startTime         String   // "HH:mm" 24-hour
-  endTime           String   // "HH:mm" 24-hour
+  startTime         String // "HH:mm" 24-hour
+  endTime           String // "HH:mm" 24-hour
   crossesMidnight   Boolean  @default(false)
   role              String?
   notes             String?
@@ -124,40 +126,42 @@ model Roster {
 }
 
 model Shift {
-  id              String    @id @default(cuid())
-  rosterId        String
-  guardId         String?
-  siteId          String
-  templateId      String?
-  startAt         DateTime
-  endAt           DateTime
-  role            String?
-  notes           String?
-  status          String    @default("PENDING") // PENDING|CONFIRMED|REJECTED|WORKED|NO_SHOW|CANCELLED
-  confirmCode     String    @unique
-  confirmedAt     DateTime?
-  rejectedAt      DateTime?
-  rejectionReason String?
-  workedStart     DateTime?
-  workedEnd       DateTime?
+  id               String    @id @default(cuid())
+  rosterId         String
+  guardId          String?
+  siteId           String
+  templateId       String?
+  startAt          DateTime
+  endAt            DateTime
+  role             String?
+  notes            String?
+  status           String    @default("PENDING") // PENDING|CONFIRMED|REJECTED|WORKED|NO_SHOW|CANCELLED
+  confirmCode      String    @unique
+  confirmedAt      DateTime?
+  rejectedAt       DateTime?
+  rejectionReason  String?
+  workedStart      DateTime?
+  workedEnd        DateTime?
   // Set by the guard app on clock-in / clock-out (null when the device
   // declined to share a location, or the times were entered by an admin).
-  clockInAt       DateTime?
-  clockOutAt      DateTime?
-  clockInLat      Float?
-  clockInLng      Float?
-  clockOutLat     Float?
-  clockOutLng     Float?
+  clockInAt        DateTime?
+  clockOutAt       DateTime?
+  clockInLat       Float?
+  clockInLng       Float?
+  clockOutLat      Float?
+  clockOutLng      Float?
   // Timesheet. Hours = (worked end - worked start) - unpaid break.
-  breakMins       Int       @default(0)
-  tsStatus        String    @default("PENDING") // PENDING | APPROVED | DISPUTED
-  tsNote          String?
-  tsApprovedAt    DateTime?
-  tsApprovedBy    String?
-  payRunId        String? // set once included in a pay run; the timesheet is then locked
-  invoiceId       String? // set once billed to the client on an hourly invoice
-  publishedAt     DateTime?
-  createdAt       DateTime  @default(now())
+  breakMins        Int       @default(0)
+  tsStatus         String    @default("PENDING") // PENDING | APPROVED | DISPUTED
+  tsNote           String?
+  tsApprovedAt     DateTime?
+  tsApprovedBy     String?
+  allowanceClaims  Json? // [{ code, qty }] allowances claimed on this timesheet
+  shortBreakWaived Boolean   @default(false) // less-than-8-hours penalty waived (e.g. a swap the guard asked for)
+  payRunId         String? // set once included in a pay run; the timesheet is then locked
+  invoiceId        String? // set once billed to the client on an hourly invoice
+  publishedAt      DateTime?
+  createdAt        DateTime  @default(now())
 
   roster   Roster         @relation(fields: [rosterId], references: [id], onDelete: Cascade)
   guard    Guard?         @relation(fields: [guardId], references: [id])
@@ -179,12 +183,12 @@ model SmsLog {
   id          String   @id @default(cuid())
   guardId     String?
   shiftId     String?
-  direction   String   // OUTBOUND | INBOUND
+  direction   String // OUTBOUND | INBOUND
   fromNumber  String
   toNumber    String
   body        String
   providerSid String?
-  status      String?  // queued|sent|delivered|failed|mock
+  status      String? // queued|sent|delivered|failed|mock
   errorCode   String?
   receivedAt  DateTime @default(now())
 
@@ -296,24 +300,24 @@ model GuardOtp {
 // ---------------------------------------------------------------------------
 
 model Client {
-  id               String    @id @default(cuid())
-  companyId        String
-  name             String
-  abn              String?
-  contactName      String?
-  contactPhone     String?
-  contactEmail     String?
-  billingEmail     String?
-  contractStart    DateTime?
-  contractEnd      DateTime?
-  paymentTermsDays Int       @default(14)
+  id                String    @id @default(cuid())
+  companyId         String
+  name              String
+  abn               String?
+  contactName       String?
+  contactPhone      String?
+  contactEmail      String?
+  billingEmail      String?
+  contractStart     DateTime?
+  contractEnd       DateTime?
+  paymentTermsDays  Int       @default(14)
   // Service levels the client is promised; actuals are computed from patrol
   // jobs and alarms.
-  slaPatrolPct     Int       @default(95)
-  slaAlarmMins     Int       @default(15)
-  notes            String?
-  active           Boolean   @default(true)
-  createdAt        DateTime  @default(now())
+  slaPatrolPct      Int       @default(95)
+  slaAlarmMins      Int       @default(15)
+  notes             String?
+  active            Boolean   @default(true)
+  createdAt         DateTime  @default(now())
   externalContactId String? // contact id in the connected accounting system
 
   sites    Site[]
@@ -550,19 +554,19 @@ model PatrolScan {
 // ---------------------------------------------------------------------------
 
 model Invoice {
-  id          String    @id @default(cuid())
-  companyId   String
-  number      Int // INV-<number>
-  clientId    String
-  periodStart DateTime
-  periodEnd   DateTime
-  status      String    @default("DRAFT") // DRAFT | SENT | PAID | VOID
-  issuedAt    DateTime?
-  dueAt       DateTime?
-  paidAt      DateTime?
-  gstRate     Decimal   @default(10)
-  notes       String?
-  createdAt   DateTime  @default(now())
+  id               String    @id @default(cuid())
+  companyId        String
+  number           Int // INV-<number>
+  clientId         String
+  periodStart      DateTime
+  periodEnd        DateTime
+  status           String    @default("DRAFT") // DRAFT | SENT | PAID | VOID
+  issuedAt         DateTime?
+  dueAt            DateTime?
+  paidAt           DateTime?
+  gstRate          Decimal   @default(10)
+  notes            String?
+  createdAt        DateTime  @default(now())
   externalId       String? // id in the connected accounting system
   externalProvider String?
   syncedAt         DateTime?
@@ -749,6 +753,7 @@ model PayRunLine {
   amount     Decimal
   superable  Boolean // counts toward ordinary time earnings
   note       String?
+  code       String? // allowance code for ALLOWANCE lines
 
   payRun PayRun @relation(fields: [payRunId], references: [id], onDelete: Cascade)
 

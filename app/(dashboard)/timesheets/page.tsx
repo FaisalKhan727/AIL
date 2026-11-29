@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Lock, Pencil, TriangleAlert } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Lock, Pencil, Plus, Receipt, Trash2, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/fetcher";
 import { fmtDate, fmtTime, localInputToUtc, utcToLocalInput } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import { shiftPeriod } from "@/lib/payroll";
+import { CONTINUOUS_GAP_MINS, shiftPeriod, UNIT_LABEL, type AllowanceClaim, type AllowanceRule } from "@/lib/payroll";
+import { Select } from "@/components/ui/select";
+import { money } from "@/lib/ops";
 import { downloadCsv } from "@/lib/csv-client";
 import { Pill, Stat, StatusPill, Tabs, useAct } from "@/components/ops/kit";
 
@@ -38,8 +40,11 @@ interface Timesheet {
   flags: { code: string; label: string }[];
   payRun: { id: string; number: number; status: string } | null;
   invoiced: boolean;
+  gapMins: number | null;
+  shortBreakWaived: boolean;
+  claims: AllowanceClaim[];
 }
-interface Resp { period: { start: string; end: string }; frequency: string; timesheets: Timesheet[] }
+interface Resp { period: { start: string; end: string }; frequency: string; timesheets: Timesheet[]; allowances: AllowanceRule[]; minBreakHours: number }
 type Filter = "all" | "todo" | "flagged" | "disputed" | "approved";
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
@@ -59,6 +64,8 @@ export default function TimesheetsPage() {
   const [sel, setSel] = React.useState<Set<string>>(new Set());
   const [editing, setEditing] = React.useState<Timesheet | null>(null);
   const [disputing, setDisputing] = React.useState<Timesheet | null>(null);
+  const [claiming, setClaiming] = React.useState<Timesheet | null>(null);
+  const allowanceName = (code: string) => data?.allowances.find((a) => a.code === code)?.name ?? code;
 
   React.useEffect(() => { setSel(new Set()); }, [qs, filter]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["timesheets"] });
@@ -102,6 +109,7 @@ export default function TimesheetsPage() {
       Status: t.status,
       "Approved by": t.approvedBy ?? "",
       Flags: t.flags.map((f) => f.label).join("; "),
+      Allowances: t.claims.map((c) => `${allowanceName(c.code)} × ${c.qty}`).join("; "),
       "Pay run": t.payRun ? `#${t.payRun.number}` : "",
     }));
     const name = `timesheets-${cur?.start}-to-${cur?.end}`;
@@ -145,7 +153,7 @@ export default function TimesheetsPage() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Timesheets" value={all.length} />
         <Stat label="To approve" value={all.filter((t) => t.status === "PENDING").length} tone="text-warning" />
-        <Stat label="Flagged" value={all.filter((t) => t.flags.length && t.status !== "APPROVED").length} tone="text-warning" sub="Late, missing clock, long shift" />
+        <Stat label="Flagged" value={all.filter((t) => t.flags.length && t.status !== "APPROVED").length} tone="text-warning" sub="Late, missing clock, long shift, short break" />
         <Stat label="Disputed" value={all.filter((t) => t.status === "DISPUTED").length} tone="text-red-700" />
         <Stat label="Approved hours" value={Math.round(approvedHours * 10) / 10} />
       </div>
@@ -226,6 +234,12 @@ export default function TimesheetsPage() {
                         {t.flags.map((f) => <span key={f.code} className="inline-flex items-center gap-1 text-xs text-amber-700"><TriangleAlert className="h-3 w-3" />{f.label}</span>)}
                       </span>
                     )}
+                    {t.claims.length > 0 && (
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        {t.claims.map((c) => <Pill key={c.code} tone="blue">{allowanceName(c.code)}{c.qty !== 1 ? ` × ${c.qty}` : ""}</Pill>)}
+                      </div>
+                    )}
+                    {t.shortBreakWaived && <div className="mt-0.5 text-xs text-muted-foreground">Short-break penalty waived</div>}
                     {t.note && <div className="mt-0.5 truncate text-xs text-muted-foreground" title={t.note}>“{t.note}”</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -237,6 +251,7 @@ export default function TimesheetsPage() {
                       <div className="flex justify-end gap-1">
                         {t.status !== "APPROVED" && <Button size="sm" onClick={() => patch(t, { action: "approve" }, "Approved")}>Approve</Button>}
                         <Button size="sm" variant="ghost" className="px-2" aria-label="Edit times" onClick={() => setEditing(t)}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" className="px-2" aria-label="Allowances" title="Allowances and short-break penalty" onClick={() => setClaiming(t)}><Receipt className="h-3.5 w-3.5" /></Button>
                         {t.status === "APPROVED"
                           ? <Button size="sm" variant="ghost" onClick={() => patch(t, { action: "reopen" }, "Moved back to approval")}>Reopen</Button>
                           : t.status !== "DISPUTED" && <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setDisputing(t)}>Dispute</Button>}
@@ -256,6 +271,13 @@ export default function TimesheetsPage() {
         if (ok && approve) await patch(editing, { action: "approve" }, "Updated and approved");
         return ok;
       }} />
+      <AllowanceDialog
+        t={claiming}
+        rules={data?.allowances ?? []}
+        minBreakHours={data?.minBreakHours ?? 0}
+        onClose={() => setClaiming(null)}
+        onSave={(body) => (claiming ? patch(claiming, { action: "allowances", ...body }, "Allowances saved") : Promise.resolve(false))}
+      />
       <DisputeDialog t={disputing} onClose={() => setDisputing(null)} onSave={(note) => disputing ? patch(disputing, { action: "dispute", note }, "Marked as disputed") : Promise.resolve(false)} />
     </>
   );
@@ -321,6 +343,85 @@ function DisputeDialog({ t, onClose, onSave }: { t: Timesheet | null; onClose: (
             <Button type="submit" variant="destructive">Mark disputed</Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AllowanceDialog({ t, rules, minBreakHours, onClose, onSave }: {
+  t: Timesheet | null;
+  rules: AllowanceRule[];
+  minBreakHours: number;
+  onClose: () => void;
+  onSave: (body: { claims: AllowanceClaim[]; shortBreakWaived: boolean }) => Promise<boolean>;
+}) {
+  const [claims, setClaims] = React.useState<{ code: string; qty: string }[]>([]);
+  const [waived, setWaived] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    if (!t) return;
+    setClaims(t.claims.map((c) => ({ code: c.code, qty: String(c.qty) })));
+    setWaived(t.shortBreakWaived);
+    setBusy(false);
+  }, [t]);
+  if (!t) return null;
+  const rule = (code: string) => rules.find((r) => r.code === code);
+  const gapH = t.gapMins !== null ? Math.round((t.gapMins / 60) * 10) / 10 : null;
+  const short = t.gapMins !== null && minBreakHours > 0 && t.gapMins >= CONTINUOUS_GAP_MINS && t.gapMins < minBreakHours * 60;
+  const valid = claims.every((c) => rule(c.code) && Number(c.qty) > 0);
+  const save = async () => {
+    setBusy(true);
+    const ok = await onSave({ claims: claims.map((c) => ({ code: c.code, qty: Number(c.qty) })), shortBreakWaived: waived });
+    setBusy(false);
+    if (ok) onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Allowances</DialogTitle>
+          <DialogDescription>{t.guardName} · {fmtDate(t.start)} · {t.siteName}. Standing allowances set on the guard or site are added automatically; claim anything else here. Saving sends the timesheet back for approval.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          {claims.length === 0 && <p className="text-sm text-muted-foreground">Nothing claimed on this shift.</p>}
+          {claims.map((c, i) => {
+            const r = rule(c.code);
+            return (
+              <div key={i} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor={`cl-${i}`} className={cn(i > 0 && "sr-only")}>Allowance</Label>
+                  <Select id={`cl-${i}`} value={c.code} onChange={(e) => setClaims((l) => l.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))}>
+                    {!r && <option value={c.code}>{c.code} (no longer in pay rules)</option>}
+                    {rules.map((a) => <option key={a.code} value={a.code}>{a.name} · {money(a.amount)} {UNIT_LABEL[a.unit]}</option>)}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`cq-${i}`} className={cn(i > 0 && "sr-only")}>{r?.unit === "KM" ? "Kilometres" : r?.unit === "HOUR" ? "Hours" : "Quantity"}</Label>
+                  <Input id={`cq-${i}`} type="number" min="0" step={r?.unit === "KM" || r?.unit === "HOUR" ? "0.1" : "1"} value={c.qty} onChange={(e) => setClaims((l) => l.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
+                </div>
+                <Button type="button" variant="ghost" className="px-2 text-red-700" aria-label="Remove allowance" onClick={() => setClaims((l) => l.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            );
+          })}
+          <Button type="button" size="sm" variant="outline" disabled={!rules.length} onClick={() => setClaims((l) => [...l, { code: rules.find((a) => a.code === "MEAL")?.code ?? rules[0].code, qty: "1" }])}>
+            <Plus className="h-4 w-4" /> Add allowance
+          </Button>
+        </div>
+        <div className="rounded-md border px-3 py-2 text-sm">
+          <div className="font-medium">Break before this shift</div>
+          <p className="text-xs text-muted-foreground">
+            {gapH === null ? "No earlier shift found in the two days before." : `${gapH} h since the guard's previous shift ended.`}
+            {minBreakHours > 0 ? ` Less than ${minBreakHours} h off is paid at the short-break rate.` : " The short-break penalty is off in the pay rules."}
+          </p>
+          <label className="mt-1.5 flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={waived} onChange={(e) => setWaived(e.target.checked)} />
+            <span>Waive the short-break penalty for this shift<span className="block text-xs text-muted-foreground">For example a shift swap the guard asked for, or a broken shift paid the broken shift allowance. {short ? "This shift would otherwise get it." : ""}</span></span>
+          </label>
+        </div>
+        <DialogFooter className="dialog-footer-sticky">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={busy || !valid} onClick={save}>Save</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     return {
       guardName: `${g.firstName} ${g.lastName}`, firstName: g.firstName, lastName: g.lastName, payrollRef: g.payrollRef, employmentType: g.employmentType,
       workDate: ymd(l.workDate), category: l.category, hours: Number(l.hours), baseRate: Number(l.baseRate), multiplier: Number(l.multiplier),
-      amount: Number(l.amount), superable: l.superable, note: l.note,
+      amount: Number(l.amount), superable: l.superable, note: l.note, code: l.code,
     };
   }).sort((a, b) => a.guardName.localeCompare(b.guardName) || a.workDate.localeCompare(b.workDate));
 

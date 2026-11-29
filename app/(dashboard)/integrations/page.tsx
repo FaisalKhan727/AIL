@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/fetcher";
 import { fmtDateTime } from "@/lib/date";
-import { CATEGORY_LABEL, type Category } from "@/lib/payroll";
+import { CATEGORY_LABEL, type Category, type PayRules } from "@/lib/payroll";
 import type { AccountingSettings } from "@/lib/exports";
 import { DataTable, Panel, Pill, useAct } from "@/components/ops/kit";
 
@@ -23,7 +23,7 @@ interface Resp {
   guards: { id: string; name: string; linked: boolean; payrollRef: string | null }[];
   logs: { id: string; provider: string; kind: string; ok: boolean; message: string; at: string }[];
 }
-const PAY_CATS = (Object.keys(CATEGORY_LABEL) as Category[]).filter((c) => c !== "ADJUSTMENT");
+const PAY_CATS = (Object.keys(CATEGORY_LABEL) as Category[]).filter((c) => c !== "ADJUSTMENT" && c !== "ALLOWANCE");
 const PROVIDER: Record<string, string> = { XERO: "Xero", MYOB: "MYOB", QUICKBOOKS: "QuickBooks", EMPLOYMENT_HERO: "Employment Hero", FILE: "File" };
 
 export default function IntegrationsPage() {
@@ -39,6 +39,7 @@ function Integrations() {
   const { data, isLoading } = useQuery<Resp>({ queryKey: ["integrations"], queryFn: () => api(`/api/integrations`) });
   const [s, setS] = React.useState<AccountingSettings | null>(null);
   const [rates, setRates] = React.useState<{ id: string; name: string }[] | null>(null);
+  const { data: paySettings } = useQuery<{ rules: PayRules }>({ queryKey: ["pay-settings"], queryFn: () => api(`/api/payroll/settings`) });
   React.useEffect(() => { if (data) setS(data.settings); }, [data]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["integrations"] });
   const xero = (action: string, ok: string, extra: Record<string, unknown> = {}) =>
@@ -48,6 +49,7 @@ function Integrations() {
   if (isLoading || !data || !s) return <p className="text-muted-foreground">Loading…</p>;
   const x = data.xero;
   const linked = data.guards.filter((g) => g.linked).length;
+  const allowances = paySettings?.rules.allowances ?? [];
 
   return (
     <>
@@ -119,7 +121,27 @@ function Integrations() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Only categories used in a pay run need mapping. Xero then applies its own rates, tax and super when you process the pay run.</p>
+                {allowances.length > 0 && (
+                  <>
+                    <div className="mb-2 mt-4 text-[13px] font-medium">Allowances</div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {allowances.map((a) => {
+                        const k = `ALLOWANCE:${a.code}` as const;
+                        return (
+                          <div key={a.code} className="grid grid-cols-[9.5rem_1fr] items-center gap-2">
+                            <Label htmlFor={`er-${a.code}`} className="text-[13px] font-normal">{a.name}</Label>
+                            <Select id={`er-${a.code}`} value={s.earningsRates[k] ?? ""} onChange={(e) => setS({ ...s, earningsRates: { ...s.earningsRates, [k]: e.target.value || undefined } })}>
+                              <option value="">{rates ? "Not mapped (enter by hand)" : s.earningsRates[k] ? "Mapped (load rates to change)" : "Load rates first"}</option>
+                              {(rates ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                              {!rates && s.earningsRates[k] && <option value={s.earningsRates[k]}>Mapped</option>}
+                            </Select>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+                <p className="mt-2 text-xs text-muted-foreground">Allowances are sent as units of a Xero earnings rate (set it up in Xero as a rate per unit). Unmapped allowances are listed for you to add by hand. Only categories used in a pay run need mapping. Xero then applies its own rates, tax and super when you process the pay run.</p>
               </section>
               <div className="flex justify-end"><Button onClick={save}>Save Xero settings</Button></div>
             </div>

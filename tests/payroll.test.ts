@@ -200,3 +200,119 @@ describe("timesheet checks", () => {
     expect(paidMinutes({ start: at("2026-11-11T09:00"), end: at("2026-11-11T09:20"), breakMins: 30 })).toBe(0);
   });
 });
+
+describe("calculatePay — less than 8 hours between shifts", () => {
+  // Wed 14:00–22:00, then back at Thu 04:00: 6 hours off.
+  const late = shift("a", "2026-11-11T14:00", "2026-11-11T22:00");
+  const early = shift("b", "2026-11-12T04:00", "2026-11-12T10:00");
+
+  it("pays the shift that starts too soon at 200%", () => {
+    const l = calculatePay([late, early], perm, DEFAULT_RULES, none, TZ).filter((x) => x.shiftId === "b");
+    expect(byCat(l)).toEqual({ SHORT_BREAK: 360 });
+    expect(l[0].multiplier).toBe(2);
+    expect(l[0].amount).toBe(360);
+  });
+
+  it("pays casuals 225% (pay guide: L1 $59.00)", () => {
+    const l = calculatePay([late, early], casual, DEFAULT_RULES, none, TZ).filter((x) => x.shiftId === "b");
+    expect(l[0].multiplier).toBe(2.25);
+    expect(hourlyRate(26.22, DEFAULT_RULES.casual.SHORT_BREAK)).toBe(59);
+    expect(hourlyRate(26.22, DEFAULT_RULES.permanent.SHORT_BREAK)).toBe(52.44);
+  });
+
+  it("doesn't apply after 8 hours off, when waived, or when switched off", () => {
+    const ok = shift("b", "2026-11-12T06:00", "2026-11-12T12:00");
+    expect(byCat(calculatePay([late, ok], perm, DEFAULT_RULES, none, TZ).filter((x) => x.shiftId === "b"))).toEqual({ ORDINARY: 360 });
+    const waived = { ...early, shortBreakWaived: true };
+    expect(byCat(calculatePay([late, waived], perm, DEFAULT_RULES, none, TZ).filter((x) => x.shiftId === "b"))).toEqual({ NIGHT: 120, ORDINARY: 240 });
+    const off = { ...DEFAULT_RULES, minBreakHours: 0 };
+    expect(byCat(calculatePay([late, early], perm, off, none, TZ).filter((x) => x.shiftId === "b"))).toEqual({ NIGHT: 120, ORDINARY: 240 });
+  });
+
+  it("treats back-to-back shifts (under an hour apart) as one stretch, not a short break", () => {
+    const next = shift("b", "2026-11-11T22:30", "2026-11-12T02:00");
+    expect(calculatePay([late, next], perm, DEFAULT_RULES, none, TZ).some((x) => x.category === "SHORT_BREAK")).toBe(false);
+  });
+
+  it("checks the first shift against the previous period's last shift", () => {
+    const l = calculatePay([early], perm, DEFAULT_RULES, none, TZ, { priorEnd: at("2026-11-11T22:00") });
+    expect(byCat(l)).toEqual({ SHORT_BREAK: 360 });
+  });
+
+  it("keeps the higher public holiday rate", () => {
+    const l = calculatePay([early], perm, DEFAULT_RULES, new Set(["2026-11-12"]), TZ, { priorEnd: at("2026-11-11T22:00") });
+    expect(byCat(l)).toEqual({ PUBLIC_HOLIDAY: 360 });
+  });
+
+  it("pays all overtime in a short-break shift at the higher rate", () => {
+    const long = shift("b", "2026-11-12T04:00", "2026-11-12T16:00"); // 12 h: 2 h overtime
+    const l = calculatePay([long], perm, DEFAULT_RULES, none, TZ, { priorEnd: at("2026-11-11T22:00") });
+    expect(byCat(l)).toEqual({ SHORT_BREAK: 600, OT_200: 120 });
+  });
+
+  it("flags the timesheet", () => {
+    const base = { startAt: at("2026-11-12T04:00"), endAt: at("2026-11-12T10:00"), clockInAt: at("2026-11-12T04:00"), clockOutAt: at("2026-11-12T10:00"), workedStart: null, workedEnd: null, breakMins: 0 };
+    const now = at("2026-11-13T00:00");
+    expect(timesheetFlags(base, now, { gapMins: 360, minBreakHours: 8 }).map((f) => f.code)).toContain("SHORT_BREAK");
+    expect(timesheetFlags(base, now, { gapMins: 360, minBreakHours: 8, shortBreakWaived: true }).map((f) => f.code)).not.toContain("SHORT_BREAK");
+    expect(timesheetFlags(base, now, { gapMins: 600, minBreakHours: 8 }).map((f) => f.code)).not.toContain("SHORT_BREAK");
+  });
+});
+
+describe("calculatePay — allowances", () => {
+  const allowances = (l: ReturnType<typeof calculatePay>) => l.filter((x) => x.category === "ALLOWANCE").map((x) => [x.allowance!.code, x.allowance!.units, x.amount]);
+  const days = ["2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14"]; // Mon–Sat
+  const week = days.map((d, i) => shift(`s${i}`, `${d}T09:00`, `${d}T15:00`));
+
+  it("pays first aid per shift, capped at $35.22 a week", () => {
+    const l = calculatePay(week, { ...perm, allowances: ["FIRST_AID"] }, DEFAULT_RULES, none, TZ);
+    const fa = l.filter((x) => x.allowance?.code === "FIRST_AID");
+    expect(fa.map((x) => x.amount)).toEqual([7.09, 7.09, 7.09, 7.09, 6.86]); // 5 × 7.09 = 35.45 → capped
+    expect(fa.reduce((n, x) => n + x.amount, 0)).toBeCloseTo(35.22, 2);
+    expect(fa.every((x) => x.superable)).toBe(true);
+    // The capped shift is a part unit, so units × rate still equals the amount.
+    expect(fa[4].allowance!.units).toBe(0.9676);
+  });
+
+  it("starts the cap again the next week", () => {
+    const next = shift("n", "2026-11-16T09:00", "2026-11-16T15:00");
+    const l = calculatePay([...week, next], { ...perm, allowances: ["FIRST_AID"] }, DEFAULT_RULES, none, TZ);
+    expect(l.find((x) => x.shiftId === "n" && x.category === "ALLOWANCE")?.amount).toBe(7.09);
+  });
+
+  it("pays a site's hourly allowance on paid hours", () => {
+    const s = { ...shift("a", "2026-11-11T09:00", "2026-11-11T17:00", 30), siteAllowances: ["AVIATION"] };
+    expect(allowances(calculatePay([s], perm, DEFAULT_RULES, none, TZ))).toEqual([["AVIATION", 7.5, 14.63]]);
+  });
+
+  it("pays a weekly allowance once per week however many shifts", () => {
+    const l = calculatePay(week, { ...perm, allowances: ["SUPERVISION_1_5"] }, DEFAULT_RULES, none, TZ);
+    expect(allowances(l)).toEqual([["SUPERVISION_1_5", 1, 43.98]]);
+  });
+
+  it("pays claims by quantity, with reimbursements left out of super", () => {
+    const s = { ...shift("a", "2026-11-11T09:00", "2026-11-11T17:00"), claims: [{ code: "MEAL", qty: 1 }, { code: "VEHICLE_CAR", qty: 42 }] };
+    const l = calculatePay([s], perm, DEFAULT_RULES, none, TZ);
+    expect(allowances(l)).toEqual([["MEAL", 1, 20.73], ["VEHICLE_CAR", 42, 41.16]]);
+    const t = payTotals(l, 12);
+    expect(t.gross).toBe(240 + 20.73 + 41.16);
+    expect(t.ote).toBe(240);
+    expect(t.hours).toBe(8); // allowance units aren't hours
+  });
+
+  it("doesn't pay a standing allowance twice when it's also claimed", () => {
+    const s = { ...shift("a", "2026-11-11T09:00", "2026-11-11T17:00"), claims: [{ code: "FIRST_AID", qty: 1 }] };
+    expect(allowances(calculatePay([s], { ...perm, allowances: ["FIRST_AID"] }, DEFAULT_RULES, none, TZ))).toEqual([["FIRST_AID", 1, 7.09]]);
+  });
+
+  it("ignores unknown codes and per-km allowances set as standing", () => {
+    const s = shift("a", "2026-11-11T09:00", "2026-11-11T17:00");
+    expect(allowances(calculatePay([s], { ...perm, allowances: ["NOPE", "VEHICLE_CAR"] }, DEFAULT_RULES, none, TZ))).toEqual([]);
+  });
+
+  it("normalises stored allowances", () => {
+    const r = normaliseRules({ allowances: [{ code: "first aid", name: "First aid", amount: 8, unit: "SHIFT", weeklyCap: 40 }, { code: "X", name: "Bad", amount: -1, unit: "SHIFT" }, { code: "Y", name: "Bad unit", amount: 1, unit: "DAY" }] });
+    expect(r.allowances).toEqual([{ code: "FIRST_AID", name: "First aid", amount: 8, unit: "SHIFT", weeklyCap: 40, superable: true }]);
+    expect(normaliseRules({}).allowances).toHaveLength(12);
+  });
+});

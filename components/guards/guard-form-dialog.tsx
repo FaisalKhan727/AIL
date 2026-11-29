@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
+import { AllowancePicker } from "@/components/payroll/allowance-picker";
 
 interface FormValues {
   firstName: string;
@@ -20,6 +21,7 @@ interface FormValues {
   payRate?: string;
   employmentType?: string;
   permanentNight?: boolean;
+  allowances?: string[];
   payrollRef?: string;
   notes?: string;
   active?: boolean;
@@ -33,13 +35,13 @@ interface Props {
 }
 
 export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props) {
-  const { register, handleSubmit, reset, formState: { isSubmitting, errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, watch, setValue, formState: { isSubmitting, errors } } = useForm<FormValues>({
     defaultValues: { active: true, ...initial },
   });
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (open) reset({ active: true, employmentType: "CASUAL", ...initial });
+    if (open) reset({ active: true, employmentType: "CASUAL", allowances: [], ...initial });
   }, [open, initial, reset]);
 
   const onSubmit = async (values: FormValues) => {
@@ -120,6 +122,12 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
             <input type="checkbox" className="mt-1" {...register("permanentNight")} />
             <span>Permanent night worker<span className="block text-xs text-muted-foreground">Most rostered shifts include midnight to 6am (award cl. 20.3). Weekday night hours are paid at 130%, or 155% for casuals.</span></span>
           </label>
+          <AllowancePicker
+            idPrefix="g-allow"
+            value={watch("allowances") ?? []}
+            onChange={(v: string[]) => setValue("allowances", v, { shouldDirty: true })}
+            hint="Paid on every shift this guard works, e.g. first aid if they're the site's designated first aider. One-off claims (meals, km) go on the timesheet."
+          />
           <div className="space-y-1">
             <Label>Payroll ID (optional)</Label>
             <Input placeholder="Employee code in your payroll system" {...register("payrollRef")} />

@@ -226,7 +226,7 @@ needs approving again); or dispute one, which keeps it out of payroll.
    which includes the 25% loading. The unpaid break comes off pro rata.
 3. Super is worked out on ordinary time earnings (overtime excluded) at the
    configured rate (12%).
-4. Add adjustments (allowances, reimbursements, corrections), recalculate
+4. Add adjustments (one-off payments, corrections), recalculate
    after changing rules or rates, then **Finalise**. A finalised run can't be
    changed or deleted.
 5. Send it to Xero Payroll, or download it for Employment Hero, MYOB or as a
@@ -237,9 +237,26 @@ Industry Award (MA000016): night span Mon–Fri 121.7%, permanent night work
 130% (guards flagged as permanent night workers), Saturday 150%, Sunday 200%,
 public holiday 250%; casuals 125%, 146.7%, 155%, 175%, 225% and 275%.
 Overtime is 150% for two hours then 200% (Sunday 200%, public holiday 250%)
-**for casuals too: there is no casual loading on overtime.** Not modelled: the
-penalty for less than 8 hours between shifts, and allowances (add them as pay
-run adjustments). Check the rates against the current pay guide every 1 July.
+**for casuals too: there is no casual loading on overtime.** A shift that
+starts less than 8 hours after the guard's previous one ended is paid at 200%
+(casual 225%); gaps under an hour count as one stretch of work, the minimum is
+a setting, and the approver can waive it on a timesheet (for example a swap
+the guard asked for). Check the rates against the current pay guide every 1
+July.
+
+**Allowances.** The pay guide's allowances are built in with their amounts
+(first aid $7.09 a shift up to $35.22 a week, firearm, aviation, broken shift,
+meal, relieving officer, supervision, vehicle per km) and can be edited or
+added to under Pay rules. Per shift, per hour and per week allowances can be
+ticked on a guard (when adding or editing them) or on a site, and are then paid
+automatically on every shift; anything can also be claimed on a timesheet
+with a quantity (meals, km). Weekly caps apply per Monday–Sunday week, and a
+capped payment goes out as a part unit so units × rate still matches.
+Reimbursements (meals, km) are left out of super. Allowances export to the
+summary CSV and MYOB timesheets, and go to Xero Payroll as units of the
+earnings rate you map them to (unmapped ones are listed for entry by hand).
+The Employment Hero file carries clock times only, so allowances are added
+there.
 Victorian public holidays for
 2026–27 can be added in one click; other states add their own.
 

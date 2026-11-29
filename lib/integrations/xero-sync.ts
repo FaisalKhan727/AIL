@@ -142,7 +142,11 @@ export async function pushPayRun(companyId: string, payRunId: string) {
   if (!run) throw new XeroError("Pay run not found");
   if (run.status !== "FINALISED") throw new XeroError("Finalise the pay run before sending it to Xero.");
   const settings = await getAccounting(companyId);
-  const used = Array.from(new Set(run.lines.filter((l) => l.category !== "ADJUSTMENT").map((l) => l.category))) as Category[];
+  // Allowances go across as units of their own earnings rate when one is
+  // mapped; otherwise they're listed for entry by hand, like adjustments.
+  const key = (l: { category: string; code: string | null }) => (l.category === "ALLOWANCE" ? (`ALLOWANCE:${l.code}` as const) : (l.category as Category));
+  const sendable = (l: { category: string; code: string | null }) => l.category !== "ADJUSTMENT" && (l.category !== "ALLOWANCE" || Boolean(settings.earningsRates[key(l)]));
+  const used = Array.from(new Set(run.lines.filter((l) => l.category !== "ADJUSTMENT" && l.category !== "ALLOWANCE").map((l) => l.category))) as Category[];
   const unmapped = used.filter((c) => !settings.earningsRates[c]);
   if (unmapped.length) throw new XeroError(`Map these pay categories to Xero earnings rates first: ${unmapped.map((c) => CATEGORY_LABEL[c]).join(", ")}.`);
   const guards = await prisma.guard.findMany({ where: { id: { in: Array.from(new Set(run.lines.map((l) => l.guardId))) } } });
@@ -152,13 +156,14 @@ export async function pushPayRun(companyId: string, payRunId: string) {
   const days = Math.round((run.periodEnd.getTime() - run.periodStart.getTime()) / 86_400_000) + 1;
   const dayIndex = (d: Date) => Math.round((d.getTime() - run.periodStart.getTime()) / 86_400_000);
   const timesheets = guards.map((g) => {
-    const ls = run.lines.filter((l) => l.guardId === g.id && l.category !== "ADJUSTMENT");
+    const ls = run.lines.filter((l) => l.guardId === g.id && sendable(l));
     const byCat = new Map<string, number[]>();
     for (const l of ls) {
-      const arr = byCat.get(l.category) ?? Array(days).fill(0);
+      const k = key(l);
+      const arr = byCat.get(k) ?? Array(days).fill(0);
       const i = dayIndex(l.workDate);
-      if (i >= 0 && i < days) arr[i] = Math.round((arr[i] + Number(l.hours)) * 100) / 100;
-      byCat.set(l.category, arr);
+      if (i >= 0 && i < days) arr[i] = Math.round((arr[i] + Number(l.hours)) * 10000) / 10000;
+      byCat.set(k, arr);
     }
     return {
       EmployeeID: g.externalEmployeeId,
@@ -176,7 +181,7 @@ export async function pushPayRun(companyId: string, payRunId: string) {
     throw e;
   }
   await prisma.payRun.update({ where: { id: run.id }, data: { exportedAt: new Date(), exportedTo: "Xero Payroll" } });
-  const adjustments = run.lines.filter((l) => l.category === "ADJUSTMENT").length;
-  await logSync(companyId, "XERO", "PAYRUN", true, `Pay run ${run.number}: ${timesheets.length} draft timesheets sent${adjustments ? `; ${adjustments} adjustment(s) to add in Xero by hand` : ""}`, run.id);
+  const adjustments = run.lines.filter((l) => !sendable(l)).length;
+  await logSync(companyId, "XERO", "PAYRUN", true, `Pay run ${run.number}: ${timesheets.length} draft timesheets sent${adjustments ? `; ${adjustments} adjustment(s) or unmapped allowance(s) to add in Xero by hand` : ""}`, run.id);
   return { timesheets: timesheets.length, adjustments };
 }

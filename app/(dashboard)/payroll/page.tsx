@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/fetcher";
 import { money } from "@/lib/ops";
-import { CATEGORY_LABEL, periodFor, shiftPeriod, type PayRules, type RateTable } from "@/lib/payroll";
+import { ALLOWANCE_UNITS, CATEGORY_LABEL, periodFor, RATE_CATEGORIES, shiftPeriod, UNIT_LABEL, type AllowanceRule, type PayRules, type RateTable } from "@/lib/payroll";
 import { DataTable, Panel, Pill, Tabs, useAct, type Col } from "@/components/ops/kit";
 
 interface RunRow {
@@ -110,7 +110,7 @@ function Runs() {
   );
 }
 
-const RATE_KEYS = Object.keys(CATEGORY_LABEL).filter((k) => k !== "ADJUSTMENT") as (keyof RateTable)[];
+const RATE_KEYS = RATE_CATEGORIES;
 
 function Rules() {
   const qc = useQueryClient();
@@ -163,6 +163,7 @@ function Rules() {
             <div className="space-y-1"><Label htmlFor="ne">Night rate until</Label><Input id="ne" type="time" value={r.rules.nightEnd} disabled={!owner} onChange={(e) => set({ nightEnd: e.target.value })} /></div>
             {num("do", "Overtime after (hours per shift)", r.rules.dailyOtHours, (v) => set({ dailyOtHours: v }), "0.5", "Award: 10, or 12 by agreement")}
             {num("wo", "Overtime after (hours per week)", r.rules.weeklyOtHours, (v) => set({ weeklyOtHours: v }), "0.5")}
+            {num("mb", "Minimum break between shifts (hours)", r.rules.minBreakHours, (v) => set({ minBreakHours: v }), "0.5", "Award: 8. A shift starting sooner is paid at the short-break rate. 0 turns it off.")}
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm">
             <input type="checkbox" checked={r.rules.weeklyOtCasual} disabled={!owner} onChange={(e) => set({ weeklyOtCasual: e.target.checked })} /> Apply the weekly limit to casuals too
@@ -195,11 +196,75 @@ function Rules() {
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           Defaults match the Fair Work pay guide for the Security Services Industry Award (MA000016). Casuals get the 25% loading on ordinary, night, weekend and public holiday hours but not on overtime.
-          Permanent night work applies to guards marked as permanent night workers. Not modelled: the penalty for less than 8 hours between shifts, and allowances (add those as adjustments). Check the rates against the current pay guide each 1 July.
+          Permanent night work applies to guards marked as permanent night workers. The short-break rate pays the whole shift that starts too soon (public holiday hours keep their higher rate); gaps under an hour count as one stretch of work, and you can waive it on a timesheet. Check the rates against the current pay guide each 1 July.
         </p>
       </Panel>
+      <AllowancesPanel list={r.rules.allowances} defaults={r.defaults.allowances} owner={owner} onChange={(allowances) => set({ allowances })} />
       {owner && <div className="flex justify-end"><Button onClick={save}>Save pay rules</Button></div>}
     </div>
+  );
+}
+
+function AllowancesPanel({ list, defaults, owner, onChange }: { list: AllowanceRule[]; defaults: AllowanceRule[]; owner: boolean; onChange: (l: AllowanceRule[]) => void }) {
+  const upd = (i: number, patch: Partial<AllowanceRule>) => onChange(list.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  const missing = defaults.filter((d) => !list.some((a) => a.code === d.code));
+  const add = () => {
+    let n = list.length + 1;
+    while (list.some((a) => a.code === `CUSTOM_${n}`)) n++;
+    onChange([...list, { code: `CUSTOM_${n}`, name: "New allowance", amount: 0, unit: "SHIFT", weeklyCap: null, superable: true }]);
+  };
+  return (
+    <Panel title="Allowances">
+      <p className="mb-3 text-xs text-muted-foreground">
+        Per shift, per hour and per week allowances can be set on a guard (Guards → edit) or a site (Sites → edit) and are then paid automatically. Any allowance can be claimed on a timesheet with a quantity: meals, kilometres, broken shifts.
+        Weekly caps apply per Monday–Sunday week. Amounts default to the pay guide (effective 1 July 2024); update them each 1 July.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+            <tr><th className="py-1.5">Allowance</th><th className="py-1.5">Amount</th><th className="py-1.5">Paid</th><th className="py-1.5">Weekly cap</th><th className="py-1.5">Super</th><th /></tr>
+          </thead>
+          <tbody>
+            {list.map((a, i) => {
+              const d = defaults.find((x) => x.code === a.code);
+              return (
+                <tr key={a.code} className="border-t">
+                  <td className="py-2 pr-3">
+                    <Input className="h-8" aria-label="Allowance name" value={a.name} disabled={!owner} onChange={(e) => upd(i, { name: e.target.value })} />
+                    <span className="num text-[11px] text-muted-foreground">{a.code}</span>
+                  </td>
+                  <td className="py-2 pr-3">
+                    <Input className="num h-8 w-24" type="number" step="0.01" min="0" aria-label={`${a.name} amount`} value={a.amount} disabled={!owner} onChange={(e) => upd(i, { amount: Number(e.target.value) })} />
+                    {d && d.amount !== a.amount && <span className="block text-[11px] text-amber-700">default {money(d.amount)}</span>}
+                  </td>
+                  <td className="py-2 pr-3">
+                    <Select className="h-8" aria-label={`${a.name} unit`} value={a.unit} disabled={!owner} onChange={(e) => upd(i, { unit: e.target.value as AllowanceRule["unit"] })}>
+                      {ALLOWANCE_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
+                    </Select>
+                  </td>
+                  <td className="py-2 pr-3">
+                    <Input className="num h-8 w-24" type="number" step="0.01" min="0" placeholder="None" aria-label={`${a.name} weekly cap`} value={a.weeklyCap ?? ""} disabled={!owner} onChange={(e) => upd(i, { weeklyCap: e.target.value === "" ? null : Number(e.target.value) })} />
+                  </td>
+                  <td className="py-2 pr-3">
+                    <input type="checkbox" aria-label={`${a.name} counts for super`} checked={a.superable} disabled={!owner} onChange={(e) => upd(i, { superable: e.target.checked })} />
+                  </td>
+                  <td className="py-2 text-right">
+                    {owner && <Button size="sm" variant="ghost" className="px-2 text-red-700" aria-label={`Remove ${a.name}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {owner && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={add}><Plus className="h-4 w-4" /> Add allowance</Button>
+          {missing.length > 0 && <Button size="sm" variant="ghost" onClick={() => onChange([...list, ...missing])}>Restore {missing.length} pay guide allowance{missing.length === 1 ? "" : "s"}</Button>}
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">Super: untick for reimbursements (meals, vehicle km), which aren&apos;t ordinary time earnings.</p>
+    </Panel>
   );
 }
 

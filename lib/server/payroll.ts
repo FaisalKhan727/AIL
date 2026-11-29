@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
 import { APP_TZ } from "@/lib/date";
-import { calculatePay, normaliseRules, paidMinutes, timesheetFlags, type PayFrequency, type PayRules } from "@/lib/payroll";
+import { calculatePay, normaliseRules, paidMinutes, shiftGapMins, timesheetFlags, type AllowanceClaim, type PayFrequency, type PayRules } from "@/lib/payroll";
 
 export interface PaySettings {
   rules: PayRules;
@@ -54,8 +54,36 @@ export function actualTimes(s: { startAt: Date; endAt: Date; workedStart: Date |
   return { start: s.workedStart ?? s.startAt, end: s.workedEnd ?? s.endAt };
 }
 
-export function serialiseTimesheet(s: TsRow, now: Date = new Date()) {
+/** Claims stored on a shift, dropping anything malformed. */
+export function parseClaims(raw: unknown): AllowanceClaim[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is AllowanceClaim => !!c && typeof c === "object" && typeof (c as AllowanceClaim).code === "string" && typeof (c as AllowanceClaim).qty === "number" && (c as AllowanceClaim).qty > 0)
+    .map((c) => ({ code: c.code, qty: c.qty }));
+}
+
+/** Shifts that count as worked when looking for the previous shift. */
+const WORKED = { in: ["CONFIRMED", "WORKED"] };
+
+/** When each guard's last worked shift before `before` ended. */
+export async function priorShiftEnds(guardIds: string[], before: Map<string, Date>): Promise<Map<string, Date>> {
+  const out = new Map<string, Date>();
+  await Promise.all(guardIds.map(async (guardId) => {
+    const first = before.get(guardId);
+    if (!first) return;
+    const prev = await prisma.shift.findFirst({
+      where: { guardId, status: WORKED, startAt: { lt: first, gte: new Date(first.getTime() - 2 * 86_400_000) } },
+      orderBy: { startAt: "desc" },
+      select: { startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true },
+    });
+    if (prev) out.set(guardId, actualTimes(prev).end);
+  }));
+  return out;
+}
+
+export function serialiseTimesheet(s: TsRow, now: Date = new Date(), ctx: { prevEnd?: Date | null; minBreakHours?: number } = {}) {
   const { start, end } = actualTimes(s);
+  const gapMins = ctx.prevEnd ? shiftGapMins(ctx.prevEnd.getTime(), start.getTime()) : null;
   return {
     id: s.id,
     guardId: s.guardId,
@@ -75,7 +103,10 @@ export function serialiseTimesheet(s: TsRow, now: Date = new Date()) {
     note: s.tsNote,
     approvedBy: s.tsApprovedBy,
     approvedAt: s.tsApprovedAt,
-    flags: timesheetFlags(s, now),
+    flags: timesheetFlags(s, now, { gapMins, minBreakHours: ctx.minBreakHours, shortBreakWaived: s.shortBreakWaived }),
+    gapMins,
+    shortBreakWaived: s.shortBreakWaived,
+    claims: parseClaims(s.allowanceClaims),
     payRun: s.payRun,
     invoiced: Boolean(s.invoiceId),
   };
@@ -93,10 +124,14 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
   const holidays = await holidaySet(companyId);
   const shifts = await prisma.shift.findMany({
     where: { id: { in: shiftIds } },
-    include: { guard: true },
+    include: { guard: true, site: { select: { allowances: true } } },
   });
   const byGuard = new Map<string, typeof shifts>();
   for (const s of shifts) if (s.guardId) byGuard.set(s.guardId, [...(byGuard.get(s.guardId) ?? []), s]);
+
+  const firstStart = new Map<string, Date>();
+  for (const [guardId, list] of byGuard) firstStart.set(guardId, new Date(Math.min(...list.map((s) => actualTimes(s).start.getTime()))));
+  const prior = await priorShiftEnds(Array.from(byGuard.keys()), firstStart);
 
   const lines: Prisma.PayRunLineCreateManyPayRunInput[] = [];
   const missingRate: string[] = [];
@@ -105,13 +140,37 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
     const rate = g.payRate ? Number(g.payRate) : 0;
     if (!rate) { missingRate.push(`${g.firstName} ${g.lastName}`); continue; }
     const pay = calculatePay(
-      list.map((s) => ({ id: s.id, ...actualTimes(s), breakMins: s.breakMins })),
-      { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight },
+      list.map((s) => ({
+        id: s.id,
+        ...actualTimes(s),
+        breakMins: s.breakMins,
+        claims: parseClaims(s.allowanceClaims),
+        siteAllowances: s.site.allowances,
+        shortBreakWaived: s.shortBreakWaived,
+      })),
+      { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight, allowances: g.allowances },
       settings.rules,
       holidays,
       settings.tz,
+      { priorEnd: prior.get(guardId) },
     );
     for (const l of pay) {
+      if (l.allowance) {
+        lines.push({
+          guardId,
+          shiftId: l.shiftId,
+          workDate: new Date(`${l.workDate}T00:00:00.000Z`),
+          category: "ALLOWANCE",
+          hours: l.allowance.units, // units of the allowance (shifts, hours, km, meals)
+          baseRate: l.allowance.rate,
+          multiplier: 1,
+          amount: l.amount,
+          superable: l.superable,
+          note: l.allowance.name,
+          code: l.allowance.code,
+        });
+        continue;
+      }
       lines.push({
         guardId,
         shiftId: l.shiftId,

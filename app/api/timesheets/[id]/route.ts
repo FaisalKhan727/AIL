@@ -3,10 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
-import { serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
+import { getPaySettings, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
 
 const schema = z.object({
-  action: z.enum(["approve", "dispute", "reopen", "edit"]),
+  action: z.enum(["approve", "dispute", "reopen", "edit", "allowances"]),
+  claims: z.array(z.object({ code: z.string().trim().min(1).max(40), qty: z.coerce.number().positive().max(10_000) })).max(20).optional(),
+  shortBreakWaived: z.boolean().optional(),
   start: z.string().datetime().optional(),
   end: z.string().datetime().optional(),
   breakMins: z.coerce.number().int().min(0).max(600).optional(),
@@ -37,6 +39,26 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         breakMins: d.breakMins ?? s.breakMins,
         tsNote: d.note ?? s.tsNote,
         // An edit is a change to what's being paid: it needs approving again.
+        tsStatus: "PENDING",
+        tsApprovedAt: null,
+        tsApprovedBy: null,
+      },
+    });
+  } else if (d.action === "allowances") {
+    // Allowance claims and the short-break waiver change pay, so like an
+    // edit they need approving again.
+    const { rules } = await getPaySettings(auth.companyId);
+    const known = new Set(rules.allowances.map((a) => a.code));
+    const claims = (d.claims ?? []).filter((c) => known.has(c.code));
+    if (claims.length !== (d.claims ?? []).length) return jsonError("Unknown allowance. Check the allowances in Payroll → Pay rules.", 400);
+    const merged = new Map<string, number>();
+    for (const c of claims) merged.set(c.code, (merged.get(c.code) ?? 0) + c.qty);
+    await prisma.shift.update({
+      where: { id: s.id },
+      data: {
+        allowanceClaims: Array.from(merged, ([code, qty]) => ({ code, qty })),
+        shortBreakWaived: d.shortBreakWaived ?? s.shortBreakWaived,
+        ...(d.note !== undefined ? { tsNote: d.note } : {}),
         tsStatus: "PENDING",
         tsApprovedAt: null,
         tsApprovedBy: null,

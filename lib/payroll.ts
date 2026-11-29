@@ -15,9 +15,13 @@
 //   Sunday 225%, public holiday 275%;
 //   overtime for everyone, casuals included (no casual loading on overtime):
 //   Mon–Sat 150% for two hours then 200%, Sunday 200%, public holiday 250%.
-// Not modelled: the "less than 8 hours between shifts" penalty and
-// allowances (add those as pay run adjustments). Every number is a company
-// setting; check them against the current pay guide each 1 July.
+//   less than 8 hours off between shifts: 200% (casual 225%) for the shift
+//   that starts too soon, unless waived on the timesheet.
+// Allowances (first aid, firearm, meal, vehicle, supervision…) are company
+// settings with the pay guide amounts as defaults. A guard or site can carry
+// standing allowances (paid automatically per shift, hour or week) and a
+// timesheet can claim any allowance with a quantity. Every number is a
+// company setting; check them against the current pay guide each 1 July.
 
 import { toZonedTime } from "date-fns-tz";
 
@@ -32,6 +36,8 @@ export const CATEGORIES = [
   "OT_200",
   "OT_SUNDAY",
   "OT_PUBLIC_HOLIDAY",
+  "SHORT_BREAK",
+  "ALLOWANCE",
   "ADJUSTMENT",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -47,10 +53,52 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   OT_200: "Overtime (after 2 hours)",
   OT_SUNDAY: "Overtime (Sunday)",
   OT_PUBLIC_HOLIDAY: "Overtime (public holiday)",
+  SHORT_BREAK: "Less than 8 hours between shifts",
+  ALLOWANCE: "Allowance",
   ADJUSTMENT: "Adjustment",
 };
 
-export type RateTable = Record<Exclude<Category, "ADJUSTMENT">, number>;
+/** Categories paid by the hour at a multiple of the base rate. */
+export type RateCategory = Exclude<Category, "ADJUSTMENT" | "ALLOWANCE">;
+export type RateTable = Record<RateCategory, number>;
+export const RATE_CATEGORIES = CATEGORIES.filter((c) => c !== "ADJUSTMENT" && c !== "ALLOWANCE") as RateCategory[];
+
+export const ALLOWANCE_UNITS = ["HOUR", "SHIFT", "WEEK", "KM", "EACH"] as const;
+export type AllowanceUnit = (typeof ALLOWANCE_UNITS)[number];
+export const UNIT_LABEL: Record<AllowanceUnit, string> = { HOUR: "per hour", SHIFT: "per shift", WEEK: "per week", KM: "per km", EACH: "each" };
+
+export interface AllowanceRule {
+  /** Stable key, e.g. FIRST_AID. Stored on guards, sites and timesheets. */
+  code: string;
+  name: string;
+  /** Dollars per unit. */
+  amount: number;
+  unit: AllowanceUnit;
+  /** Most that can be paid in one Monday–Sunday week, or null for no cap. */
+  weeklyCap: number | null;
+  /** Counts toward ordinary time earnings for super. Reimbursements
+   *  (meals, vehicle km) don't. */
+  superable: boolean;
+}
+
+/** Pay guide amounts (MA000016, effective 1 July 2024). */
+export const DEFAULT_ALLOWANCES: AllowanceRule[] = [
+  { code: "FIRST_AID", name: "First aid allowance", amount: 7.09, unit: "SHIFT", weeklyCap: 35.22, superable: true },
+  { code: "FIREARM", name: "Firearm allowance", amount: 3.54, unit: "SHIFT", weeklyCap: 17.72, superable: true },
+  { code: "AVIATION", name: "Aviation allowance", amount: 1.95, unit: "HOUR", weeklyCap: null, superable: true },
+  { code: "BROKEN_SHIFT", name: "Broken shift allowance", amount: 16.88, unit: "EACH", weeklyCap: null, superable: true },
+  { code: "MEAL", name: "Meal allowance", amount: 20.73, unit: "EACH", weeklyCap: null, superable: false },
+  { code: "RELIEVING", name: "Relieving officer allowance", amount: 43.56, unit: "WEEK", weeklyCap: null, superable: true },
+  { code: "SUPERVISION_1_5", name: "Supervision allowance (1–5 employees)", amount: 43.98, unit: "WEEK", weeklyCap: null, superable: true },
+  { code: "SUPERVISION_6_10", name: "Supervision allowance (6–10 employees)", amount: 50.75, unit: "WEEK", weeklyCap: null, superable: true },
+  { code: "SUPERVISION_11_20", name: "Supervision allowance (11–20 employees)", amount: 65.86, unit: "WEEK", weeklyCap: null, superable: true },
+  { code: "SUPERVISION_21", name: "Supervision allowance (over 20 employees)", amount: 77.74, unit: "WEEK", weeklyCap: null, superable: true },
+  { code: "VEHICLE_CAR", name: "Vehicle allowance (motor vehicle)", amount: 0.98, unit: "KM", weeklyCap: null, superable: false },
+  { code: "VEHICLE_MOTORCYCLE", name: "Vehicle allowance (motorcycle)", amount: 0.33, unit: "KM", weeklyCap: null, superable: false },
+];
+
+/** Standing allowances are paid automatically, so they need a unit Vigilo can count. */
+export const standingUnit = (u: AllowanceUnit) => u === "HOUR" || u === "SHIFT" || u === "WEEK";
 
 export interface PayRules {
   /** Superannuation guarantee, % of ordinary time earnings (qualifying
@@ -65,8 +113,12 @@ export interface PayRules {
   weeklyOtHours: number;
   /** Whether the weekly threshold applies to casual guards. */
   weeklyOtCasual: boolean;
+  /** Hours off needed between shifts; a shift starting sooner is paid at
+   *  the SHORT_BREAK rate. 0 turns the penalty off. */
+  minBreakHours: number;
   permanent: RateTable;
   casual: RateTable;
+  allowances: AllowanceRule[];
 }
 
 export const DEFAULT_RULES: PayRules = {
@@ -77,6 +129,8 @@ export const DEFAULT_RULES: PayRules = {
   dailyOtHours: 10,
   weeklyOtHours: 38,
   weeklyOtCasual: true,
+  // Award cl. 22: 8 hours off between shifts, else 200% until released.
+  minBreakHours: 8,
   permanent: {
     ORDINARY: 1,
     NIGHT: 1.217,
@@ -88,6 +142,7 @@ export const DEFAULT_RULES: PayRules = {
     OT_200: 2,
     OT_SUNDAY: 2,
     OT_PUBLIC_HOLIDAY: 2.5,
+    SHORT_BREAK: 2,
   },
   casual: {
     ORDINARY: 1.25,
@@ -101,8 +156,13 @@ export const DEFAULT_RULES: PayRules = {
     OT_200: 2,
     OT_SUNDAY: 2,
     OT_PUBLIC_HOLIDAY: 2.5,
+    SHORT_BREAK: 2.25,
   },
+  allowances: DEFAULT_ALLOWANCES,
 };
+
+/** Gaps shorter than this between two shifts are treated as one stretch of work, not a break. */
+export const CONTINUOUS_GAP_MINS = 60;
 
 /** Merge stored settings over the defaults, dropping anything malformed. */
 export function normaliseRules(raw: unknown): PayRules {
@@ -123,9 +183,28 @@ export function normaliseRules(raw: unknown): PayRules {
     dailyOtHours: num(r.dailyOtHours, DEFAULT_RULES.dailyOtHours, 1, 24),
     weeklyOtHours: num(r.weeklyOtHours, DEFAULT_RULES.weeklyOtHours, 1, 168),
     weeklyOtCasual: typeof r.weeklyOtCasual === "boolean" ? r.weeklyOtCasual : DEFAULT_RULES.weeklyOtCasual,
+    minBreakHours: num(r.minBreakHours, DEFAULT_RULES.minBreakHours, 0, 24),
     permanent: table(r.permanent, DEFAULT_RULES.permanent),
     casual: table(r.casual, DEFAULT_RULES.casual),
+    allowances: Array.isArray(r.allowances) ? normaliseAllowances(r.allowances) : DEFAULT_ALLOWANCES,
   };
+}
+
+function normaliseAllowances(list: unknown[]): AllowanceRule[] {
+  const seen = new Set<string>();
+  const out: AllowanceRule[] = [];
+  for (const raw of list.slice(0, 50)) {
+    const a = (raw && typeof raw === "object" ? raw : {}) as Partial<AllowanceRule>;
+    const code = typeof a.code === "string" ? a.code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 40) : "";
+    const name = typeof a.name === "string" ? a.name.trim().slice(0, 80) : "";
+    if (!code || !name || seen.has(code)) continue;
+    if (typeof a.amount !== "number" || !Number.isFinite(a.amount) || a.amount < 0 || a.amount > 10_000) continue;
+    if (!ALLOWANCE_UNITS.includes(a.unit as AllowanceUnit)) continue;
+    const cap = typeof a.weeklyCap === "number" && Number.isFinite(a.weeklyCap) && a.weeklyCap > 0 ? a.weeklyCap : null;
+    seen.add(code);
+    out.push({ code, name, amount: a.amount, unit: a.unit as AllowanceUnit, weeklyCap: cap, superable: a.superable !== false });
+  }
+  return out;
 }
 
 export const SUPERABLE: Record<Category, boolean> = {
@@ -139,6 +218,9 @@ export const SUPERABLE: Record<Category, boolean> = {
   OT_200: false,
   OT_SUNDAY: false,
   OT_PUBLIC_HOLIDAY: false,
+  // Paid for ordinary hours worked, so part of ordinary time earnings.
+  SHORT_BREAK: true,
+  ALLOWANCE: false, // per allowance rule
   ADJUSTMENT: false,
 };
 
@@ -147,7 +229,15 @@ export interface TimesheetShift {
   start: Date; // actual (or rostered) start
   end: Date;
   breakMins: number;
+  /** Allowances claimed on this timesheet. */
+  claims?: AllowanceClaim[];
+  /** Standing allowances of the site the shift was at. */
+  siteAllowances?: string[];
+  /** Admin waived the short-break penalty (e.g. a swap the guard asked for). */
+  shortBreakWaived?: boolean;
 }
+
+export interface AllowanceClaim { code: string; qty: number }
 
 export interface PayLine {
   shiftId: string;
@@ -157,6 +247,8 @@ export interface PayLine {
   multiplier: number;
   amount: number;
   superable: boolean;
+  /** Allowance lines only. */
+  allowance?: { code: string; name: string; units: number; rate: number; unit: AllowanceUnit };
 }
 
 const MIN = 60_000;
@@ -264,22 +356,33 @@ export function calculatePay(
   shifts: TimesheetShift[],
   /** permanentNight: the guard is a permanent night worker (award cl. 20.3),
    *  so weekday night hours are paid at the permanent-night rate. */
-  guard: { employmentType: string; baseRate: number; permanentNight?: boolean },
+  guard: { employmentType: string; baseRate: number; permanentNight?: boolean; allowances?: string[] },
   rules: PayRules,
   holidays: Set<string>,
   tz: string,
+  /** priorEnd: when the guard's last shift before these ended, so the first
+   *  shift here can be checked for a short break. */
+  opts: { priorEnd?: Date | null } = {},
 ): PayLine[] {
   const table = guard.employmentType === "CASUAL" ? rules.casual : rules.permanent;
   const weekly = guard.employmentType !== "CASUAL" || rules.weeklyOtCasual;
   const weekOrdinary = new Map<string, number>();
   const lines: PayLine[] = [];
+  const allowanceLines: PayLine[] = [];
+  const rulesByCode = new Map(rules.allowances.map((a) => [a.code, a]));
+  const weekAllowance = new Map<string, number>(); // `${week}|${code}` → $ so far
+  const weeklyPaid = new Set<string>(); // `${week}|${code}` for per-week allowances
+  let prevEnd = opts.priorEnd?.getTime() ?? null;
 
   for (const shift of [...shifts].sort((a, b) => a.start.getTime() - b.start.getTime())) {
     const ps = deductBreak(pieces(shift, rules, holidays, tz), shift.breakMins).map((p) =>
       guard.permanentNight && p.base === "NIGHT" ? { ...p, base: "PERMANENT_NIGHT" as const } : p,
     );
     const paid = ps.reduce((n, p) => n + p.minutes, 0);
+    const gap = prevEnd === null ? null : shiftGapMins(prevEnd, shift.start.getTime());
+    prevEnd = Math.max(prevEnd ?? 0, shift.end.getTime());
     if (!paid) continue;
+    const short = !shift.shortBreakWaived && isShortBreak(gap, rules.minBreakHours);
 
     const wk = weekKey(ps[0].date);
     const used = weekOrdinary.get(wk) ?? 0;
@@ -305,9 +408,12 @@ export function calculatePay(
       else lines.push({ shiftId: shift.id, workDate: date, category, minutes, multiplier: 0, amount: 0, superable: SUPERABLE[category] });
     };
 
-    for (const p of ps) push(p.date, p.base, p.minutes);
-    // The first two hours of ordinary-day overtime in a shift are at the lower rate.
-    let firstTwo = 120;
+    // A shift that starts too soon after the last one is paid at the short-break
+    // rate, unless what it would otherwise earn is higher (public holidays).
+    for (const p of ps) push(p.date, short && table.SHORT_BREAK > table[p.base] ? "SHORT_BREAK" : p.base, p.minutes);
+    // The first two hours of ordinary-day overtime in a shift are at the lower
+    // rate, except after a short break, when it's all at the higher one.
+    let firstTwo = short ? 0 : 120;
     for (const p of otPieces) {
       if (p.base === "PUBLIC_HOLIDAY") push(p.date, "OT_PUBLIC_HOLIDAY", p.minutes);
       else if (p.base === "SUNDAY") push(p.date, "OT_SUNDAY", p.minutes);
@@ -318,19 +424,74 @@ export function calculatePay(
         firstTwo -= low;
       }
     }
+
+    // Allowances: standing ones from the guard and the site, then claims.
+    const wk2 = weekKey(ps[0].date);
+    const add = (rule: AllowanceRule, units: number) => {
+      if (rule.unit === "WEEK") {
+        const k = `${wk2}|${rule.code}`;
+        if (weeklyPaid.has(k)) return;
+        weeklyPaid.add(k);
+        units = 1;
+      }
+      if (!(units > 0)) return;
+      const k = `${wk2}|${rule.code}`;
+      const so = weekAllowance.get(k) ?? 0;
+      let amount = round2(units * rule.amount);
+      if (rule.weeklyCap !== null && amount > round2(rule.weeklyCap - so)) {
+        // Capped: pay what's left of the cap, as a part unit so payroll
+        // systems that multiply units × rate get the same amount.
+        amount = Math.max(0, round2(rule.weeklyCap - so));
+        units = rule.amount ? Math.round((amount / rule.amount) * 10000) / 10000 : 0;
+      }
+      if (amount <= 0) return;
+      weekAllowance.set(k, round2(so + amount));
+      const existing = allowanceLines.find((l) => l.shiftId === shift.id && l.allowance?.code === rule.code);
+      if (existing && existing.allowance) {
+        existing.allowance.units = Math.round((existing.allowance.units + units) * 10000) / 10000;
+        existing.amount = round2(existing.amount + amount);
+        return;
+      }
+      allowanceLines.push({
+        shiftId: shift.id, workDate: ps[0].date, category: "ALLOWANCE", minutes: 0, multiplier: 1, amount, superable: rule.superable,
+        allowance: { code: rule.code, name: rule.name, units: Math.round(units * 10000) / 10000, rate: rule.amount, unit: rule.unit },
+      });
+    };
+    const standing = new Set([...(guard.allowances ?? []), ...(shift.siteAllowances ?? [])]);
+    for (const code of standing) {
+      const rule = rulesByCode.get(code);
+      if (!rule || !standingUnit(rule.unit)) continue;
+      add(rule, rule.unit === "HOUR" ? paid / 60 : 1);
+    }
+    for (const c of shift.claims ?? []) {
+      const rule = rulesByCode.get(c.code);
+      if (!rule || standing.has(c.code) && standingUnit(rule.unit)) continue; // already paid automatically
+      add(rule, c.qty);
+    }
   }
 
   for (const l of lines) {
-    l.multiplier = table[l.category as keyof RateTable];
+    l.multiplier = table[l.category as RateCategory];
     l.amount = round2((l.minutes / 60) * hourlyRate(guard.baseRate, l.multiplier));
   }
-  return lines;
+  return [...lines, ...allowanceLines];
 }
 
-export function payTotals(lines: { amount: number; superable: boolean; minutes?: number; hours?: number }[], superRate: number) {
+/** Minutes between one shift's end and the next one's start. */
+export function shiftGapMins(prevEndMs: number, startMs: number): number {
+  return Math.round((startMs - prevEndMs) / MIN);
+}
+
+/** True when the time off before a shift is a real break but shorter than the minimum. */
+export function isShortBreak(gapMins: number | null, minBreakHours: number): boolean {
+  return gapMins !== null && minBreakHours > 0 && gapMins >= CONTINUOUS_GAP_MINS && gapMins < minBreakHours * 60;
+}
+
+export function payTotals(lines: { amount: number; superable: boolean; minutes?: number; hours?: number; category?: string }[], superRate: number) {
   const gross = round2(lines.reduce((n, l) => n + l.amount, 0));
   const ote = round2(lines.filter((l) => l.superable).reduce((n, l) => n + l.amount, 0));
-  const hours = round2(lines.reduce((n, l) => n + (l.hours ?? (l.minutes ?? 0) / 60), 0));
+  // Allowance "hours" are units (km, meals), not time worked.
+  const hours = round2(lines.filter((l) => l.category !== "ALLOWANCE").reduce((n, l) => n + (l.hours ?? (l.minutes ?? 0) / 60), 0));
   return { gross, ote, super: round2((ote * superRate) / 100), hours };
 }
 
@@ -367,7 +528,7 @@ export function shiftPeriod(p: { start: string; end: string }, by: number): { st
 // ---------------------------------------------------------------------------
 
 export interface TimesheetFlag {
-  code: "NO_CLOCK_IN" | "NO_CLOCK_OUT" | "LATE" | "EARLY_FINISH" | "OVER_ROSTER" | "LONG_SHIFT";
+  code: "NO_CLOCK_IN" | "NO_CLOCK_OUT" | "LATE" | "EARLY_FINISH" | "OVER_ROSTER" | "LONG_SHIFT" | "SHORT_BREAK";
   label: string;
 }
 
@@ -375,6 +536,8 @@ export interface TimesheetFlag {
 export function timesheetFlags(
   s: { startAt: Date; endAt: Date; clockInAt: Date | null; clockOutAt: Date | null; workedStart: Date | null; workedEnd: Date | null; breakMins: number },
   now: Date = new Date(),
+  /** Minutes off since the guard's previous shift, if known. */
+  ctx: { gapMins?: number | null; minBreakHours?: number; shortBreakWaived?: boolean } = {},
 ): TimesheetFlag[] {
   const flags: TimesheetFlag[] = [];
   const mins = (a: Date, b: Date) => Math.round((a.getTime() - b.getTime()) / MIN);
@@ -388,5 +551,7 @@ export function timesheetFlags(
   const start = s.workedStart ?? s.startAt;
   const hrs = paidMinutes({ start, end: end ?? s.endAt, breakMins: s.breakMins }) / 60;
   if (hrs > 12) flags.push({ code: "LONG_SHIFT", label: `${Math.round(hrs * 10) / 10} h shift` });
+  if (!ctx.shortBreakWaived && isShortBreak(ctx.gapMins ?? null, ctx.minBreakHours ?? 0))
+    flags.push({ code: "SHORT_BREAK", label: `Only ${Math.round(((ctx.gapMins ?? 0) / 60) * 10) / 10} h since last shift` });
   return flags;
 }
