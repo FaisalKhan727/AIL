@@ -117,6 +117,8 @@ model ShiftTemplate {
   daysOfWeek        String   @default("MON,TUE,WED,THU,FRI,SAT,SUN")
   active            Boolean  @default(true)
   sortOrder         Int      @default(0)
+  // How many staff each occurrence needs (e.g. 2 guards on the night shift).
+  headcount         Int      @default(1)
   payRateMultiplier Decimal?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -203,6 +205,8 @@ model Shift {
   @@index([templateId])
   @@index([startAt])
   @@index([payRunId])
+  @@index([companyId, startAt])
+  @@index([guardId, startAt])
   @@index([invoiceId])
 }
 

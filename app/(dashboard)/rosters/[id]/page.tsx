@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Send, RefreshCcw, AlertTriangle, Trash2, RotateCw } from "lucide-react";
+import { Plus, Send, RefreshCcw, AlertTriangle, Trash2, RotateCw, CalendarClock } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -289,6 +289,20 @@ export default function RosterBuilderPage() {
     setShiftOpen(true);
   }
 
+  async function fillFromPatterns() {
+    try {
+      const preview = await api<{ toAdd: number }>(`/api/rosters/${id}/fill`, { method: "POST", body: JSON.stringify({ preview: true }) });
+      if (preview.toAdd === 0) { toast({ title: "Nothing to add", description: "Every patterned shift for these dates is already on the roster." }); return; }
+      if (!confirm(`Add ${preview.toAdd} open shift${preview.toAdd === 1 ? "" : "s"} from your locations' shift patterns? You can then assign employees to them.`)) return;
+      const r = await api<{ added: number }>(`/api/rosters/${id}/fill`, { method: "POST", body: JSON.stringify({}) });
+      toast({ title: `${r.added} open shifts added`, description: "They show as unassigned. Assign employees, then publish.", variant: "success" });
+      qc.invalidateQueries({ queryKey: ["roster", id] });
+      refetch();
+    } catch (e) {
+      toast({ title: "Couldn't fill from patterns", description: e instanceof Error ? e.message : "", variant: "error" });
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -306,6 +320,7 @@ export default function RosterBuilderPage() {
             >
               <RotateCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
             </Button>
+            <Button variant="outline" onClick={fillFromPatterns} title="Create this roster's shifts from each location's shift patterns, as open shifts"><CalendarClock className="h-4 w-4" /> Fill from patterns</Button>
             <Button variant="outline" onClick={() => openNewShift()}><Plus className="h-4 w-4" /> Add Shift</Button>
             <Button onClick={publishAll} disabled={publishableCount === 0}>
               <Send className="h-4 w-4" /> Publish{publishableCount > 0 ? ` (${publishableCount})` : ""}

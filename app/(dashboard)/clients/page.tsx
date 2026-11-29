@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
+import { ShiftPatternsDialog } from "@/components/clients/shift-patterns-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
@@ -38,6 +39,7 @@ export default function ClientsPage() {
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Client | undefined>();
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  const [patternsFor, setPatternsFor] = React.useState<Client | null>(null);
 
   function edit(c?: Client) {
     setEditing(c);
@@ -50,7 +52,7 @@ export default function ClientsPage() {
   const cols: Col<Client>[] = [
     { h: "Client", c: (c) => <><span className="font-medium">{c.name}</span>{!c.active && <Pill tone="grey" className="ml-2">Inactive</Pill>}{c.abn && <div className="font-mono text-xs text-muted-foreground">ABN {c.abn}</div>}</> },
     { h: "Contact", c: (c) => <>{c.contactName ?? "—"}{c.contactPhone && <div className="font-mono text-xs text-muted-foreground">{c.contactPhone}</div>}</> },
-    { h: "Sites", c: (c) => (c.sites.length ? <span title={c.sites.map((s) => s.name).join(", ")}>{c.sites.length} · <span className="text-muted-foreground">{c.sites.slice(0, 2).map((s) => s.name).join(", ")}{c.sites.length > 2 ? "…" : ""}</span></span> : <span className="text-muted-foreground">None</span>) },
+    { h: "Locations", c: (c) => (c.sites.length ? <span title={c.sites.map((s) => s.name).join(", ")}>{c.sites.length} · <span className="text-muted-foreground">{c.sites.slice(0, 2).map((s) => s.name).join(", ")}{c.sites.length > 2 ? "…" : ""}</span></span> : <span className="text-muted-foreground">None</span>) },
     { h: "Patrol runs", c: (c) => <span className="num">{c._count.runs}</span> },
     { h: "SLA", c: (c) => <span className="text-xs text-muted-foreground">{c.slaPatrolPct}% patrols · {c.slaAlarmMins} min response</span> },
     { h: "Contract ends", c: (c) => <span className={soon(c.contractEnd) ? "text-warning" : ""}>{auDate(c.contractEnd)}</span> },
@@ -59,6 +61,7 @@ export default function ClientsPage() {
       h: "", className: "text-right",
       c: (c) => (
         <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button size="sm" variant="outline" onClick={() => setPatternsFor(c)} title="The regular shifts each of this client's locations runs"><CalendarClock /> Shift patterns</Button>
           <Button size="sm" variant="ghost" className="px-2" aria-label="Edit client" onClick={() => edit(c)}><Pencil className="h-3.5 w-3.5" /></Button>
           <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label="Delete client" onClick={async () => {
             if (!confirm(`Delete ${c.name}? Its sites are kept and become unassigned.`)) return;
@@ -71,8 +74,9 @@ export default function ClientsPage() {
 
   return (
     <>
-      <PageHeader title="Clients" description="Who you work for, which sites are theirs, and the service levels you've promised." actions={<Button onClick={() => edit()}><Plus className="h-4 w-4" /> Add client</Button>} />
+      <PageHeader title="Clients" description="Who you work for, their locations, the shifts each location runs, and the service levels you've promised." actions={<Button onClick={() => edit()}><Plus className="h-4 w-4" /> Add client</Button>} />
       {<DataTable loading={isLoading} cols={cols} rows={clients} onRow={edit} empty="No clients yet. Add one, then link its sites and patrol runs." />}
+      <ShiftPatternsDialog client={patternsFor} onClose={() => setPatternsFor(null)} />
       <ResourceDialog
         open={open}
         onOpenChange={setOpen}
