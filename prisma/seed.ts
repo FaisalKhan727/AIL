@@ -7,6 +7,19 @@ const prisma = new PrismaClient();
 const AUSWIDE_ID = "co_auswide";
 const ACS_ID = "co_acs";
 
+const PRODUCTION = process.env.NODE_ENV === "production";
+
+/** Seed admin password: from the environment, or a development default. */
+function seedPassword(envVar: string, devDefault: string): string {
+  const v = process.env[envVar];
+  if (v) {
+    if (v.length < 12) throw new Error(`${envVar} must be at least 12 characters`);
+    return v;
+  }
+  if (PRODUCTION) throw new Error(`Set ${envVar} to seed in production (the development default password is public in the repository).`);
+  return devDefault;
+}
+
 async function ensureUniqueCode(): Promise<string> {
   for (let i = 0; i < 25; i++) {
     const code = generateConfirmCode();
@@ -67,19 +80,26 @@ async function main() {
   const auswide = await ensureCompany(AUSWIDE_ID, "Auswide Security", "auswide");
   const acs = await ensureCompany(ACS_ID, "ACS Security", "acs");
 
-  // 2. Admin users — one OWNER per company.
+  // 2. Admin users — one OWNER per company. Existing accounts keep their
+  //    password; these only set it when the account is first created.
+  //    In production the passwords must come from the environment and are
+  //    never printed.
   const auswideAdminEmail = "info@auswidesecurityexperts.com.au";
-  const auswideAdminPassword = "Auswide@2016";
+  const auswideAdminPassword = seedPassword("SEED_AUSWIDE_PASSWORD", "Auswide@2016");
   await ensureAdmin(auswideAdminEmail, auswideAdminPassword, auswide.id, "Auswide Admin");
 
   const acsAdminEmail = "info@alliedcs.com.au";
-  const acsAdminPassword = "Allied@2026";
+  const acsAdminPassword = seedPassword("SEED_ACS_PASSWORD", "Allied@2026");
   await ensureAdmin(acsAdminEmail, acsAdminPassword, acs.id, "ACS Admin");
 
   console.log("=================================================");
-  console.log("  ADMIN LOGINS — CHANGE BEFORE PRODUCTION");
-  console.log(`  Auswide: ${auswideAdminEmail} / ${auswideAdminPassword}`);
-  console.log(`  ACS:     ${acsAdminEmail} / ${acsAdminPassword}`);
+  if (PRODUCTION) {
+    console.log("  Admin accounts ready (passwords from SEED_*_PASSWORD).");
+  } else {
+    console.log("  DEVELOPMENT ADMIN LOGINS");
+    console.log(`  Auswide: ${auswideAdminEmail} / ${auswideAdminPassword}`);
+    console.log(`  ACS:     ${acsAdminEmail} / ${acsAdminPassword}`);
+  }
   console.log("=================================================");
 
   // 3. Settings for both companies.
@@ -87,7 +107,12 @@ async function main() {
   await seedSettings(acs.id, "ACS Security");
 
   // 4. Sample guards/sites/roster only for Auswide (preserve dev workflow).
-  //    ACS starts empty — operators add their own.
+  //    ACS starts empty — operators add their own. Never in production:
+  //    fake guards would receive real roster texts.
+  if (PRODUCTION && process.env.SEED_SAMPLE_DATA !== "1") {
+    console.log("✅ Seeded companies, admin accounts and settings (no sample data in production).\n");
+    return;
+  }
   const guardSeed = [
     { firstName: "Liam",     lastName: "Nguyen",   phone: "+61400000001", licenceNumber: "VIC-001234", payRate: "38.50" },
     { firstName: "Aaliyah",  lastName: "Patel",    phone: "+61400000002", licenceNumber: "VIC-001235", payRate: "38.50" },

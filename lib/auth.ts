@@ -3,6 +3,9 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { consumeOtp, normalisePhone } from "@/lib/guard-otp";
+import { clear, clientIp, hit } from "@/lib/rate-limit";
+
+const FIFTEEN_MIN = 15 * 60_000;
 
 // Session lasts ~1 year and is refreshed once per active day. The JWT cookie
 // is set with the same maxAge, so it survives browser/app restarts on mobile
@@ -27,14 +30,18 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
-        const user = await prisma.adminUser.findUnique({
-          where: { email: credentials.email.toLowerCase() },
-        });
+        const email = credentials.email.toLowerCase();
+        // Slow down password guessing: 10 tries per account and 30 per IP
+        // address every 15 minutes. NextAuth shows a failed sign-in either way.
+        const ip = clientIp(req?.headers);
+        if (!hit(`login:ip:${ip}`, 30, FIFTEEN_MIN).ok || !hit(`login:email:${email}`, 10, FIFTEEN_MIN).ok) return null;
+        const user = await prisma.adminUser.findUnique({ where: { email } });
         if (!user) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
+        clear(`login:email:${email}`);
         return {
           id: user.id,
           email: user.email,
@@ -54,10 +61,12 @@ export const authOptions: NextAuthOptions = {
         phone: { label: "Mobile", type: "tel" },
         code: { label: "Code", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const phone = normalisePhone(credentials?.phone ?? "");
         const code = (credentials?.code ?? "").trim();
         if (!phone || !code) return null;
+        // Each code also locks after 5 wrong tries (lib/guard-otp.ts).
+        if (!hit(`otp-verify:ip:${clientIp(req?.headers)}`, 20, FIFTEEN_MIN).ok) return null;
         if (!(await consumeOtp(phone, code))) return null;
         const guard = await prisma.guard.findFirst({
           where: { phone, active: true },

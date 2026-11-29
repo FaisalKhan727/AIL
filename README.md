@@ -393,3 +393,7 @@ React Hook Form · date-fns + date-fns-tz · Twilio Node SDK · Vitest.
 the guard app side by side, using sample data held in the page. It is for
 showing the product; it does not talk to the API. Rebuild it from the
 sources it was generated from if the screens change substantially.
+
+## Deploying to production
+
+See [docs/DEPLOY.md](docs/DEPLOY.md) for the launch checklist: required secrets, Vercel or Docker deployment, the health check, security headers, rate limits and the pre-launch checks.
