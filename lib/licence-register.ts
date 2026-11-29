@@ -4,6 +4,10 @@
 // product "Security"). With NSW_API_KEY / NSW_API_SECRET set we call it and
 // compare the register's answer with what we hold.
 //
+// Victoria: the Victoria Police LARS public register is looked up directly
+// (lib/licence/lars.ts drives its search form). Set LARS_ENABLED=false to turn
+// that off, e.g. where the server can't reach it.
+//
 // No other state offers a machine-readable register that we know of, so for
 // those the result is "MANUAL": the operator is pointed at the regulator's
 // public register (where one exists online), looks the licence up, and
@@ -11,6 +15,7 @@
 // unless a register actually said so.
 
 import { licenceType, registerFor } from "@/lib/licences";
+import { evaluateLicence, lookupLarsLicence, normaliseLicenceNumber, type LarsSearchResult } from "@/lib/licence/lars";
 
 export interface RegisterResult {
   outcome: "CONFIRMED" | "MISMATCH" | "NOT_FOUND" | "MANUAL" | "ERROR";
@@ -155,6 +160,51 @@ async function checkNsw(input: CheckInput): Promise<RegisterResult> {
   }
 }
 
+export const LARS_SEARCH_URL = "https://www.lars.police.vic.gov.au/LARS/LARS.asp?File=/components/screens/psinfp03/psinfp03.asp";
+export const larsEnabled = () => process.env.LARS_ENABLED !== "false";
+
+// One register lookup per licence number every 6 hours is plenty: LARS data
+// is refreshed overnight, and it keeps load on the register low.
+const LARS_TTL_MS = 6 * 3_600_000;
+const larsCache = new Map<string, { at: number; result: LarsSearchResult }>();
+
+/** Victorian licences, against the LARS public register. */
+export async function checkVic(input: CheckInput, fetchImpl: typeof fetch = fetch, now = new Date()): Promise<RegisterResult> {
+  const reg = registerFor("VIC");
+  const base = { source: "Victoria Police LARS public register", regulator: reg.regulator, lookupUrl: LARS_SEARCH_URL };
+  const key = normaliseLicenceNumber(input.number);
+  let result: LarsSearchResult;
+  try {
+    const hit = larsCache.get(key);
+    if (hit && now.getTime() - hit.at < LARS_TTL_MS) result = hit.result;
+    else {
+      result = await lookupLarsLicence(input.number, fetchImpl);
+      larsCache.set(key, { at: now.getTime(), result });
+    }
+  } catch (e) {
+    return { ...base, outcome: "ERROR", summary: `Couldn't check LARS (${e instanceof Error ? e.message : "unknown error"}). Look it up on the register and record the result.` };
+  }
+  const ev = evaluateLicence(result, { firstName: input.guardFirstName, lastName: input.guardLastName, licenceNumber: input.number }, now);
+  const rec = ev.record;
+  const regExpiry = rec?.expiry ? rec.expiry.toISOString().slice(0, 10) : undefined;
+  const asAt = result.dataCurrentAs ? ` LARS data current as at ${result.dataCurrentAs}.` : "";
+  const extra = { registerName: rec?.name, registerExpiry: regExpiry, registerStatus: rec ? `${rec.type}${rec.activities.length ? ` (${rec.activities.join(", ")})` : ""}` : undefined };
+  if (ev.status === "NOT_FOUND") return { ...base, outcome: "NOT_FOUND", summary: `${ev.message}.${asAt}` };
+  if (ev.status !== "VERIFIED") return { ...base, ...extra, outcome: "MISMATCH", summary: `${ev.message}.${asAt}` };
+  const ours = input.expiryDate ? input.expiryDate.toISOString().slice(0, 10) : undefined;
+  const daysLeft = rec?.expiry ? Math.floor((rec.expiry.getTime() - now.getTime()) / 86_400_000) : null;
+  const notes = [
+    regExpiry && ours && regExpiry !== ours ? `LARS expiry is ${regExpiry}, we hold ${ours}: update our record` : null,
+    daysLeft !== null && daysLeft <= 30 ? `expires in ${daysLeft} day${daysLeft === 1 ? "" : "s"}, renewal due` : null,
+  ].filter(Boolean);
+  return {
+    ...base,
+    ...extra,
+    outcome: regExpiry && ours && regExpiry !== ours ? "MISMATCH" : "CONFIRMED",
+    summary: `${ev.message}${regExpiry ? `, expiring ${regExpiry.split("-").reverse().join("/")}` : ""}.${notes.length ? ` Note: ${notes.join("; ")}.` : ""}${asAt}`,
+  };
+}
+
 export async function checkRegister(input: CheckInput): Promise<RegisterResult> {
   const def = licenceType(input.type);
   const reg = registerFor(input.state);
@@ -170,6 +220,7 @@ export async function checkRegister(input: CheckInput): Promise<RegisterResult> 
   }
 
   if (input.state === "NSW" && nswApiConfigured()) return checkNsw(input);
+  if (input.state === "VIC" && larsEnabled()) return checkVic(input);
 
   return {
     outcome: "MANUAL",

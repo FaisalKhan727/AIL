@@ -247,7 +247,7 @@ export const REGISTERS: Record<StateCode, RegisterInfo> = {
   VIC: {
     state: "VIC",
     regulator: "Victoria Police — Licensing & Regulation Division",
-    lookupUrl: null,
+    lookupUrl: "https://www.lars.police.vic.gov.au/LARS/LARS.asp?File=/components/screens/psinfp03/psinfp03.asp",
     format: /^\d{3}-?\d{3}-?\d{2}[A-Z]$/i,
     formatHint: "###-###-##S",
   },
