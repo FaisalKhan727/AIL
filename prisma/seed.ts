@@ -262,6 +262,7 @@ async function main() {
       await prisma.shift.create({
         data: {
           rosterId: roster.id,
+          companyId: roster.companyId,
           guardId: guards[p.guardIdx].id,
           siteId: sites[p.siteIdx].id,
           startAt,

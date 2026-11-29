@@ -182,6 +182,7 @@ export async function POST(req: Request) {
       const shift = await prisma.shift.create({
         data: {
           rosterId: data.rosterId,
+          companyId: auth.companyId,
           guardId,
           siteId: data.siteId,
           startAt: occ.startAt,

@@ -24,18 +24,18 @@ model Company {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
   name         String
-  role         String   @default("MANAGER") // OWNER | MANAGER
-  createdAt    DateTime @default(now())
+  role         String    @default("MANAGER") // OWNER | MANAGER
+  createdAt    DateTime  @default(now())
   // Set to block sign-in; existing sessions stop working on the next request.
   disabledAt   DateTime?
   // Bumped on password reset, role change or disable: older sessions are refused.
-  tokenVersion Int      @default(0)
+  tokenVersion Int       @default(0)
   companyId    String
-  company      Company  @relation(fields: [companyId], references: [id])
+  company      Company   @relation(fields: [companyId], references: [id])
 
   @@index([companyId])
 }
@@ -66,6 +66,14 @@ model Guard {
   allowances         String[]       @default([]) // standing allowance codes (pay rules), paid automatically
   payrollRef         String? // employee code used in payroll exports
   externalEmployeeId String? // e.g. Xero Payroll EmployeeID
+  maxWeeklyHours     Int? // contracted or preferred maximum; the conflict check warns above it
+  minWeeklyHours     Int? // contracted minimum (part-time)
+  emergencyName      String?
+  emergencyPhone     String?
+  emergencyRelation  String?
+  homeSuburb         String? // for "near this site" hints
+  availability       Availability[]
+  leave              LeaveRequest[]
 
   @@unique([companyId, phone])
   @@index([companyId])
@@ -73,21 +81,26 @@ model Guard {
 }
 
 model Site {
-  id             String          @id @default(cuid())
-  name           String
-  address        String
-  contactName    String?
-  contactPhone   String?
-  notes          String?
-  active         Boolean         @default(true)
-  allowances     String[]        @default([]) // standing allowance codes paid on every shift here (e.g. AVIATION)
-  companyId      String
-  company        Company         @relation(fields: [companyId], references: [id])
-  shifts         Shift[]
-  shiftTemplates ShiftTemplate[]
-  clientId       String?
-  client         Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  billRate       Decimal? // $ per guard-hour charged to the client, ex GST
+  id               String          @id @default(cuid())
+  name             String
+  address          String
+  contactName      String?
+  contactPhone     String?
+  notes            String?
+  active           Boolean         @default(true)
+  allowances       String[]        @default([]) // standing allowance codes paid on every shift here (e.g. AVIATION)
+  // Licence types (lib/licences.ts keys) a guard must hold to work here, e.g.
+  // a crowd controller licence at a venue. Empty: any security licence.
+  requiredLicences String[]        @default([])
+  // Default headcount per shift, for coverage on the schedule.
+  defaultHeadcount Int             @default(1)
+  companyId        String
+  company          Company         @relation(fields: [companyId], references: [id])
+  shifts           Shift[]
+  shiftTemplates   ShiftTemplate[]
+  clientId         String?
+  client           Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  billRate         Decimal? // $ per guard-hour charged to the client, ex GST
 
   @@index([companyId])
 }
@@ -164,6 +177,13 @@ model Shift {
   shortBreakWaived Boolean   @default(false) // less-than-8-hours penalty waived (e.g. a swap the guard asked for)
   payRunId         String? // set once included in a pay run; the timesheet is then locked
   invoiceId        String? // set once billed to the client on an hourly invoice
+  // Tenancy without a join (backfilled from the roster) and change tracking
+  // for incremental refresh of the schedule grid.
+  companyId        String?
+  updatedAt        DateTime  @default(now()) @updatedAt
+  // An open shift has no guard and is offered to eligible staff to claim.
+  // Set when a claim is accepted, to stop two people taking the same shift.
+  claimedAt        DateTime?
   publishedAt      DateTime?
   createdAt        DateTime  @default(now())
 
@@ -172,6 +192,9 @@ model Shift {
   site     Site           @relation(fields: [siteId], references: [id])
   template ShiftTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
   smsLogs  SmsLog[]
+  offers   ShiftOffer[]
+  swaps    ShiftSwap[]    @relation("swapFrom")
+  changes  ShiftChange[]
   payRun   PayRun?        @relation(fields: [payRunId], references: [id], onDelete: SetNull)
 
   @@index([guardId])
@@ -602,26 +625,26 @@ model InvoiceLine {
 // ---------------------------------------------------------------------------
 
 model Course {
-  id            String   @id @default(cuid())
-  companyId     String
-  title         String
-  category      String
-  description   String?
-  content       String // course material shown to the guard
-  mandatory     Boolean  @default(false)
-  renewalMonths Int? // certificate lifetime; null = never expires
-  passMark      Int      @default(80)
+  id             String   @id @default(cuid())
+  companyId      String
+  title          String
+  category       String
+  description    String?
+  content        String // course material shown to the guard
+  mandatory      Boolean  @default(false)
+  renewalMonths  Int? // certificate lifetime; null = never expires
+  passMark       Int      @default(80)
   // [{ q: string, options: string[], answer: number }]
-  questions     Json     @default("[]")
-  active        Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  questions      Json     @default("[]")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
   // Set on courses from the built-in Vigilo library (lib/training-library.ts).
   // Their material and quiz come from the platform and update with it.
   libraryKey     String?
   libraryVersion Int?
   // Mandatory courses are assigned to every active staff member automatically,
   // due this many days after they're assigned.
-  dueDays       Int      @default(14)
+  dueDays        Int      @default(14)
 
   enrollments Enrollment[]
 
@@ -669,13 +692,13 @@ model Subcontractor {
   createdAt       DateTime  @default(now())
 
   // ABN Lookup result
-  abnStatus       String? // Active | Cancelled
-  abnEntityName   String?
-  abnCheckedAt    DateTime?
+  abnStatus     String? // Active | Cancelled
+  abnEntityName String?
+  abnCheckedAt  DateTime?
 
-  guards      Guard[]
-  jobRequests JobRequest[]
-  invoices    SubInvoice[]
+  guards             Guard[]
+  jobRequests        JobRequest[]
+  invoices           SubInvoice[]
   labourHireLicences LabourHireLicence[]
 
   @@index([companyId])
@@ -861,4 +884,102 @@ model Feedback {
   createdAt DateTime @default(now())
 
   @@index([companyId, createdAt])
+}
+
+// A guard offered an open shift. The first accepted claim wins: accepting
+// sets Shift.guardId/claimedAt in one conditional update.
+model ShiftOffer {
+  id            String    @id @default(cuid())
+  companyId     String
+  shiftId       String
+  guardId       String
+  status        String    @default("OFFERED") // OFFERED | CLAIMED | APPROVED | DECLINED | EXPIRED | WITHDRAWN
+  needsApproval Boolean   @default(false)
+  respondedAt   DateTime?
+  decidedBy     String?
+  createdAt     DateTime  @default(now())
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@unique([shiftId, guardId])
+  @@index([companyId, status])
+  @@index([guardId, status])
+}
+
+// A guard asks to give away a shift, to a named colleague or anyone eligible.
+model ShiftSwap {
+  id          String    @id @default(cuid())
+  companyId   String
+  shiftId     String
+  fromGuardId String
+  toGuardId   String? // null: open to anyone eligible
+  status      String    @default("REQUESTED") // REQUESTED | ACCEPTED | APPROVED | DECLINED | CANCELLED
+  reason      String?
+  acceptedAt  DateTime?
+  decidedAt   DateTime?
+  decidedBy   String?
+  createdAt   DateTime  @default(now())
+
+  shift Shift @relation("swapFrom", fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+}
+
+// When a guard can or can't work: a weekly pattern (dayOfWeek 0-6, Sunday 0)
+// or a one-off date. Local "HH:mm" times; none means all day.
+model Availability {
+  id        String    @id @default(cuid())
+  companyId String
+  guardId   String
+  kind      String // AVAILABLE | UNAVAILABLE | PREFERRED
+  dayOfWeek Int?
+  date      DateTime? // date-only, one-off entries
+  startTime String?
+  endTime   String?
+  note      String?
+  createdAt DateTime  @default(now())
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@index([guardId])
+  @@index([companyId])
+}
+
+model LeaveRequest {
+  id        String    @id @default(cuid())
+  companyId String
+  guardId   String
+  type      String // ANNUAL | PERSONAL | UNPAID | LONG_SERVICE | OTHER
+  startDate DateTime // date-only, inclusive
+  endDate   DateTime // date-only, inclusive
+  note      String?
+  status    String    @default("PENDING") // PENDING | APPROVED | DECLINED | CANCELLED
+  decidedAt DateTime?
+  decidedBy String?
+  createdAt DateTime  @default(now())
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([guardId, startDate])
+}
+
+// Who changed what on a shift, for the schedule's change history.
+model ShiftChange {
+  id        String   @id @default(cuid())
+  companyId String
+  shiftId   String?
+  rosterId  String?
+  actor     String
+  action    String // CREATE | MOVE | ASSIGN | UNASSIGN | EDIT | DELETE | PUBLISH | CLAIM | SWAP | CANCEL
+  summary   String
+  before    Json?
+  after     Json?
+  at        DateTime @default(now())
+
+  shift Shift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, at])
+  @@index([shiftId])
+  @@index([rosterId, at])
 }

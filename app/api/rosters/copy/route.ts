@@ -125,6 +125,7 @@ export async function POST(req: Request) {
     await tx.shift.createMany({
       data: plan.planned.map((p, i) => ({
         rosterId: roster.id,
+        companyId: auth.companyId,
         guardId: p.guardId,
         siteId: p.siteId,
         templateId: p.templateId,
