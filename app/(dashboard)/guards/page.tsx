@@ -85,15 +85,15 @@ export default function GuardsPage() {
   return (
     <>
       <PageHeader
-        title="Guards"
-        description={`${guards.length} guard${guards.length === 1 ? "" : "s"}`}
+        title="Staff"
+        description={`${guards.length} staff member${guards.length === 1 ? "" : "s"}. New staff are assigned the mandatory training automatically.`}
         actions={
           <>
             <Button variant="outline" onClick={() => setOpenImport(true)}>
-              <Upload className="h-4 w-4" /> Import CSV
+              <Upload className="h-4 w-4" /> Bulk import
             </Button>
             <Button onClick={() => setOpenNew(true)}>
-              <Plus className="h-4 w-4" /> Add Guard
+              <Plus className="h-4 w-4" /> Add staff
             </Button>
           </>
         }
@@ -124,7 +124,7 @@ export default function GuardsPage() {
       <div className="md:hidden space-y-2">
         {isLoading && <Card><CardContent className="py-8 text-center text-muted-foreground">Loading…</CardContent></Card>}
         {!isLoading && guards.length === 0 && (
-          <Card><CardContent className="py-8 text-center text-muted-foreground">No guards yet.</CardContent></Card>
+          <Card><CardContent className="py-8 text-center text-muted-foreground">No staff yet. Add them one at a time or bulk import a spreadsheet.</CardContent></Card>
         )}
         {guards.map((g) => (
           <Card key={g.id}>
@@ -175,7 +175,7 @@ export default function GuardsPage() {
                 <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Loading…</TableCell></TableRow>
               )}
               {!isLoading && guards.length === 0 && (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No guards yet.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No staff yet. Add them one at a time or bulk import a spreadsheet.</TableCell></TableRow>
               )}
               {guards.map((g) => (
                 <TableRow key={g.id}>

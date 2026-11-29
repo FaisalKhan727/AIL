@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enrolMandatory, installLibrary } from "@/lib/server/training";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { guardCreateSchema } from "@/lib/validators";
@@ -63,6 +64,9 @@ export async function POST(req: Request) {
       },
     });
     await adoptLegacyLicence(auth.companyId, guard.id, data.licenceNumber, guard.licenceExpiry, auth.session.user.name || "Admin");
+    // New staff get the mandatory training straight away.
+    await installLibrary(auth.companyId);
+    await enrolMandatory(auth.companyId, { guardIds: [guard.id] });
     return NextResponse.json(guard, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";

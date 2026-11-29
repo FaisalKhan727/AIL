@@ -52,10 +52,10 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
       };
       if (initial?.id) {
         await api(`/api/guards/${initial.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-        toast({ title: "Guard updated", variant: "success" });
+        toast({ title: "Staff member updated", variant: "success" });
       } else {
         await api(`/api/guards`, { method: "POST", body: JSON.stringify(payload) });
-        toast({ title: "Guard created", variant: "success" });
+        toast({ title: "Staff member added", description: "Mandatory training has been assigned.", variant: "success" });
       }
       onOpenChange(false);
       onSaved?.();
@@ -68,8 +68,8 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{initial?.id ? "Edit guard" : "Add guard"}</DialogTitle>
-          <DialogDescription>Phone numbers must be E.164 (e.g. +61412345678).</DialogDescription>
+          <DialogTitle>{initial?.id ? "Edit staff member" : "Add staff member"}</DialogTitle>
+          <DialogDescription>They sign in to the Vigilo app with a code texted to their mobile, and are assigned the mandatory training.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -83,9 +83,9 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
             </div>
           </div>
           <div className="space-y-1">
-            <Label>Phone (E.164)</Label>
-            <Input placeholder="+61412345678" {...register("phone", { required: true, pattern: /^\+\d{8,15}$/ })} />
-            {errors.phone && <p className="text-xs text-destructive">Must be E.164 format.</p>}
+            <Label>Mobile</Label>
+            <Input placeholder="0412 345 678" inputMode="tel" {...register("phone", { required: true, pattern: /^[\d\s+()-]{8,20}$/ })} />
+            {errors.phone && <p className="text-xs text-destructive">Enter a mobile like 0412 345 678.</p>}
           </div>
           <div className="space-y-1">
             <Label>Email</Label>

@@ -19,6 +19,7 @@ export const options = {
     passMark: z.coerce.number().int().min(1).max(100).optional(),
     questions: z.array(question).max(40).optional(),
     active: zBool,
+    dueDays: z.coerce.number().int().min(1).max(365).optional(),
   }),
   include: { enrollments: { select: { status: true } } },
   orderBy: [{ active: "desc" }, { title: "asc" }],

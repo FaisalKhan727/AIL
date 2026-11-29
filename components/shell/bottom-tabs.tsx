@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 const PRIMARY = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/rosters",   label: "Rosters", icon: Calendar },
-  { href: "/guards",    label: "Guards",  icon: Users },
+  { href: "/guards",    label: "Staff",   icon: Users },
   { href: "/sites",     label: "Sites",   icon: Building2 },
 ] as const;
 

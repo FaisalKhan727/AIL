@@ -47,7 +47,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Workforce",
     items: [
-      { href: "/guards", label: "Guards", icon: Users },
+      { href: "/guards", label: "Staff", icon: Users },
       { href: "/rosters", label: "Rosters", icon: CalendarDays },
       { href: "/timesheets", label: "Timesheets", icon: ClipboardList, badge: "timesheets" },
       { href: "/payroll", label: "Payroll", icon: Wallet },

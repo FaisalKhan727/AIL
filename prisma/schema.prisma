@@ -611,9 +611,17 @@ model Course {
   questions     Json     @default("[]")
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
+  // Set on courses from the built-in Vigilo library (lib/training-library.ts).
+  // Their material and quiz come from the platform and update with it.
+  libraryKey     String?
+  libraryVersion Int?
+  // Mandatory courses are assigned to every active staff member automatically,
+  // due this many days after they're assigned.
+  dueDays       Int      @default(14)
 
   enrollments Enrollment[]
 
+  @@unique([companyId, libraryKey])
   @@index([companyId])
 }
 

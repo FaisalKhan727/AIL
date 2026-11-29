@@ -1,4 +1,26 @@
-import { collection } from "@/lib/server/crud";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { jsonError, requireAdmin } from "@/lib/api";
+import { enrolMandatory, syncTraining } from "@/lib/server/training";
 import { options } from "./options";
 
-export const { GET, POST } = collection(options);
+// Courses: the built-in library (installed for the company on first view)
+// plus the company's own. Viewing also assigns mandatory courses to anyone
+// who's missing them.
+export async function GET() {
+  const auth = await requireAdmin();
+  if ("error" in auth) return auth.error;
+  await syncTraining(auth.companyId);
+  const rows = await prisma.course.findMany({ where: { companyId: auth.companyId }, include: options.include, orderBy: [{ mandatory: "desc" }, { active: "desc" }, { title: "asc" }] });
+  return NextResponse.json(rows);
+}
+
+export async function POST(req: Request) {
+  const auth = await requireAdmin();
+  if ("error" in auth) return auth.error;
+  const parsed = options.schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
+  const row = await prisma.course.create({ data: { ...parsed.data, companyId: auth.companyId } });
+  const assigned = row.mandatory ? await enrolMandatory(auth.companyId, { courseId: row.id }) : 0;
+  return NextResponse.json({ ...row, assigned }, { status: 201 });
+}

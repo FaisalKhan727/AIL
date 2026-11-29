@@ -1,9 +1,15 @@
 import { z } from "zod";
+import { normalisePhone } from "@/lib/phone";
 
+/** A phone number in E.164; Australian 04xx / 61… forms are converted. */
 export const phoneE164 = z
   .string()
   .trim()
-  .regex(/^\+\d{8,15}$/, "Phone must be E.164 (e.g. +61412345678)");
+  .transform((v, ctx) => {
+    const n = normalisePhone(v);
+    if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a mobile like 0412 345 678 or +61412345678" });
+    return n ?? v;
+  });
 
 export const guardCreateSchema = z.object({
   firstName: z.string().trim().min(1),
