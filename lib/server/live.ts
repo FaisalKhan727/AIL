@@ -57,6 +57,7 @@ export async function livePicture(companyId: string, now: Date = new Date()) {
 
     if (!s.guardId) {
       if (s.endAt.getTime() > t && s.startAt.getTime() < t + 12 * 60 * MIN) issues.push({ kind: "UNFILLED", ...base, rosterId: s.rosterId, minutes: -mins(s.startAt) });
+      if (s.startAt.getTime() > t && s.startAt.getTime() <= t + 4 * 60 * MIN) upcoming.push({ shiftId: s.id, guardName: null, siteName: s.site.name, start: iso(s.startAt), status: s.status });
       continue;
     }
     const late = mins(s.startAt);

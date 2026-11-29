@@ -2,130 +2,218 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, FileWarning, Route, Siren, Plus, Users, Building2, Calendar, ClipboardList, MessageSquare } from "lucide-react";
+import { ArrowRight, SlidersHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { StatusBadge } from "@/components/shared/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/fetcher";
-import { fmtDateTime, fmtTime } from "@/lib/date";
-import { formatPhoneAU } from "@/lib/utils";
+import { fmtTime } from "@/lib/date";
+import { money } from "@/lib/ops";
+import { cn } from "@/lib/utils";
+import { Stat } from "@/components/ops/kit";
+import { ErrorState, Skeleton } from "@/components/ui/states";
 
-interface DashResp {
-  kpis: { shiftsThisWeek: number; pendingCount: number; rejectedCount: number; activeGuards: number; complianceAlerts: number; activeAlarms: number; openIncidents: number; activePatrols: number };
-  // Unassigned placeholder shifts (e.g. created by "copy roster forward"
-  // when the original guard is no longer eligible) have no guard yet.
-  todayShifts: Array<{ id: string; startAt: string; endAt: string; status: string; guard: { firstName: string; lastName: string } | null; site: { name: string } }>;
-  recentSms: Array<{ id: string; body: string; direction: string; status: string | null; receivedAt: string; fromNumber: string; toNumber: string; guard: { firstName: string; lastName: string } | null }>;
+interface Overview {
+  at: string;
+  live: { onDuty: number; rosteredNow: number; late: number; missed: number; noClockOut: number; unfilled: number; unconfirmed: number; sitesShort: number };
+  today: { shifts: number; assigned: number; hours: number };
+  week: {
+    start: string; shifts: number; hours: number; wages: number; super: number; cost: number; revenue: number; grossProfit: number; margin: number | null;
+    billedShare: number; overtimeHours: number; unratedEmployees: number; weeklyOtHours: number;
+    approachingOvertime: { guardId: string; name: string; hours: number }[];
+    sites: { siteId: string; name: string; revenue: number; cost: number; margin: number | null }[];
+  };
+  compliance: { expired: number; expiring30: number; unverified: number; overdueTraining: number };
+  timesheets: { pending: number; disputed: number };
+  actions: { key: string; severity: "critical" | "high" | "normal"; title: string; detail: string; href: string; cta: string }[];
 }
 
-function Kpi({ label, value, icon, tone, href }: { label: string; value: number | string; icon: React.ReactNode; tone?: "warn"; href?: string }) {
-  const body = (
-    <Card className={tone === "warn" ? "border-warning/40" : undefined}>
-      <CardContent className="!p-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="eyebrow truncate">{label}</div>
-          <div className={`num font-display text-[28px] font-bold leading-none mt-2 ${tone === "warn" ? "text-warning" : ""}`}>{value}</div>
-        </div>
-        <div className={tone === "warn" ? "text-warning" : "text-muted-foreground/50"}>{icon}</div>
-      </CardContent>
-    </Card>
-  );
-  return href ? <Link href={href} className="block transition-opacity hover:opacity-90">{body}</Link> : body;
-}
+const WIDGETS = [
+  { key: "now", label: "Right now" },
+  { key: "actions", label: "Action centre" },
+  { key: "labour", label: "Labour cost this week" },
+  { key: "sites", label: "Location margins" },
+  { key: "overtime", label: "Overtime exposure" },
+  { key: "compliance", label: "Compliance" },
+] as const;
+type WidgetKey = (typeof WIDGETS)[number]["key"];
 
-export default function DashboardPage() {
-  const { data, isLoading } = useQuery<DashResp>({
-    queryKey: ["dashboard"],
-    queryFn: () => api(`/api/dashboard`),
-    refetchInterval: 5000,
+function useHidden() {
+  const [hidden, setHidden] = React.useState<Set<WidgetKey>>(new Set());
+  React.useEffect(() => { try { setHidden(new Set(JSON.parse(localStorage.getItem("vigilo-overview-hidden") || "[]"))); } catch { /* ignore */ } }, []);
+  const toggle = (k: WidgetKey) => setHidden((h) => {
+    const n = new Set(h);
+    if (n.has(k)) n.delete(k); else n.add(k);
+    try { localStorage.setItem("vigilo-overview-hidden", JSON.stringify(Array.from(n))); } catch { /* ignore */ }
+    return n;
   });
+  return { hidden, toggle };
+}
+
+export default function OverviewPage() {
+  const { data, isLoading, isError, refetch } = useQuery<Overview>({ queryKey: ["overview"], queryFn: () => api(`/api/overview`), refetchInterval: 60_000 });
+  const { hidden, toggle } = useHidden();
+  const [customise, setCustomise] = React.useState(false);
+  const show = (k: WidgetKey) => !hidden.has(k);
 
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description="What needs attention right now"
+        title="Overview"
+        description={data ? `Updated ${fmtTime(data.at)}` : undefined}
         actions={
-          <>
-            <Button asChild variant="outline"><Link href="/guards"><Users className="h-4 w-4" /> Add Guard</Link></Button>
-            <Button asChild variant="outline"><Link href="/sites"><Building2 className="h-4 w-4" /> Add Site</Link></Button>
-            <Button asChild><Link href="/rosters"><Plus className="h-4 w-4" /> New Roster</Link></Button>
-          </>
+          <div className="relative">
+            <Button variant="outline" onClick={() => setCustomise((v) => !v)} aria-expanded={customise}><SlidersHorizontal /> Customise</Button>
+            {customise && (
+              <div className="absolute right-0 top-10 z-20 w-60 rounded-lg border bg-popover p-1 shadow-[0_8px_24px_-8px_rgb(16_24_40/0.18)]">
+                <div className="px-2 py-1.5 text-[12px] font-medium text-muted-foreground">Show on this page</div>
+                {WIDGETS.map((w) => (
+                  <label key={w.key} className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-muted">
+                    <input type="checkbox" checked={show(w.key)} onChange={() => toggle(w.key)} /> {w.label}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
         }
       />
+      {isError ? <ErrorState onRetry={() => refetch()} /> : isLoading || !data ? <Skeleton rows={8} /> : (
+        <div className="space-y-6">
+          {show("now") && (
+            <section aria-label="Right now">
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-3 xl:grid-cols-6">
+                <LinkStat href="/live" label="On duty now" value={data.live.onDuty} sub={`${data.live.rosteredNow} rostered now`} />
+                <LinkStat href="/rosters" label="Shifts today" value={data.today.shifts} sub={`${data.today.shifts - data.today.assigned} without an employee`} warn={data.today.shifts > data.today.assigned} />
+                <LinkStat href="/live" label="Not clocked in" value={data.live.missed} sub={`${data.live.late} more running late`} bad={data.live.missed > 0} />
+                <LinkStat href="/live" label="Unfilled, next 12 h" value={data.live.unfilled} sub={`${data.live.unconfirmed} not yet confirmed`} bad={data.live.unfilled > 0} />
+                <LinkStat href="/timesheets" label="Timesheets to approve" value={data.timesheets.pending} sub={data.timesheets.disputed ? `${data.timesheets.disputed} disputed` : "None disputed"} />
+                <LinkStat href="/compliance" label="Licences expiring" value={data.compliance.expiring30} sub={`within 30 days · ${data.compliance.expired} expired`} warn={data.compliance.expired > 0} />
+              </div>
+            </section>
+          )}
 
-      {isLoading && <p className="text-muted-foreground">Loading…</p>}
-      {data && (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-            <Kpi label="Active alarms" value={data.kpis.activeAlarms} icon={<Siren className="h-5 w-5" />} tone={data.kpis.activeAlarms > 0 ? "warn" : undefined} href="/alarms" />
-            <Kpi label="Open incidents" value={data.kpis.openIncidents} icon={<FileWarning className="h-5 w-5" />} tone={data.kpis.openIncidents > 0 ? "warn" : undefined} href="/incidents" />
-            <Kpi label="Patrols in progress" value={data.kpis.activePatrols} icon={<Route className="h-5 w-5" />} href="/patrols" />
-            <Kpi label="Compliance alerts" value={data.kpis.complianceAlerts} icon={<BadgeCheck className="h-5 w-5" />} tone={data.kpis.complianceAlerts > 0 ? "warn" : undefined} href="/compliance" />
-            <Kpi label="Shifts this week" value={data.kpis.shiftsThisWeek} icon={<Calendar className="h-5 w-5" />} href="/rosters" />
-            <Kpi label="Awaiting reply" value={data.kpis.pendingCount} icon={<ClipboardList className="h-5 w-5" />} />
-            <Kpi label="Declined upcoming" value={data.kpis.rejectedCount} icon={<MessageSquare className="h-5 w-5" />} />
-            <Kpi label="Active guards" value={data.kpis.activeGuards} icon={<Users className="h-5 w-5" />} href="/guards" />
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="min-w-0 space-y-6">
+              {show("actions") && (
+                <section>
+                  <h2 className="text-section mb-2">Action centre</h2>
+                  {data.actions.length === 0 ? (
+                    <p className="rounded-lg border bg-card px-4 py-6 text-center text-[13px] text-muted-foreground">Nothing needs a decision right now.</p>
+                  ) : (
+                    <ol className="divide-y rounded-lg border bg-card">
+                      {data.actions.map((a) => (
+                        <li key={a.key} className="flex items-center gap-3 px-4 py-3">
+                          <span className={cn("dot", a.severity === "critical" ? "text-destructive" : a.severity === "high" ? "text-warning" : "text-muted-foreground")} aria-label={a.severity} />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[14px] font-medium">{a.title}</div>
+                            <div className="truncate text-[13px] text-muted-foreground">{a.detail}</div>
+                          </div>
+                          <Button size="sm" variant="outline" asChild><Link href={a.href}>{a.cta}</Link></Button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
+              {show("sites") && (
+                <section>
+                  <div className="mb-2 flex items-baseline justify-between"><h2 className="text-section">Location margins this week</h2><Link href="/analytics" className="text-[13px] text-primary hover:underline">Reports</Link></div>
+                  <div className="overflow-x-auto rounded-lg border bg-card">
+                    <table className="w-full text-[13px]">
+                      <thead className="bg-muted/50 text-left text-[12px] text-muted-foreground"><tr><th className="h-9 px-3 font-medium">Location</th><th className="px-3 text-right font-medium">Billed</th><th className="px-3 text-right font-medium">Labour cost</th><th className="px-3 text-right font-medium">Margin</th></tr></thead>
+                      <tbody>
+                        {data.week.sites.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">No rostered hours at locations with a bill rate this week. Set bill rates under Locations.</td></tr>}
+                        {data.week.sites.map((s) => (
+                          <tr key={s.siteId} className="h-11 border-t">
+                            <td className="px-3"><Link href={`/sites/${s.siteId}`} className="hover:underline">{s.name}</Link></td>
+                            <td className="num px-3 text-right">{money(s.revenue)}</td>
+                            <td className="num px-3 text-right">{money(s.cost)}</td>
+                            <td className={cn("num px-3 text-right", s.margin !== null && s.margin < 15 ? "text-destructive" : "")}>{s.margin === null ? "—" : `${s.margin.toFixed(1)}%`}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <div className="space-y-6">
+              {show("labour") && (
+                <section>
+                  <h2 className="text-section mb-2">Labour this week</h2>
+                  <dl className="divide-y rounded-lg border bg-card text-[13px]">
+                    <Row label="Rostered hours" value={`${data.week.hours.toFixed(1)} h`} sub={`${data.week.shifts} shifts`} />
+                    <Row label="Wages (award rates)" value={money(data.week.wages)} />
+                    <Row label={`Super`} value={money(data.week.super)} />
+                    <Row label="Labour cost" value={money(data.week.cost)} strong />
+                    <Row label="Billable revenue" value={money(data.week.revenue)} sub={`${data.week.billedShare.toFixed(0)}% of hours have a bill rate`} />
+                    <Row label="Gross profit" value={money(data.week.grossProfit)} strong sub={data.week.margin === null ? "No billable hours" : `${data.week.margin.toFixed(1)}% margin`} />
+                  </dl>
+                  <p className="mt-2 text-[12px] text-muted-foreground">
+                    From rostered times (worked times where clocked) with your pay rules. Excludes payroll tax and workers&apos; compensation.
+                    {data.week.unratedEmployees > 0 && ` ${data.week.unratedEmployees} employee${data.week.unratedEmployees === 1 ? " has" : "s have"} no pay rate and ${data.week.unratedEmployees === 1 ? "is" : "are"} left out.`}
+                  </p>
+                </section>
+              )}
+              {show("overtime") && (
+                <section>
+                  <h2 className="text-section mb-2">Overtime exposure</h2>
+                  <div className="rounded-lg border bg-card">
+                    <div className="flex items-baseline justify-between border-b px-4 py-2.5 text-[13px]"><span className="text-muted-foreground">Overtime hours rostered</span><span className="num font-medium">{data.week.overtimeHours.toFixed(1)} h</span></div>
+                    {data.week.approachingOvertime.length === 0 ? <p className="px-4 py-4 text-[13px] text-muted-foreground">Nobody is within 10% of {data.week.weeklyOtHours} hours this week.</p> : (
+                      <ul className="divide-y">
+                        {data.week.approachingOvertime.map((g) => (
+                          <li key={g.guardId} className="flex items-center justify-between px-4 py-2.5 text-[13px]">
+                            <Link href={`/guards/${g.guardId}`} className="hover:underline">{g.name}</Link>
+                            <span className={cn("num", g.hours > data.week.weeklyOtHours ? "text-destructive" : "text-warning")}>{g.hours.toFixed(1)} / {data.week.weeklyOtHours} h</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+              )}
+              {show("compliance") && (
+                <section>
+                  <h2 className="text-section mb-2">Compliance</h2>
+                  <div className="divide-y rounded-lg border bg-card text-[13px]">
+                    <Line href="/compliance" label="Expired licences" value={data.compliance.expired} bad />
+                    <Line href="/compliance" label="Expiring within 30 days" value={data.compliance.expiring30} />
+                    <Line href="/compliance" label="Waiting for verification" value={data.compliance.unverified} />
+                    <Line href="/training" label="Overdue mandatory training" value={data.compliance.overdueTraining} bad />
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card>
-              <CardHeader><CardTitle>Today&apos;s shifts</CardTitle></CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader><TableRow>
-                    <TableHead>Time</TableHead><TableHead>Guard</TableHead><TableHead>Site</TableHead><TableHead>Status</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {data.todayShifts.length === 0 && <TableRow><TableCell colSpan={4} className="text-center py-6 text-muted-foreground">No shifts today.</TableCell></TableRow>}
-                    {data.todayShifts.map((s) => (
-                      <TableRow key={s.id}>
-                        <TableCell>{fmtTime(s.startAt)}–{fmtTime(s.endAt)}</TableCell>
-                        <TableCell>
-                          {s.guard ? `${s.guard.firstName} ${s.guard.lastName}` : <span className="text-muted-foreground italic">Unassigned</span>}
-                        </TableCell>
-                        <TableCell>{s.site.name}</TableCell>
-                        <TableCell><StatusBadge status={s.status} /></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle>Recent SMS activity</CardTitle></CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader><TableRow>
-                    <TableHead>When</TableHead><TableHead>Dir</TableHead><TableHead>Guard / #</TableHead><TableHead>Body</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {data.recentSms.length === 0 && <TableRow><TableCell colSpan={4} className="text-center py-6 text-muted-foreground">No SMS yet.</TableCell></TableRow>}
-                    {data.recentSms.map((l) => (
-                      <TableRow key={l.id}>
-                        <TableCell className="whitespace-nowrap text-xs">{fmtDateTime(l.receivedAt)}</TableCell>
-                        <TableCell>
-                          {l.direction === "OUTBOUND"
-                            ? <Badge className="bg-blue-500/15 text-blue-700 border-blue-500/40">OUT</Badge>
-                            : <Badge className="bg-purple-500/15 text-purple-700 border-purple-500/40">IN</Badge>}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {l.guard ? `${l.guard.firstName} ${l.guard.lastName}` : <span className="font-mono">{formatPhoneAU(l.fromNumber)}</span>}
-                        </TableCell>
-                        <TableCell className="max-w-[16rem] truncate text-xs">{l.body}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        </>
+        </div>
       )}
     </>
+  );
+}
+
+function LinkStat({ href, label, value, sub, bad, warn }: { href: string; label: string; value: number; sub: string; bad?: boolean; warn?: boolean }) {
+  return (
+    <Link href={href} className="block bg-card transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40">
+      <Stat label={label} value={value} sub={sub} tone={bad ? "text-destructive" : warn ? "text-warning" : undefined} />
+    </Link>
+  );
+}
+
+function Row({ label, value, sub, strong }: { label: string; value: string; sub?: string; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+      <dt className="text-muted-foreground">{label}{sub && <span className="block text-[12px]">{sub}</span>}</dt>
+      <dd className={cn("num", strong && "font-semibold text-foreground")}>{value}</dd>
+    </div>
+  );
+}
+
+function Line({ href, label, value, bad }: { href: string; label: string; value: number; bad?: boolean }) {
+  return (
+    <Link href={href} className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/40">
+      <span>{label}</span>
+      <span className="flex items-center gap-2"><span className={cn("num", value > 0 && bad ? "text-destructive" : "")}>{value}</span><ArrowRight className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} /></span>
+    </Link>
   );
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api";
 import { licenceStatus } from "@/lib/licences";
-import { startOfWeekMon, endOfWeekSun, startOfDayInTz, endOfDayInTz, APP_TZ } from "@/lib/date";
+import { startOfWeekMon, endOfWeekSun, APP_TZ } from "@/lib/date";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -21,25 +21,13 @@ export async function GET() {
   const now = new Date();
   const weekStart = startOfWeekMon(now, tz);
   const weekEnd = endOfWeekSun(now, tz);
-  const dayStart = startOfDayInTz(now, tz);
-  const dayEnd = endOfDayInTz(now, tz);
   const rosterScope = { roster: { companyId } };
-  const [shiftsThisWeek, pendingCount, rejectedCount, activeGuards, todayShifts, recentSms, licences, activeAlarms, openIncidents, activePatrols] = await Promise.all([
+  // Counts for the navigation badges (the Overview page has its own endpoint).
+  const [shiftsThisWeek, pendingCount, rejectedCount, activeGuards, licences, activeAlarms, openIncidents, activePatrols] = await Promise.all([
     prisma.shift.count({ where: { ...rosterScope, startAt: { gte: weekStart, lte: weekEnd } } }),
     prisma.shift.count({ where: { ...rosterScope, status: "PENDING", startAt: { gte: now } } }),
     prisma.shift.count({ where: { ...rosterScope, status: "REJECTED", startAt: { gte: now } } }),
     prisma.guard.count({ where: { companyId, active: true } }),
-    prisma.shift.findMany({
-      where: { ...rosterScope, startAt: { gte: dayStart, lte: dayEnd } },
-      orderBy: { startAt: "asc" },
-      include: { guard: true, site: true },
-    }),
-    prisma.smsLog.findMany({
-      where: { guard: { companyId } },
-      orderBy: { receivedAt: "desc" },
-      take: 20,
-      include: { guard: true },
-    }),
     prisma.licence.findMany({
       where: { companyId, guard: { active: true } },
       select: { type: true, expiryDate: true, verification: true },
@@ -60,7 +48,5 @@ export async function GET() {
 
   return NextResponse.json({
     kpis: { shiftsThisWeek, pendingCount, rejectedCount, activeGuards, complianceAlerts, activeAlarms, openIncidents, activePatrols, timesheetsToApprove },
-    todayShifts,
-    recentSms,
   });
 }
