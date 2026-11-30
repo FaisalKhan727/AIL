@@ -311,8 +311,11 @@ async function main() {
   await page.goto(`${BASE}/client/requests`);
   await page.selectOption("#rq-kind", "EXTRA_SHIFT");
   await page.selectOption("#rq-site", d.a1.id);
-  await page.fill("#rq-start", `${localDate(5)}T18:00`);
-  await page.fill("#rq-end", `${localDate(5)}T23:00`);
+  // Date plus the time picker (typed the way people say it).
+  await page.fill("#rq-start", localDate(5));
+  await page.getByLabel("From time").fill("6pm"); await page.keyboard.press("Enter");
+  await page.fill("#rq-end", localDate(5));
+  await page.getByLabel("To time").fill("11pm"); await page.keyboard.press("Enter");
   await page.fill("#rq-details", `${TAG} two guards for our end of year party`);
   await page.getByRole("button", { name: "Send request" }).click();
   await page.locator("[data-testid=request-row]").first().waitFor({ timeout: 15_000 });

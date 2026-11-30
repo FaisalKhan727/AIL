@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
 import { localInputToUtc, utcToLocalInput } from "@/lib/date";
 import type { GuardShift } from "@/components/guard-app/shift-bits";
+import { DateTimeRange } from "@/components/ui/time-input";
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING: "You've asked for these times to be fixed. Waiting for the office.",
@@ -82,14 +83,7 @@ export function FixTimes({ shift }: { shift: GuardShift }) {
       {open && (
         <form onSubmit={submit} className="mt-3 space-y-3 rounded-md border bg-muted/30 p-3" aria-label="Fix my times">
           <div className="grid grid-cols-1 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor={`fs-${shift.id}`}>Started</Label>
-              <Input id={`fs-${shift.id}`} name="start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`fe-${shift.id}`}>Finished</Label>
-              <Input id={`fe-${shift.id}`} name="end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} required />
-            </div>
+            <DateTimeRange idPrefix={`f-${shift.id}`} step={5} start={start} end={end} labels={{ date: "Date", start: "Started", end: "Finished" }} onChange={(s, e) => { setStart(s); setEnd(e); }} />
             <div className="space-y-1">
               <Label htmlFor={`fb-${shift.id}`}>Unpaid break (minutes)</Label>
               <Input id={`fb-${shift.id}`} name="break" type="number" inputMode="numeric" min={0} max={600} value={breakMins} onChange={(e) => setBreakMins(e.target.value)} />

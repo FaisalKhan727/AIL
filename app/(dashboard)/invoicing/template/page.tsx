@@ -6,6 +6,7 @@ import { ArrowLeft, ImageUp, X } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TimeInput } from "@/components/ui/time-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/states";
@@ -182,8 +183,8 @@ export default function TemplatePage() {
               <div className="space-y-1"><Label htmlFor="t-in">Next invoice number</Label><Input id="t-in" type="number" min={(data.lastInvoice ?? 0) + 1} disabled={ro} value={invoiceNext} onChange={(e) => setInvoiceNext(e.target.value)} /></div>
               <div className="space-y-1"><Label htmlFor="t-qp">Quote prefix</Label><Input id="t-qp" disabled={ro} value={template.quotePrefix} maxLength={8} onChange={(e) => t("quotePrefix", e.target.value.replace(/[^A-Za-z0-9]/g, ""))} /></div>
               <div className="space-y-1"><Label htmlFor="t-qn">Next quote number</Label><Input id="t-qn" type="number" min={(data.lastQuote ?? 0) + 1} disabled={ro} value={quoteNext} onChange={(e) => setQuoteNext(e.target.value)} /></div>
-              <div className="space-y-1"><Label htmlFor="t-ns">Night rate from</Label><Input id="t-ns" type="time" disabled={ro} value={template.nightStart} onChange={(e) => t("nightStart", e.target.value)} /></div>
-              <div className="space-y-1"><Label htmlFor="t-ne">Night rate until</Label><Input id="t-ne" type="time" disabled={ro} value={template.nightEnd} onChange={(e) => t("nightEnd", e.target.value)} /></div>
+              <div className="space-y-1"><Label htmlFor="t-ns">Night rate from</Label><TimeInput id="t-ns" required disabled={ro} value={template.nightStart} onChange={(v) => t("nightStart", v)} /></div>
+              <div className="space-y-1"><Label htmlFor="t-ne">Night rate until</Label><TimeInput id="t-ne" required disabled={ro} value={template.nightEnd} after={template.nightStart} onChange={(v) => t("nightEnd", v)} /></div>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">Numbers never go backwards: the next number must be above the last one used. Changing a prefix applies to new invoices and quotes only.</p>
           </Panel>

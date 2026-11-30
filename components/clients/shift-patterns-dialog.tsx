@@ -5,6 +5,7 @@ import { Moon, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TimeInput } from "@/components/ui/time-input";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
@@ -104,10 +105,10 @@ function PatternRow({ p, onSave, onRemove }: { p: Pattern; onSave: (patch: Parti
   return (
     <tr className={cn("h-11 border-t", !p.active && "text-muted-foreground")}>
       <td className="px-3"><Input aria-label="Shift name" className="h-8 w-32" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== p.name && onSave({ name: name.trim() })} /></td>
-      <td className="px-2"><Input aria-label={`${p.name} start`} type="time" className="num h-8 w-28" defaultValue={p.startTime} onBlur={(e) => e.target.value && e.target.value !== p.startTime && onSave({ startTime: e.target.value })} /></td>
+      <td className="px-2"><TimeInput aria-label={`${p.name} start`} required className="w-32" inputClassName="h-8" value={p.startTime} onChange={(v) => v && v !== p.startTime && onSave({ startTime: v })} /></td>
       <td className="px-2">
         <span className="flex items-center gap-1.5">
-          <Input aria-label={`${p.name} finish`} type="time" className="num h-8 w-28" defaultValue={p.endTime} onBlur={(e) => e.target.value && e.target.value !== p.endTime && onSave({ endTime: e.target.value })} />
+          <TimeInput aria-label={`${p.name} finish`} required className="w-32" inputClassName="h-8" value={p.endTime} after={p.startTime} onChange={(v) => v && v !== p.endTime && onSave({ endTime: v })} />
           {crossesMidnight(p.startTime, p.endTime) && <Moon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-label="Finishes the next day" />}
           <span className="num whitespace-nowrap text-[12px] text-muted-foreground">{patternHours(p.startTime, p.endTime)} h</span>
         </span>

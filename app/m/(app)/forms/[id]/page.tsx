@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LocateFixed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput, TimeInput } from "@/components/ui/time-input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
@@ -26,8 +27,8 @@ function FieldInput({ f, value, onChange }: { f: FormField; value: Val; onChange
     case "textarea": return <Textarea id={id} rows={4} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} maxLength={5000} />;
     case "number": return <Input id={id} className="h-11" type="number" inputMode="decimal" min={f.min ?? undefined} max={f.max ?? undefined} value={value === null || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
     case "date": return <Input id={id} className="h-11" type="date" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
-    case "time": return <Input id={id} className="h-11" type="time" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
-    case "datetime": return <Input id={id} className="h-11" type="datetime-local" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
+    case "time": return <TimeInput id={id} inputClassName="h-11" value={(value as string) ?? ""} onChange={(v) => onChange(v || null)} />;
+    case "datetime": return <DateTimeInput id={id} value={(value as string) ?? ""} onChange={(v) => onChange(v || null)} />;
     case "yesno":
       return (
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby={`${id}-label`}>

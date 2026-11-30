@@ -20,6 +20,7 @@ import { Select } from "@/components/ui/select";
 import { money } from "@/lib/ops";
 import { downloadCsv } from "@/lib/csv-client";
 import { Pill, Stat, StatusPill, Tabs, useAct } from "@/components/ops/kit";
+import { DateTimeRange } from "@/components/ui/time-input";
 
 interface Timesheet {
   id: string;
@@ -343,9 +344,8 @@ function EditDialog({ t, onClose, onSave }: { t: Timesheet | null; onClose: () =
           <DialogTitle>Edit timesheet</DialogTitle>
           <DialogDescription>{t.guardName} · {t.siteName} · rostered {fmtTime(t.rosteredStart)}–{fmtTime(t.rosteredEnd)}{t.clockInAt ? ` · clocked in ${fmtTime(t.clockInAt)}` : ""}</DialogDescription>
         </DialogHeader>
+        <DateTimeRange idPrefix="ts" step={5} start={start} end={end} labels={{ date: "Date", start: "Started", end: "Finished" }} onChange={(s, e) => { setStart(s); setEnd(e); }} />
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1"><Label htmlFor="ts-start">Started</Label><Input id="ts-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="ts-end">Finished</Label><Input id="ts-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
           <div className="space-y-1"><Label htmlFor="ts-break">Unpaid break (minutes)</Label><Input id="ts-break" type="number" min={0} max={600} value={brk} onChange={(e) => setBrk(e.target.value)} /></div>
           <div className="space-y-1"><div className="label">Paid hours</div><div className="num pt-2 text-lg font-semibold">{hrs.toFixed(2)}</div></div>
         </div>

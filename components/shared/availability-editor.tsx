@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TimeInput } from "@/components/ui/time-input";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
@@ -86,9 +87,9 @@ export function AvailabilityEditor({ endpoint, large = false, onSaved }: { endpo
                 </Select>
                 {d.mode === "hours" && (
                   <span className="flex w-full items-center gap-1.5 sm:w-auto">
-                    <Input type="time" aria-label={`${DAY_NAMES[dow]} from`} className={cn("w-full sm:w-28", h)} value={d.start ?? ""} onChange={(e) => setDay(dow, { start: e.target.value })} />
+                    <TimeInput aria-label={`${DAY_NAMES[dow]} from`} className="w-full sm:w-32" inputClassName={h} value={d.start ?? ""} onChange={(v) => setDay(dow, { start: v })} placeholder="From" />
                     <span className="text-muted-foreground">to</span>
-                    <Input type="time" aria-label={`${DAY_NAMES[dow]} until`} className={cn("w-full sm:w-28", h)} value={d.end ?? ""} onChange={(e) => setDay(dow, { end: e.target.value })} />
+                    <TimeInput aria-label={`${DAY_NAMES[dow]} until`} className="w-full sm:w-32" inputClassName={h} value={d.end ?? ""} after={d.start || null} onChange={(v) => setDay(dow, { end: v })} placeholder="Until" />
                   </span>
                 )}
               </li>

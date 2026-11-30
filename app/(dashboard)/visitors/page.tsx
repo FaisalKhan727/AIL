@@ -14,6 +14,7 @@ import { api } from "@/lib/fetcher";
 import { fmtInTz } from "@/lib/date";
 import { ASSET_KINDS, ASSET_LABEL, PORTAL_VISITORS_KEY, type AssetKind } from "@/lib/field-ops/registers";
 import { useFieldSettings } from "@/components/field-ops/use-field-settings";
+import { DateTimeInput } from "@/components/ui/time-input";
 
 interface Visitor { id: string; siteId: string; siteName?: string; name: string; company: string | null; host: string | null; purpose: string | null; badgeNo: string | null; vehicleRego: string | null; phone: string | null; signedInAt: string; signedInBy: string; signedOutAt: string | null; signedOutBy: string | null; hasPhoto: boolean }
 interface VResp { rollCall: { total: number; sites: { siteId: string; siteName: string; count: number; people: Visitor[] }[] }; log: Visitor[] }
@@ -171,7 +172,7 @@ export default function VisitorsPage() {
             <div className="space-y-3">
               <div className="space-y-1.5"><Label htmlFor="i-to">Issued to</Label><Input id="i-to" value={issue.issuedTo} onChange={(e) => setIssue({ ...issue, issuedTo: e.target.value })} /></div>
               <div className="space-y-1.5"><Label htmlFor="i-co">Company (optional)</Label><Input id="i-co" value={issue.company} onChange={(e) => setIssue({ ...issue, company: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label htmlFor="i-due">Due back (optional, default 12 hours)</Label><Input id="i-due" type="datetime-local" value={issue.due} onChange={(e) => setIssue({ ...issue, due: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="i-due">Due back (optional, default 12 hours)</Label><DateTimeInput id="i-due" aria-label="Due back" value={issue.due} onChange={(v) => setIssue({ ...issue, due: v })} /></div>
             </div>
           )}
           <DialogFooter>

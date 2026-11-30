@@ -8,6 +8,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TimeInput } from "@/components/ui/time-input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -216,8 +217,8 @@ function Rules() {
           <div className="grid grid-cols-2 gap-3">
             {num("sr", "Super guarantee (%)", r.rules.superRate, (v) => set({ superRate: v }), "0.5", "12% from 1 July 2025")}
             <div />
-            <div className="space-y-1"><Label htmlFor="ns">Night rate from</Label><Input id="ns" type="time" value={r.rules.nightStart} disabled={!editable} onChange={(e) => set({ nightStart: e.target.value })} /></div>
-            <div className="space-y-1"><Label htmlFor="ne">Night rate until</Label><Input id="ne" type="time" value={r.rules.nightEnd} disabled={!editable} onChange={(e) => set({ nightEnd: e.target.value })} /></div>
+            <div className="space-y-1"><Label htmlFor="ns">Night rate from</Label><TimeInput id="ns" required value={r.rules.nightStart} disabled={!editable} onChange={(v) => set({ nightStart: v })} /></div>
+            <div className="space-y-1"><Label htmlFor="ne">Night rate until</Label><TimeInput id="ne" required value={r.rules.nightEnd} after={r.rules.nightStart} disabled={!editable} onChange={(v) => set({ nightEnd: v })} /></div>
             {num("do", "Overtime after (hours per shift)", r.rules.dailyOtHours, (v) => set({ dailyOtHours: v }), "0.5", "Award: 10, or 12 by agreement")}
             {num("wo", "Overtime after (hours per week)", r.rules.weeklyOtHours, (v) => set({ weeklyOtHours: v }), "0.5")}
             {num("mec", "Minimum engagement, casuals (hours)", r.rules.minEngagementCasual, (v) => set({ minEngagementCasual: v }), "0.5", "Shorter shifts are topped up at the ordinary rate. Check against the award.")}
@@ -397,7 +398,7 @@ function Holidays() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="hf">Starts at (part-day only)</Label>
-              <Input id="hf" type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} />
+              <TimeInput id="hf" value={fromTime} onChange={setFromTime} placeholder="Whole day" />
               <p className="text-xs text-muted-foreground">Leave blank for the whole day.</p>
             </div>
             <Button type="submit" className="w-full">Add holiday</Button>

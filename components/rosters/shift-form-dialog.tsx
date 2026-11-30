@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
 import { utcToLocalInput, localInputToUtc } from "@/lib/date";
+import { DateTimeRange } from "@/components/ui/time-input";
 import { cn } from "@/lib/utils";
 import { guardCompliance, type LicenceLike } from "@/lib/licences";
 
@@ -118,7 +119,7 @@ export function ShiftFormDialog({ open, onOpenChange, rosterId, initial, onSaved
     [allSites, initial?.siteId],
   );
 
-  const { register, handleSubmit, watch, getValues, reset, formState: { isSubmitting } } = useForm<FormValues>();
+  const { register, handleSubmit, watch, getValues, setValue, reset, formState: { isSubmitting } } = useForm<FormValues>();
 
   // Recurrence state (create mode only).
   const [recurEnabled, setRecurEnabled] = React.useState(false);
@@ -346,9 +347,17 @@ export function ShiftFormDialog({ open, onOpenChange, rosterId, initial, onSaved
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label>Start</Label><Input type="datetime-local" {...register("startAt", { required: true })} /></div>
-            <div className="space-y-1"><Label>End</Label><Input type="datetime-local" {...register("endAt", { required: true })} /></div>
+          <div>
+            <div>
+              <input type="hidden" {...register("startAt", { required: true })} />
+              <input type="hidden" {...register("endAt", { required: true })} />
+              <DateTimeRange
+                idPrefix="shift"
+                start={watch("startAt") ?? ""}
+                end={watch("endAt") ?? ""}
+                onChange={(st, en) => { setValue("startAt", st, { shouldDirty: true }); setValue("endAt", en, { shouldDirty: true }); }}
+              />
+            </div>
           </div>
 
           <div className="space-y-1"><Label>Role</Label><Input placeholder="Static, Patrol, Crowd…" {...register("role")} /></div>

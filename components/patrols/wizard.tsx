@@ -8,6 +8,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, GripVertical, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TimeInput } from "@/components/ui/time-input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/states";
@@ -181,8 +182,8 @@ export function PatrolWizard({ runId }: { runId?: string }) {
               <Input id="tours" type="number" min="0" max="24" value={d.toursPerDay} onChange={(e) => set("toursPerDay", e.target.value)} />
             </Field>
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Window from" htmlFor="ws"><Input id="ws" type="time" value={d.windowStart} onChange={(e) => set("windowStart", e.target.value)} /></Field>
-              <Field label="to" htmlFor="we"><Input id="we" type="time" value={d.windowEnd} onChange={(e) => set("windowEnd", e.target.value)} /></Field>
+              <Field label="Window from" htmlFor="ws"><TimeInput id="ws" required value={d.windowStart} onChange={(v) => set("windowStart", v)} /></Field>
+              <Field label="to" htmlFor="we"><TimeInput id="we" required value={d.windowEnd} after={d.windowStart} onChange={(v) => set("windowEnd", v)} /></Field>
             </div>
             <div className="space-y-1 sm:col-span-2">
               <Label>Days</Label>

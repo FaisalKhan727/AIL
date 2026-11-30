@@ -11,6 +11,7 @@ import { api } from "@/lib/fetcher";
 import { Panel, Pill, useAct, type Tone } from "@/components/ops/kit";
 import { REQUEST_KINDS, REQUEST_KIND_LABEL, type RequestKind } from "@/lib/client-portal";
 import { Empty, PortalHeading, useClientMe, useFormat } from "@/components/client-portal/shell";
+import { DateTimeInput } from "@/components/ui/time-input";
 
 interface Req { id: string; kind: RequestKind; site: string | null; details: string; preferredStart: string | null; preferredEnd: string | null; status: string; response: string | null; createdBy: string; createdAt: string }
 const STATUS: Record<string, { label: string; tone: Tone }> = {
@@ -60,8 +61,8 @@ export default function ClientRequests() {
             </div>
             {timed && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5"><Label htmlFor="rq-start">From</Label><Input id="rq-start" type="datetime-local" value={form.preferredStart} onChange={(e) => setForm((x) => ({ ...x, preferredStart: e.target.value }))} /></div>
-                <div className="space-y-1.5"><Label htmlFor="rq-end">To</Label><Input id="rq-end" type="datetime-local" value={form.preferredEnd} min={form.preferredStart || undefined} onChange={(e) => setForm((x) => ({ ...x, preferredEnd: e.target.value }))} /></div>
+                <div className="space-y-1.5"><Label htmlFor="rq-start">From</Label><DateTimeInput id="rq-start" aria-label="From" value={form.preferredStart} onChange={(v) => setForm((x) => ({ ...x, preferredStart: v }))} /></div>
+                <div className="space-y-1.5"><Label htmlFor="rq-end">To</Label><DateTimeInput id="rq-end" aria-label="To" value={form.preferredEnd} min={form.preferredStart || undefined} onChange={(v) => setForm((x) => ({ ...x, preferredEnd: v }))} /></div>
               </div>
             )}
             <div className="space-y-1.5">
