@@ -5,6 +5,10 @@
       "schedule": "0 22 * * *"
     },
     {
+      "path": "/api/cron/hr-reminders",
+      "schedule": "10 22 * * *"
+    },
+    {
       "path": "/api/cron/labour-hire",
       "schedule": "30 21 * * 1"
     },

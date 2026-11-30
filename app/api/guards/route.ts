@@ -8,6 +8,7 @@ import { guardCreateSchema } from "@/lib/validators";
 import { guardCompliance } from "@/lib/licences";
 import { adoptLegacyLicence } from "@/lib/server/licences";
 import { auditAdmin } from "@/lib/server/audit";
+import { startChecklist } from "@/lib/server/hr";
 import { pageArgs, pageHeaders, pageOf, pageParams } from "@/lib/pagination";
 import type { Prisma } from "@prisma/client";
 import { log } from "@/lib/log";
@@ -97,6 +98,8 @@ export async function POST(req: Request) {
     // New staff get the mandatory training straight away.
     await installLibrary(auth.companyId);
     await enrolMandatory(auth.companyId, { guardIds: [guard.id] });
+    // HR: their onboarding checklist starts from the company template.
+    await startChecklist(guard, "ONBOARDING").catch((err) => log.warn("hr.onboarding_start_failed", { err }));
     await auditAdmin(auth, "guard.created", { targetType: "GUARD", targetId: guard.id, summary: `Added employee ${guard.firstName} ${guard.lastName}` });
     return NextResponse.json(guard, { status: 201 });
   } catch (e: unknown) {
