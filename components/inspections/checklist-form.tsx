@@ -49,7 +49,7 @@ function Choice({ active, tone, onClick, children, label }: { active: boolean; t
   );
 }
 
-export function ChecklistForm({ items, value, onChange, idPrefix = "ck" }: { items: TemplateItem[]; value: ChecklistValue; onChange: (v: ChecklistValue) => void; idPrefix?: string }) {
+export function ChecklistForm({ items, value, onChange, idPrefix = "ck", stickyTop = "top-0" }: { items: TemplateItem[]; value: ChecklistValue; onChange: (v: ChecklistValue) => void; idPrefix?: string; /** Where the score bar sticks (below a fixed header). */ stickyTop?: string }) {
   const { toast } = useToast();
   const setAnswer = (id: string, v: string | number | null) => onChange({ ...value, answers: { ...value.answers, [id]: { value: v } } });
   const live = scoreInspection(items, value.answers);
@@ -57,7 +57,7 @@ export function ChecklistForm({ items, value, onChange, idPrefix = "ck" }: { ite
 
   return (
     <div className="space-y-3">
-      <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-[13px]" data-testid="live-score">
+      <div className={cn("sticky z-10 -mx-1 flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-[13px]", stickyTop)} data-testid="live-score">
         <span className="text-muted-foreground"><span className="num">{answeredCount}</span> of <span className="num">{items.length}</span> answered</span>
         <span className="flex items-center gap-2"><span className="num font-semibold">{live.score}%</span><ResultPill result={live.result} /></span>
       </div>

@@ -197,7 +197,7 @@ export default function GuardInspections() {
       ) : template && site ? (
         <section className="space-y-3">
           <div className="text-[13px] text-muted-foreground"><span className="font-medium text-foreground">{site.name}</span> · {template.name}{chosen ? ` · ${chosen.name}` : ""}</div>
-          <ChecklistForm items={template.items} value={value} onChange={setValue} idPrefix="m-ck" />
+          <ChecklistForm items={template.items} value={value} onChange={setValue} idPrefix="m-ck" stickyTop="top-12" />
           <Button className="h-12 w-full text-base" disabled={saving} onClick={submit}>{saving ? "Sending…" : "Submit inspection"}</Button>
           <Button variant="ghost" className="w-full" onClick={() => setStartedAt(null)}>Cancel</Button>
         </section>

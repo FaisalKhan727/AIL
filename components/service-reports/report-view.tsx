@@ -46,7 +46,8 @@ export function ServiceReportView({ report: r, template, profile, logo, issued }
     <article className="doc-sheet bg-white text-[12px] leading-[1.45] text-neutral-900" style={{ fontFamily: "var(--font-sans), system-ui, sans-serif" }} data-testid="service-report">
       <div className="h-1.5" style={{ background: accent }} />
       <div className="px-10 pb-10 pt-8">
-        <header className="flex items-start justify-between gap-8">
+        {/* Not a <header>: the global print stylesheet hides those (app chrome). */}
+        <div className="flex items-start justify-between gap-8">
           <div className="min-w-0">
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -64,7 +65,7 @@ export function ServiceReportView({ report: r, template, profile, logo, issued }
               {issued ? `Issued ${dmy(issued.issuedAt.slice(0, 10))} by ${issued.issuedBy}` : `Prepared ${dmy(r.generatedAt.slice(0, 10))} · not yet issued`}
             </div>
           </div>
-        </header>
+        </div>
 
         <p className="mt-4 text-neutral-700">
           {r.sites.length ? `Covers ${r.sites.length} location${r.sites.length === 1 ? "" : "s"}: ${r.sites.map((s) => s.name).join(", ")}.` : "No locations are linked to this client."}

@@ -98,7 +98,7 @@ export default function ServiceReportsPage() {
             <Stat label="Hours rostered" value={<span data-testid="sr-rostered">{h1(r.guarding.rosteredHours)}</span>} sub={`${r.guarding.shifts} shifts`} />
             <Stat label="Hours delivered" value={<span data-testid="sr-delivered">{h1(r.guarding.deliveredHours)}</span>} sub={`${pct(r.guarding.deliveredPct)} of rostered`} />
             <Stat label="On-time starts" value={<span data-testid="sr-ontime">{pct(r.guarding.onTimePct)}</span>} sub={`${r.guarding.onTime} of ${r.guarding.starts} within ${r.graceMins} min`} />
-            <Stat label="Unfilled shifts" value={<span data-testid="sr-unfilled">{r.guarding.unfilled}</span>} sub={`${r.guarding.noShows} no-shows`} />
+            <Stat label="Unfilled shifts" value={<span data-testid="sr-unfilled">{r.guarding.unfilled}</span>} sub={`${r.guarding.noShows} no-show${r.guarding.noShows === 1 ? "" : "s"}`} />
             <Stat label="Incidents" value={r.incidents.total} />
             <Stat label={`Alarms attended within ${r.alarms.slaMins} min`} value={<span data-testid="sr-alarm-sla">{pct(r.alarms.withinSlaPct)}</span>} sub={`${r.alarms.withinSla} of ${r.alarms.attended} attended · ${r.alarms.total} alarms`} />
             <Stat label="Patrol checkpoints" value={<span data-testid="sr-patrol">{pct(r.patrols.completionPct)}</span>} sub={`${r.patrols.scanned}/${r.patrols.stops} scanned · target ${r.patrols.slaPct}%`} tone={r.patrols.metSla === false ? "text-destructive" : undefined} />
