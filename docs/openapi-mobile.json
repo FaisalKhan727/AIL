@@ -1960,7 +1960,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "A patrol job and its stops",
+        "summary": "A patrol job: checkpoints in this job's order with site and sub-site, sub-site instructions, and access notes while the job is under way",
         "parameters": [
           {
             "name": "id",
@@ -2020,7 +2020,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Start, scan a stop, miss a stop, complete",
+        "summary": "Start, scan a checkpoint, miss a checkpoint, complete",
         "parameters": [
           {
             "name": "id",
@@ -2057,32 +2057,28 @@
                     ]
                   },
                   {
-                    "type": "object",
-                    "properties": {
-                      "action": {
-                        "type": "string",
-                        "enum": [
-                          "scan"
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PatrolScan"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "scan"
+                            ]
+                          },
+                          "stopId": {
+                            "type": "string",
+                            "description": "Deprecated: older apps' tap check-in, treated as method MANUAL with checkpointId."
+                          }
+                        },
+                        "required": [
+                          "action"
                         ]
-                      },
-                      "stopId": {
-                        "type": "string"
-                      },
-                      "note": {
-                        "type": "string"
-                      },
-                      "lat": {
-                        "type": "number",
-                        "nullable": true
-                      },
-                      "lng": {
-                        "type": "number",
-                        "nullable": true
                       }
-                    },
-                    "required": [
-                      "action",
-                      "stopId"
                     ]
                   },
                   {
@@ -2161,6 +2157,398 @@
           },
           "404": {
             "description": "Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "complete closes the job: checkpoints with nothing recorded become misses and managers are alerted. A successful scan returns the job plus scan: { duplicate, flags, checkpoint, at }."
+      }
+    },
+    "/api/m/patrol/scan": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Scan a checkpoint (QR label, NFC tag, GPS or manual) without naming the job",
+        "description": "A phone camera opening a label's /c/{token} link lands on /m/scan, which calls this. Limited to 120 scans a minute per guard.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatrolScan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded, or a duplicate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatrolScanResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the token was revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused. details.code: not_found (no such checkpoint in your company), not_assigned (the job is someone else's), job_not_active (details.jobId is the job to start), not_on_route, inactive, needs_location, off_site, needs_reason, needs_photo, needs_note (details.checkpoint says what it needs), needs_token, bad_photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many scans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/m/patrol/sync": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Replay checkpoint scans saved offline",
+        "description": "Up to 100 scans, each with opId (required) and at. Applied in phone-time order. Per scan: applied, duplicate (already recorded), rejected (final, with message) or retry (a server problem: keep it and try later).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "$ref": "#/components/schemas/PatrolScan"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scans": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/PatrolScan"
+                        }
+                      }
+                    },
+                    "required": [
+                      "scans"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "The opId"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "applied",
+                              "duplicate",
+                              "rejected",
+                              "retry"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "checkpoint": {
+                            "type": "string"
+                          },
+                          "flags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The batch couldn't be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the token was revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/m/patrol/tags": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Supervisors: sites with checkpoints, or one site's checkpoints (?siteId=) and whether each has a tag",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ sites } or { checkpoints: [{ id, name, method, zoneName, hasTag }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the token was revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a supervisor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Supervisors: register a checkpoint's NFC tag (uid null clears it)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkpointId": {
+                    "type": "string"
+                  },
+                  "uid": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The tag's serial number; stored as upper-case hex."
+                  }
+                },
+                "required": [
+                  "checkpointId",
+                  "uid"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "hasTag": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a tag id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the token was revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a supervisor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Checkpoint not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tag already registered to another checkpoint",
             "content": {
               "application/json": {
                 "schema": {
@@ -4700,6 +5088,130 @@
             }
           }
         ]
+      },
+      "PatrolScan": {
+        "type": "object",
+        "description": "One checkpoint scan. QR and NFC scans are proved by the token or tag; GPS by the phone's location; MANUAL needs a reason in note unless the checkpoint is set up for manual check-in.",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "NFC",
+              "QR",
+              "GPS",
+              "MANUAL"
+            ]
+          },
+          "qrToken": {
+            "type": "string",
+            "description": "The 24-character token from the label's /c/{token} link (QR)."
+          },
+          "nfcUid": {
+            "type": "string",
+            "description": "The tag's serial number in any common form: 04:a2:3b:4c, 04A23B4C or 04-A2-3B-4C (NFC)."
+          },
+          "checkpointId": {
+            "type": "string",
+            "description": "For GPS and MANUAL check-ins."
+          },
+          "jobId": {
+            "type": "string",
+            "description": "The patrol job. Optional on /api/m/patrol/scan: the guard's job under way with the checkpoint on its route is used."
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true
+          },
+          "accuracy": {
+            "type": "number",
+            "nullable": true,
+            "description": "Metres (68% confidence)."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "photo": {
+            "type": "string",
+            "nullable": true,
+            "description": "data:image/jpeg;base64,... JPEG, PNG or WebP, 2 MB max after decoding; the type is checked from the bytes."
+          },
+          "opId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "description": "Client-generated id; a repeat is reported as a duplicate, never recorded twice."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Phone time of a scan made offline."
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "PatrolScanResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "scanId": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkpoint": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "requirePhoto": {
+                "type": "boolean"
+              },
+              "requireNote": {
+                "type": "boolean"
+              }
+            }
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OUT_OF_ORDER",
+                "TOO_FAST",
+                "SHORT_DWELL",
+                "MANUAL",
+                "OFFLINE",
+                "OFF_SITE"
+              ]
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     }
   }
