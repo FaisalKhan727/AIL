@@ -191,3 +191,33 @@ and the less-than-8-hours-between-shifts penalty.
 - OR-Tools CP-SAT was evaluated and not adopted: the greedy, most-constrained-first search with exact per-shift scoring meets the hard constraints and runs in under a second. A solver would only add value for whole-week optimisation (e.g. minimising total overtime across all shifts) and can be added as a background worker later.
 - Overview figures shift slightly: revenue now includes penalty bill rates, unapproved shifts use rostered times, no-show shifts are excluded.
 - Subcontracted shifts have no cost source yet (shown under "no pay rate"). Profitability at 10,000 shifts/month is batched but not yet load-tested (Phase 6 load tests).
+
+## Phase 5 report: industry and clients
+
+| Module | After Phase 4 | After Phase 5 | Notes |
+|---|---|---|---|
+| Live operations | 7 | 8.5 | Map of coverage, clock-in positions, patrols and alarms. |
+| Client portal | — | 8 | New: coverage, roster, attendance, incidents, patrols/alarms, invoices/quotes, service reports, requests. |
+| Inspections | — | 8 | New: supervisor checklists on the phone (offline), scoring, photos, follow-ups, alerts. |
+| Service reports | — | 8 | New: client reports from recorded data, A4 print, issued snapshots with a link. |
+| Messaging | — | 8 | New (requested during the phase): chat, site channels, acknowledged announcements, push, offline send. |
+| Mobile API | — | 7.5 | New: bearer sign-in for native apps across the staff API; docs and OpenAPI. |
+| Platform | — | — | Security operations as a switchable module; local-date fixes; Xero refresh lock. |
+
+**Delivered**
+- Live map (Leaflet; tile server configurable): locations coloured by coverage with geofence, clock-in positions, patrol last checkpoint, open alarms. Positions come from clock-ins and scans only.
+- Security operations module (owner switch): alarm response, patrols and vehicles hidden from every menu, the staff app and the dashboard, and refused by their APIs when off.
+- Client portal at /client with its own users (ClientUser), 30-day sessions re-checked against the database, everything scoped by company and client; guard names hidden unless the company allows them; client requests answered from the console.
+- Supervisor inspections (Guard.isSupervisor): checklists with critical items, PASS / ATTENTION / FAIL scoring, photos, follow-up actions, offline submission replayed once, FAIL texts managers; console list, detail, follow-ups and checklist editor.
+- Service reports per client and period from recorded data (hours, on-time starts, unfilled shifts, incidents, alarm and patrol SLAs, inspections); A4 print with company branding; issued reports frozen behind /r/<token> and listed in the client portal.
+- Messaging: direct, group, site channels and announcements with acknowledgements; read state; attachments checked by content; SSE with polling fallback; push via FCM (iOS through APNs) with a logging fallback; staff-to-staff messages off by default.
+- Mobile API: phone + code sign-in issuing 90-day bearer tokens (hashed, revocable, revoked on deactivation), accepted by every staff endpoint; docs/mobile-api.md and docs/openapi-mobile.json.
+- Fixes: "today" used the UTC date (wrong until 10–11am in Australia) in patrol work, timesheet and payroll defaults, payment dates and imports; concurrent Xero refreshes could spend the single-use token (now serialised with an advisory lock); licence documents were readable by any signed-in non-staff session (now only the owner employee or an admin); printed invoices and quotes lost their letterhead.
+
+**Evidence**: 406 unit tests. Browser suites on a production build: inspections 54/54, client portal 75/75, messaging 90/90, live map and modules 13/13, plus earlier suites (cover, attendance, invoicing, self-service, reports) passing after the merges.
+
+**Open items**
+- Real-time messaging needs a long-running server; on serverless hosting it falls back to 15-second polling.
+- Push needs Firebase credentials (FCM_PROJECT_ID, FCM_SERVICE_ACCOUNT_JSON); email needs Resend. No manager sign-in for native apps yet.
+- Map tiles: OpenStreetMap's public servers aren't meant for commercial volume; set NEXT_PUBLIC_MAP_TILE_URL to a paid provider for production.
+- Rate limits are per server instance (Phase 6: move to Postgres/Redis).
