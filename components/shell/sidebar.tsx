@@ -15,7 +15,7 @@ import { useShell, type ThemeChoice } from "@/components/shell/shell-context";
 
 /** Counts for the sidebar badges; shares its cache with the dashboard. */
 export function useShellStatus() {
-  const dash = useQuery<{ kpis: { complianceAlerts?: number; activeAlarms?: number; openIncidents?: number; activePatrols?: number; timesheetsToApprove?: number } }>({
+  const dash = useQuery<{ kpis: { complianceAlerts?: number; activeAlarms?: number; openIncidents?: number; activePatrols?: number; timesheetsToApprove?: number; requestsPending?: number } }>({
     queryKey: ["dashboard"],
     queryFn: () => api(`/api/dashboard`),
     staleTime: 30_000,
@@ -32,6 +32,7 @@ export function useShellStatus() {
       incidents: dash.data?.kpis.openIncidents ?? 0,
       patrols: dash.data?.kpis.activePatrols ?? 0,
       timesheets: dash.data?.kpis.timesheetsToApprove ?? 0,
+      requests: dash.data?.kpis.requestsPending ?? 0,
     } as Record<BadgeKey, number>,
     smsLive: settings.data?.sms.configured,
   };

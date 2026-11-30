@@ -9,6 +9,7 @@ import { api } from "@/lib/fetcher";
 import { fmtInTz } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { type GuardShift, hoursBetween, shiftAction, shiftWhen } from "@/components/guard-app/shift-bits";
+import { AskSwap, SwapInbox, useSwaps } from "@/components/guard-app/swaps";
 
 interface Resp { upcoming: GuardShift[]; past: GuardShift[] }
 
@@ -20,6 +21,8 @@ export default function GuardShifts() {
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [declining, setDeclining] = React.useState<string | null>(null);
   const [reason, setReason] = React.useState("");
+  const swaps = useSwaps();
+  const swapPending = new Set((swaps.data?.mine ?? []).filter((x) => x.role === "from" && (x.status === "REQUESTED" || x.status === "ACCEPTED")).map((x) => x.shift.id));
 
   async function respond(s: GuardShift, action: "confirm" | "decline") {
     setBusyId(s.id);
@@ -42,6 +45,8 @@ export default function GuardShifts() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-2xl font-bold">Shifts</h1>
+
+      <SwapInbox />
 
       <div className="grid grid-cols-2 rounded-md border p-0.5 text-sm">
         {(["upcoming", "past"] as const).map((t) => (
@@ -100,6 +105,9 @@ export default function GuardShifts() {
                     <Button variant="destructive" disabled={busyId === s.id} onClick={() => respond(s, "decline")}>Decline shift</Button>
                   </div>
                 </div>
+              )}
+              {tab === "upcoming" && s.status === "CONFIRMED" && !s.clockInAt && new Date(s.startAt) > new Date() && (
+                <AskSwap shiftId={s.id} pending={swapPending.has(s.id)} />
               )}
               {s.status === "PENDING" && !s.canRespond && tab === "upcoming" && (
                 <p className="mt-2 text-xs text-muted-foreground">This shift has started. Call the office to confirm.</p>

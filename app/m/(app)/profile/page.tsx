@@ -3,7 +3,8 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, ChevronRight, LogOut, Palmtree } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { formatPhoneAU } from "@/lib/utils";
@@ -53,6 +54,23 @@ export default function GuardProfile() {
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">Wrong details? Ask the office to update them.</p>
       </section>
+
+      <ul className="divide-y rounded-lg border bg-card">
+        <li>
+          <Link href="/m/availability" className="flex min-h-[52px] items-center gap-3 p-3.5 text-sm">
+            <CalendarClock className="h-5 w-5 text-muted-foreground" />
+            <span className="flex-1"><span className="block font-medium">Availability</span><span className="block text-xs text-muted-foreground">When you can and can&apos;t work</span></span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/m/leave" className="flex min-h-[52px] items-center gap-3 p-3.5 text-sm">
+            <Palmtree className="h-5 w-5 text-muted-foreground" />
+            <span className="flex-1"><span className="block font-medium">Leave</span><span className="block text-xs text-muted-foreground">Request time off and see decisions</span></span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </li>
+      </ul>
 
       {data.otherCompanies.length > 0 && (
         <section>
