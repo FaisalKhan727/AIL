@@ -139,7 +139,9 @@ async function main() {
   await card.getByRole("button", { name: "View", exact: true }).click();
   const img = card.locator("img");
   await img.waitFor();
-  check("licence photo opens in the viewer", (await img.getAttribute("src")) === `/api/licences/${lic.id}/document` && await img.evaluate((el) => el.complete && el.naturalWidth > 0));
+  // Wait for the image to finish loading rather than sampling it the moment it appears.
+  const loaded = await img.evaluate((el) => (el.complete && el.naturalWidth > 0) || new Promise((r) => { el.addEventListener("load", () => r(el.naturalWidth > 0)); el.addEventListener("error", () => r(false)); setTimeout(() => r(el.complete && el.naturalWidth > 0), 10_000); }));
+  check("licence photo opens in the viewer", (await img.getAttribute("src")) === `/api/licences/${lic.id}/document` && loaded);
   await card.locator("summary").click();
   const hist = await card.locator("ol").innerText();
   check("licence history lists added, document and verified", /Added/.test(hist) && /Document attached/.test(hist) && /Verified/.test(hist));
