@@ -175,3 +175,30 @@ describe("API key of company A", () => {
     expect(JSON.stringify(one.json)).not.toContain(PA.qr.qrCode!);
   });
 });
+
+describe("scheduled tours", () => {
+  it("generates each run's tours once, with a shuffled order fixed per job, and alerts a late start once", async () => {
+    const { generateScheduledJobs } = await import("@/lib/server/patrol");
+    const { patrolTimingAlerts } = await import("@/lib/server/patrol-scan");
+    const cps = await Promise.all(["a", "b", "c", "d", "e"].map((n) => prisma.checkpoint.create({ data: { companyId: A.companyId, siteId: A.site.id, name: `S-${n}`, method: "QR", qrCode: newCheckpointToken() } })));
+    const run = await prisma.patrolRun.create({
+      data: { companyId: A.companyId, code: "S1", name: "Scheduled", rate: 50, toursPerDay: 3, windowStart: "00:00", windowEnd: "23:59", randomise: true, defaultGuardId: A.guard.id, routeItems: { create: cps.map((c, i) => ({ checkpointId: c.id, position: i })) } },
+    });
+    const n1 = await generateScheduledJobs(A.companyId, { days: 3, runId: run.id });
+    const n2 = await generateScheduledJobs(A.companyId, { days: 3, runId: run.id });
+    expect(n1).toBeGreaterThanOrEqual(7); // today's remaining tours and two full days
+    expect(n2).toBe(0);
+    const jobs = await prisma.patrolJob.findMany({ where: { runId: run.id } });
+    for (const j of jobs) {
+      expect([...j.routeOrder].sort()).toEqual(cps.map((c) => c.id).sort());
+      expect(j.guardId).toBe(A.guard.id);
+      expect(j.stopCount).toBe(5);
+    }
+    // A tour whose window opened an hour ago and hasn't started: one alert, however often the check runs.
+    const late = jobs[0];
+    await prisma.patrolJob.update({ where: { id: late.id }, data: { windowStart: new Date(Date.now() - 3_600_000), windowEnd: new Date(Date.now() + 3_600_000) } });
+    await patrolTimingAlerts();
+    await patrolTimingAlerts();
+    expect(await prisma.patrolAlert.count({ where: { jobId: late.id, key: "LATE_START" } })).toBe(1);
+  });
+});
