@@ -18,7 +18,7 @@ export async function GET() {
   const companyId = auth.companyId;
   const now = new Date();
 
-  const [claims, swaps, leave] = await Promise.all([
+  const [claims, swaps, leave, adjustments] = await Promise.all([
     prisma.shiftOffer.findMany({
       where: { companyId, status: "CLAIMED", needsApproval: true, shift: { guardId: null, status: { not: "CANCELLED" } } },
       orderBy: { respondedAt: "asc" },
@@ -30,9 +30,14 @@ export async function GET() {
       include: { shift: { select: shiftSelect } },
     }),
     prisma.leaveRequest.findMany({ where: { companyId, status: "PENDING" }, orderBy: { startDate: "asc" } }),
+    prisma.adjustmentRequest.findMany({
+      where: { companyId, status: "PENDING" },
+      orderBy: { createdAt: "asc" },
+      include: { shift: { select: { id: true, startAt: true, endAt: true, clockInAt: true, clockOutAt: true, clockInMethod: true, workedStart: true, workedEnd: true, breakMins: true, payRunId: true, invoiceId: true, site: { select: { name: true } } } } },
+    }),
   ]);
 
-  const guardIds = Array.from(new Set([...claims.map((c) => c.guardId), ...swaps.flatMap((s) => [s.fromGuardId, s.toGuardId]), ...leave.map((l) => l.guardId)].filter((x): x is string => Boolean(x))));
+  const guardIds = Array.from(new Set([...claims.map((c) => c.guardId), ...swaps.flatMap((s) => [s.fromGuardId, s.toGuardId]), ...leave.map((l) => l.guardId), ...adjustments.map((a) => a.guardId)].filter((x): x is string => Boolean(x))));
   const guards = await prisma.guard.findMany({ where: { companyId, id: { in: guardIds } }, select: { id: true, firstName: true, lastName: true } });
   const nameOf = new Map(guards.map((g) => [g.id, `${g.firstName} ${g.lastName}`]));
   const name = (id: string | null) => (id ? nameOf.get(id) ?? "Unknown employee" : null);
@@ -57,6 +62,12 @@ export async function GET() {
       fromGuardId: s.fromGuardId, fromName: name(s.fromGuardId), toGuardId: s.toGuardId, toName: name(s.toGuardId),
       stillAssigned: s.shift.guardId === s.fromGuardId,
       shift: shiftOut(s.shift), conflicts: conflictsOut(swapChecks.get(s.id)),
+    })),
+    adjustments: adjustments.map((a) => ({
+      id: a.id, guardId: a.guardId, guardName: name(a.guardId), reason: a.reason, createdAt: a.createdAt,
+      proposedStart: a.proposedStart, proposedEnd: a.proposedEnd, proposedBreakMins: a.proposedBreakMins,
+      locked: Boolean(a.shift.payRunId || a.shift.invoiceId),
+      shift: { id: a.shift.id, startAt: a.shift.startAt, endAt: a.shift.endAt, site: a.shift.site, clockInAt: a.shift.clockInAt, clockOutAt: a.shift.clockOutAt, clockInMethod: a.shift.clockInMethod, workedStart: a.shift.workedStart, workedEnd: a.shift.workedEnd, breakMins: a.shift.breakMins },
     })),
     leave: leave.map((l, i) => ({
       id: l.id, guardId: l.guardId, guardName: name(l.guardId), type: l.type, note: l.note, createdAt: l.createdAt,

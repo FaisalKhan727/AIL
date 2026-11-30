@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/fetcher";
+import { useToast } from "@/components/ui/toast";
 import { fmtDate, fmtTime, localInputToUtc, utcToLocalInput } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { CONTINUOUS_GAP_MINS, shiftPeriod, UNIT_LABEL, type AllowanceClaim, type AllowanceRule } from "@/lib/payroll";
@@ -83,15 +84,28 @@ export default function TimesheetsPage() {
   const approvedHours = all.filter((t) => t.status === "APPROVED").reduce((n, t) => n + t.hours, 0);
   const clean = all.filter((t) => open(t) && t.status === "PENDING" && t.flags.length === 0);
 
+  const { toast } = useToast();
   const patch = (t: Timesheet, body: Record<string, unknown>, ok?: string) =>
     act(async () => { await api(`/api/timesheets/${t.id}`, { method: "PATCH", body: JSON.stringify(body) }); await refresh(); }, ok);
-  const approveMany = (ids: string[]) =>
-    act(async () => {
-      const r = await api<{ approved: number }>(`/api/timesheets/approve`, { method: "POST", body: JSON.stringify({ ids }) });
+  const approveMany = async (ids: string[]) => {
+    type R = { approved: number; skipped: { id: string; reason: string }[] };
+    let total = 0;
+    let left: R["skipped"] = [];
+    const ok = await act(async () => {
+      const r = await api<R>(`/api/timesheets/approve`, { method: "POST", body: JSON.stringify({ ids }) });
+      total = r.approved;
+      left = r.skipped;
+      const flagged = r.skipped.filter((x) => !x.reason.startsWith("Time correction"));
+      if (flagged.length && window.confirm(`${flagged.length} of these ${flagged.length === 1 ? "has" : "have"} flags:\n\n${flagged.slice(0, 8).map((x) => `• ${all.find((t) => t.id === x.id)?.guardName ?? ""}: ${x.reason}`).join("\n")}${flagged.length > 8 ? "\n…" : ""}\n\nApprove ${flagged.length === 1 ? "it" : "them"} anyway?`)) {
+        const r2 = await api<R>(`/api/timesheets/approve`, { method: "POST", body: JSON.stringify({ ids: flagged.map((x) => x.id), includeFlagged: true }) });
+        total += r2.approved;
+        left = r.skipped.filter((x) => x.reason.startsWith("Time correction")).concat(r2.skipped);
+      }
       setSel(new Set());
       await refresh();
-      return r;
-    }, `${ids.length} timesheet${ids.length === 1 ? "" : "s"} approved`);
+    });
+    if (ok) toast({ title: `${total} timesheet${total === 1 ? "" : "s"} approved`, description: left.length ? `${left.length} left for review${left.some((x) => x.reason.startsWith("Time correction")) ? ", including time corrections waiting in Requests" : ""}.` : undefined, variant: total ? "success" : "default" });
+  };
 
   function exportRows(kind: "csv" | "xlsx") {
     const out = all.map((t) => ({

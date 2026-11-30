@@ -25,8 +25,13 @@ interface Leave {
   startDate: string; endDate: string; days: number;
   shifts: (ShiftRef & { status: string; canOpen: boolean })[];
 }
-interface Resp { claims: Claim[]; swaps: Swap[]; leave: Leave[] }
-type TabKey = "claims" | "swaps" | "leave";
+interface Adjustment {
+  id: string; guardId: string; guardName: string; reason: string; createdAt: string; locked: boolean;
+  proposedStart: string | null; proposedEnd: string | null; proposedBreakMins: number | null;
+  shift: ShiftRef & { clockInAt: string | null; clockOutAt: string | null; clockInMethod: string | null; workedStart: string | null; workedEnd: string | null; breakMins: number };
+}
+interface Resp { claims: Claim[]; swaps: Swap[]; leave: Leave[]; adjustments: Adjustment[] }
+type TabKey = "claims" | "swaps" | "leave" | "adjustments";
 
 const when = (s: ShiftRef) => `${fmtInTz(s.startAt, "EEE d MMM")} · ${fmtInTz(s.startAt, "HH:mm")}–${fmtInTz(s.endAt, "HH:mm")}`;
 
@@ -71,7 +76,7 @@ export default function RequestsPage() {
   React.useEffect(() => {
     if (!data || landed.current) return;
     landed.current = true;
-    if (!data.claims.length) setTab(data.swaps.some((s) => s.status === "ACCEPTED") || (data.swaps.length && !data.leave.length) ? "swaps" : data.leave.length ? "leave" : "claims");
+    if (!data.claims.length) setTab(data.swaps.some((s) => s.status === "ACCEPTED") || (data.swaps.length && !data.leave.length) ? "swaps" : data.leave.length ? "leave" : data.adjustments.length ? "adjustments" : "claims");
   }, [data]);
 
   async function decide(kind: TabKey, id: string, action: "approve" | "decline", extra: Record<string, unknown> = {}, ok?: string) {
@@ -90,7 +95,7 @@ export default function RequestsPage() {
     <>
       <PageHeader
         title="Requests"
-        description="Open-shift claims, shift swaps and leave from the staff app. Each decision is texted to the people involved."
+        description="Open-shift claims, shift swaps, leave and time corrections from the staff app. Each decision is texted to the people involved."
         actions={<Button variant="outline" asChild><Link href="/settings">Approval settings</Link></Button>}
       />
       <Tabs<TabKey>
@@ -100,6 +105,7 @@ export default function RequestsPage() {
           { key: "claims", label: "Open shift claims", count: data?.claims.length },
           { key: "swaps", label: "Swaps", count: data ? pendingSwaps : undefined },
           { key: "leave", label: "Leave", count: data?.leave.length },
+          { key: "adjustments", label: "Time corrections", count: data?.adjustments.length },
         ]}
       />
 
@@ -177,6 +183,41 @@ export default function RequestsPage() {
                   ) : <p className="text-xs text-success">No shifts rostered in this period.</p>}
                 </Row>
               ))}
+            </ul>
+          ))}
+          {tab === "adjustments" && (data.adjustments.length === 0 ? (
+            <EmptyState title="No time corrections waiting">When someone forgets to clock in or out, or records the wrong time, they can ask for a correction in the staff app. The original clock record is kept either way.</EmptyState>
+          ) : (
+            <ul className="divide-y rounded-lg border bg-card">
+              {data.adjustments.map((a) => {
+                const t = (v: string | null) => (v ? fmtInTz(v, "HH:mm") : "—");
+                const curStart = a.shift.workedStart ?? a.shift.clockInAt;
+                const curEnd = a.shift.workedEnd ?? a.shift.clockOutAt;
+                return (
+                  <Row
+                    key={a.id}
+                    title={<>{a.guardName} · {a.shift.site.name}</>}
+                    sub={<>{when(a.shift)} rostered · asked {fmtInTz(a.createdAt, "d MMM HH:mm")}</>}
+                    actions={<>
+                      <Button size="sm" variant="outline" disabled={isBusy("adjustments", a.id)} onClick={() => { const note = window.prompt("Reason for declining (texted to them, optional)") ?? undefined; decide("adjustments", a.id, "decline", note ? { note } : {}); }}><X /> Decline</Button>
+                      <Button size="sm" disabled={a.locked || isBusy("adjustments", a.id)} title={a.locked ? "Already paid or invoiced" : undefined} onClick={() => decide("adjustments", a.id, "approve", {}, "Timesheet corrected")}><Check /> Approve</Button>
+                    </>}
+                  >
+                    <div className="overflow-x-auto">
+                      <table className="text-[12px]">
+                        <thead className="text-muted-foreground"><tr><th className="pr-4 text-left font-medium"></th><th className="pr-4 text-left font-medium">Start</th><th className="pr-4 text-left font-medium">Finish</th><th className="text-left font-medium">Break</th></tr></thead>
+                        <tbody className="num">
+                          <tr><td className="pr-4 text-muted-foreground">Clock record{a.shift.clockInMethod ? ` (${a.shift.clockInMethod.toLowerCase()})` : ""}</td><td className="pr-4">{t(a.shift.clockInAt)}</td><td className="pr-4">{t(a.shift.clockOutAt)}</td><td></td></tr>
+                          <tr><td className="pr-4 text-muted-foreground">Timesheet now</td><td className="pr-4">{t(curStart)}</td><td className="pr-4">{t(curEnd)}</td><td>{a.shift.breakMins} min</td></tr>
+                          <tr className="font-medium"><td className="pr-4">Requested</td><td className="pr-4">{a.proposedStart ? t(a.proposedStart) : "no change"}</td><td className="pr-4">{a.proposedEnd ? t(a.proposedEnd) : "no change"}</td><td>{a.proposedBreakMins != null ? `${a.proposedBreakMins} min` : "no change"}</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs">&ldquo;{a.reason}&rdquo;</p>
+                    {a.locked && <Pill tone="amber">Already paid or invoiced: correct it in the next pay run instead</Pill>}
+                  </Row>
+                );
+              })}
             </ul>
           ))}
         </>

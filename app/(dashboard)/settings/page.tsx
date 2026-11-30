@@ -189,6 +189,33 @@ export default function SettingsPage() {
                 </span>
               </span>
             </label>
+            <div className="space-y-2 border-t pt-4">
+              <div className="text-[13px] font-medium">Attendance</div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="geo-mode">Clock-in location check</Label>
+                  <select id="geo-mode" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.geofence_mode ?? "flag"} onChange={(e) => setForm((f) => ({ ...f, geofence_mode: e.target.value }))}>
+                    <option value="off">Off: don&apos;t check location</option>
+                    <option value="flag">Flag: allow, mark as off site for review</option>
+                    <option value="block">Block: refuse clock-in outside the radius</option>
+                  </select>
+                  <p className="text-xs text-muted-foreground">Applies to locations with coordinates set. Owner only.</p>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="late-grace">Late after (minutes past start)</Label>
+                  <Input id="late-grace" type="number" min="0" max="120" value={form.late_grace_mins ?? "10"} onChange={(e) => setForm((f) => ({ ...f, late_grace_mins: e.target.value }))} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="att-phones">Text attendance alerts to</Label>
+                <Input id="att-phones" placeholder="+61412345678, +61498765432" value={form.attendance_alert_phones ?? ""} onChange={(e) => setForm((f) => ({ ...f, attendance_alert_phones: e.target.value }))} />
+                <p className="text-xs text-muted-foreground">Mobile numbers of the managers or control room on call, separated by commas. Employees are also texted when they miss a clock-in or clock-out.</p>
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={(form.attendance_alerts ?? "true") === "true"} onChange={(e) => setForm((f) => ({ ...f, attendance_alerts: e.target.checked ? "true" : "false" }))} />
+                <span><span className="font-medium">Text managers about attendance problems</span><span className="block text-xs text-muted-foreground">Missed or late clock-ins, missing clock-outs, early finishes and off-site clock-ins. Each problem is sent once.</span></span>
+              </label>
+            </div>
             <Button onClick={save}>Save settings</Button>
           </CardContent>
         </Card>

@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/labour-hire",
       "schedule": "30 21 * * 1"
+    },
+    {
+      "path": "/api/cron/attendance",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

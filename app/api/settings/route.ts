@@ -33,9 +33,9 @@ const updateSchema = z.record(z.string(), z.string().max(4000));
 // Keys this endpoint may write. Pay rules, accounting, alarm contacts and the
 // rest have their own endpoints with their own checks; anything else sent
 // here (the page posts back everything it loaded) is ignored.
-const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval"]);
+const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval", "geofence_mode", "attendance_alerts", "late_grace_mins", "attendance_alert_phones"]);
 /** Changing these affects pay and legal compliance, so only an owner can. */
-const OWNER_ONLY = new Set(["timezone", "compliance_block"]);
+const OWNER_ONLY = new Set(["timezone", "compliance_block", "geofence_mode"]);
 
 const validTz = (tz: string) => { try { new Intl.DateTimeFormat("en-AU", { timeZone: tz }); return true; } catch { return false; } };
 
@@ -48,10 +48,18 @@ export async function PATCH(req: Request) {
   const current = new Map((await prisma.setting.findMany({ where: { companyId: auth.companyId } })).map((s) => [s.key, s.value]));
   const entries = Object.entries(parsed.data).filter(([k, v]) => EDITABLE.has(k) && current.get(k) !== v);
   for (const [k, v] of entries) {
-    if (OWNER_ONLY.has(k) && auth.role !== "OWNER") return jsonError("Only an owner can change the timezone or compliance blocking.", 403);
+    if (OWNER_ONLY.has(k) && auth.role !== "OWNER") return jsonError("Only an owner can change the timezone, compliance blocking or the clock-in location rule.", 403);
     if (k === "timezone" && !validTz(v)) return jsonError(`"${v}" isn't a timezone. Use one like Australia/Melbourne.`, 400);
     if (k === "company_name" && !v.trim()) return jsonError("Company name can't be empty.", 400);
     if (k === "open_shift_approval" && v !== "true" && v !== "false") return jsonError("Open shift approval must be on or off.", 400);
+    if (k === "geofence_mode" && !["off", "flag", "block"].includes(v)) return jsonError("Clock-in location check must be off, flag or block.", 400);
+    if (k === "attendance_alert_phones") {
+      const list = v.split(",").map((p) => p.trim()).filter(Boolean);
+      if (list.length > 10) return jsonError("Up to 10 numbers for attendance alerts.", 400);
+      for (const p of list) if (!/^\+61\d{9}$/.test(p)) return jsonError(`"${p}" isn't a mobile number in +61 format.`, 400);
+    }
+    if (k === "attendance_alerts" && v !== "true" && v !== "false") return jsonError("Attendance alerts must be on or off.", 400);
+    if (k === "late_grace_mins" && !(/^\d+$/.test(v) && Number(v) >= 0 && Number(v) <= 120)) return jsonError("Grace period must be 0 to 120 minutes.", 400);
   }
   for (const [key, value] of entries) {
     await prisma.setting.upsert({

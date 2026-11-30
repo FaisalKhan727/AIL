@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
 import { getPaySettings, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
+import { logChanges } from "@/lib/server/shift-history";
 
 const schema = z.object({
   action: z.enum(["approve", "dispute", "reopen", "edit", "allowances"]),
@@ -76,5 +77,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     await prisma.shift.update({ where: { id: s.id }, data: { tsStatus: "PENDING", tsApprovedAt: null, tsApprovedBy: null } });
   }
   const fresh = await prisma.shift.findUniqueOrThrow({ where: { id: s.id }, include: timesheetInclude });
+  // Every timesheet decision and correction is kept with before and after
+  // values; the clock-in and clock-out records themselves are never edited.
+  const pick = (x: typeof s) => ({ workedStart: x.workedStart, workedEnd: x.workedEnd, breakMins: x.breakMins, tsStatus: x.tsStatus, tsNote: x.tsNote, allowanceClaims: x.allowanceClaims, shortBreakWaived: x.shortBreakWaived });
+  const label: Record<typeof d.action, string> = { edit: "Timesheet times edited", allowances: "Timesheet allowances changed", approve: "Timesheet approved", dispute: "Timesheet disputed", reopen: "Timesheet reopened" };
+  await logChanges(auth.companyId, who, [{ action: `timesheet.${d.action}`, shiftId: s.id, rosterId: s.rosterId, summary: `${label[d.action]}${d.note ? `: ${d.note}` : ""}`, before: pick(s), after: pick(fresh) }]);
   return NextResponse.json(serialiseTimesheet(fresh));
 }

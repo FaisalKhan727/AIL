@@ -29,6 +29,8 @@ export const guardCreateSchema = z.object({
 
 export const guardUpdateSchema = guardCreateSchema.partial();
 
+const optNum = z.union([z.number(), z.string()]).nullish().transform((v) => (v === undefined ? undefined : v === null || v === "" ? null : Number(v))).refine((v) => v == null || Number.isFinite(v), "Must be a number");
+
 export const siteCreateSchema = z.object({
   name: z.string().trim().min(1),
   address: z.string().trim().min(1),
@@ -39,9 +41,13 @@ export const siteCreateSchema = z.object({
   notes: z.string().optional().or(z.literal("").transform(() => undefined)),
   active: z.boolean().optional(),
   allowances: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
-});
+  // Clock-in geofence. Empty clears the coordinates (no location check).
+  latitude: optNum.refine((v) => v == null || (v >= -90 && v <= 90), "Latitude must be between -90 and 90"),
+  longitude: optNum.refine((v) => v == null || (v >= -180 && v <= 180), "Longitude must be between -180 and 180"),
+  geofenceM: z.coerce.number().int().min(25, "Geofence must be at least 25 m").max(5000, "Geofence can be at most 5 km").optional(),
+}).refine((v) => (v.latitude == null) === (v.longitude == null), { message: "Enter both latitude and longitude, or neither", path: ["latitude"] });
 
-export const siteUpdateSchema = siteCreateSchema.partial();
+export const siteUpdateSchema = siteCreateSchema.innerType().partial().refine((v) => v.latitude === undefined || (v.latitude == null) === (v.longitude == null), { message: "Enter both latitude and longitude, or neither", path: ["latitude"] });
 
 export const rosterCreateSchema = z.object({
   name: z.string().trim().min(1),

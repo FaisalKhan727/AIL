@@ -19,6 +19,9 @@ interface FormValues {
   notes?: string;
   active?: boolean;
   allowances?: string[];
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+  geofenceM?: string | number;
 }
 
 interface Props {
@@ -33,9 +36,10 @@ export function SiteFormDialog({ open, onOpenChange, initial, onSaved }: Props) 
     defaultValues: { active: true, ...initial },
   });
   const { toast } = useToast();
-  React.useEffect(() => { if (open) reset({ active: true, allowances: [], ...initial }); }, [open, initial, reset]);
+  React.useEffect(() => { if (open) reset({ active: true, allowances: [], geofenceM: 200, ...initial }); }, [open, initial, reset]);
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = async (raw: FormValues) => {
+    const values = { ...raw, latitude: raw.latitude === "" ? null : raw.latitude, longitude: raw.longitude === "" ? null : raw.longitude, geofenceM: raw.geofenceM === "" || raw.geofenceM == null ? undefined : Number(raw.geofenceM) };
     try {
       if (initial?.id) {
         await api(`/api/sites/${initial.id}`, { method: "PATCH", body: JSON.stringify(values) });
@@ -73,6 +77,28 @@ export function SiteFormDialog({ open, onOpenChange, initial, onSaved }: Props) 
             onChange={(v: string[]) => setValue("allowances", v, { shouldDirty: true })}
             hint="Paid to every guard on every shift at this site, e.g. the aviation allowance at an airport."
           />
+          <fieldset className="space-y-2 rounded-md border p-3">
+            <legend className="px-1 text-[13px] font-medium">Clock-in location</legend>
+            <div className="grid grid-cols-[1fr_1fr_110px] gap-2">
+              <div className="space-y-1"><Label htmlFor="s-lat">Latitude</Label><Input id="s-lat" inputMode="decimal" placeholder="-37.8225" {...register("latitude")} /></div>
+              <div className="space-y-1"><Label htmlFor="s-lng">Longitude</Label><Input id="s-lng" inputMode="decimal" placeholder="144.9580" {...register("longitude")} /></div>
+              <div className="space-y-1"><Label htmlFor="s-geo">Radius (m)</Label><Input id="s-geo" type="number" min="25" max="5000" step="5" {...register("geofenceM")} /></div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => {
+                if (!navigator.geolocation) return toast({ title: "This browser can't share its location", variant: "error" });
+                navigator.geolocation.getCurrentPosition(
+                  (p) => { setValue("latitude", p.coords.latitude.toFixed(6), { shouldDirty: true }); setValue("longitude", p.coords.longitude.toFixed(6), { shouldDirty: true }); },
+                  () => toast({ title: "Couldn't get your location", description: "Allow location access, or paste the coordinates from a map.", variant: "error" }),
+                  { enableHighAccuracy: true, timeout: 10000 },
+                );
+              }}>Use my current location</Button>
+              {watch("latitude") && watch("longitude") ? (
+                <a className="text-[12px] text-primary hover:underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${watch("latitude")}&mlon=${watch("longitude")}#map=17/${watch("latitude")}/${watch("longitude")}`}>Check on a map ↗</a>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">Staff clocking in further than the radius from this point are flagged (or blocked, depending on Settings). Leave blank to skip the location check. In Google Maps, right-click the entrance to copy its coordinates.</p>
+          </fieldset>
           <div className="space-y-1"><Label>Notes</Label><Textarea rows={2} {...register("notes")} /></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register("active")} /> Active</label>
           <DialogFooter>

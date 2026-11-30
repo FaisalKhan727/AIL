@@ -180,10 +180,11 @@ export async function shiftsInLeave(companyId: string, guardId: string, from: st
 
 /** Requests waiting on a manager: open-shift claims, swaps a colleague accepted, and leave. */
 export async function requestsPendingCount(companyId: string): Promise<number> {
-  const [claims, swaps, leave] = await Promise.all([
+  const [claims, swaps, leave, adjustments] = await Promise.all([
     prisma.shiftOffer.count({ where: { companyId, status: "CLAIMED", needsApproval: true, shift: { guardId: null } } }),
     prisma.shiftSwap.count({ where: { companyId, status: "ACCEPTED" } }),
     prisma.leaveRequest.count({ where: { companyId, status: "PENDING" } }),
+    prisma.adjustmentRequest.count({ where: { companyId, status: "PENDING" } }),
   ]);
-  return claims + swaps + leave;
+  return claims + swaps + leave + adjustments;
 }
