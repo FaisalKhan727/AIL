@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/fetcher";
-import { fmtTime } from "@/lib/date";
+import { todayLocal, fmtTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/ops";
 import { DataTable, Pill, ResourceDialog, Stat, StatusPill, Tabs, auDate, useAct, type Col } from "@/components/ops/kit";
@@ -28,7 +28,7 @@ interface Job {
 }
 interface JobsResp { jobs: Job[]; guards: { id: string; name: string }[] }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLocal();
 
 export default function PatrolsPage() {
   const qc = useQueryClient();

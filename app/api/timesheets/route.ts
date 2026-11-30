@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { todayIn } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { periodFor } from "@/lib/payroll";
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
   if ("error" in auth) return auth.error;
   const settings = await getPaySettings(auth.companyId);
   const sp = new URL(req.url).searchParams;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(settings.tz);
   const def = periodFor(today, settings.frequency, settings.anchor);
   const start = sp.get("start") ?? def.start;
   const end = sp.get("end") ?? def.end;

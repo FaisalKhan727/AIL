@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireGuard } from "@/lib/api";
 import { refLabel } from "@/lib/ops";
-import { todayUtc } from "@/lib/server/ops";
+import { todayFor } from "@/lib/server/ops";
+import { getPaySettings } from "@/lib/server/payroll";
 import { enrolMandatory, installLibrary, syncTrainingSoon } from "@/lib/server/training";
 
 // Everything a guard has to action besides rostered shifts.
@@ -14,7 +15,7 @@ export async function GET() {
     await installLibrary(auth.companyId);
     await enrolMandatory(auth.companyId, { guardIds: [auth.guardId] });
   });
-  const today = todayUtc();
+  const today = todayFor((await getPaySettings(auth.companyId)).tz);
   const yesterday = new Date(today.getTime() - 86_400_000);
   const [alarms, jobs, enrollments, sites] = await Promise.all([
     prisma.alarm.findMany({ where: { guardId: auth.guardId, status: { in: ["DISPATCHED", "EN_ROUTE", "ON_SCENE"] } }, orderBy: { dispatchedAt: "desc" } }),

@@ -48,6 +48,7 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
     headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
   });
   const json = (await res.json().catch(() => ({}))) as Partial<TokenResponse> & { error?: string };
   if (!res.ok || !json.access_token || !json.refresh_token) throw new XeroError(`Xero sign-in failed (${json.error || res.status})`, res.status);
@@ -102,13 +103,25 @@ export async function client(companyId: string) {
   let row = await prisma.integration.findUnique({ where: { companyId_provider: { companyId, provider: "XERO" } } });
   if (!row?.accessTokenEnc || !row.refreshTokenEnc || !row.tenantId) throw new XeroError("Xero isn't connected.");
 
-  async function refresh() {
-    const t = await tokenRequest({ grant_type: "refresh_token", refresh_token: decrypt(row!.refreshTokenEnc!) });
-    // Xero rotates refresh tokens: the new one must be saved or the next refresh fails.
-    row = await prisma.integration.update({
-      where: { id: row!.id },
-      data: { accessTokenEnc: encrypt(t.access_token), refreshTokenEnc: encrypt(t.refresh_token), expiresAt: new Date(Date.now() + t.expires_in * 1000) },
-    });
+  // Xero rotates refresh tokens: each one works once, and the new one must be
+  // saved or the next refresh fails. Two requests refreshing at the same time
+  // (a sync and a manual push, or two server instances) would both spend the
+  // same token and disconnect the company. So refreshes are serialised with a
+  // Postgres advisory lock held for the refresh, and the row is re-read inside
+  // the lock: if another request already refreshed, its token is used.
+  async function refresh(force = false) {
+    const seen = row!.refreshTokenEnc;
+    row = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`xero:${row!.id}`}))`;
+      const cur = await tx.integration.findUniqueOrThrow({ where: { id: row!.id } });
+      const fresh = cur.expiresAt && cur.expiresAt.getTime() > Date.now() + 120_000;
+      if (cur.refreshTokenEnc !== seen || (!force && fresh)) return cur; // someone else refreshed
+      const t = await tokenRequest({ grant_type: "refresh_token", refresh_token: decrypt(cur.refreshTokenEnc!) });
+      return tx.integration.update({
+        where: { id: cur.id },
+        data: { accessTokenEnc: encrypt(t.access_token), refreshTokenEnc: encrypt(t.refresh_token), expiresAt: new Date(Date.now() + t.expires_in * 1000) },
+      });
+    }, { timeout: 30_000, maxWait: 30_000 });
   }
   if (!row.expiresAt || row.expiresAt.getTime() < Date.now() + 120_000) await refresh();
 
@@ -124,7 +137,7 @@ export async function client(companyId: string) {
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
-    if (res.status === 401 && !retried) { await refresh(); return raw(method, path, body, true); }
+    if (res.status === 401 && !retried) { await refresh(true); return raw(method, path, body, true); }
     if (res.status === 429) throw new XeroError("Xero's rate limit was hit. Wait a minute and try again.", 429);
     const text = await res.text();
     let json: unknown = null;

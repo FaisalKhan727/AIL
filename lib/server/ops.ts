@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getSmsAdapter } from "@/lib/sms";
+import { todayIn } from "@/lib/date";
 
 /** id -> display name maps for the plain foreign keys on the ops tables. */
 export async function lookups(companyId: string) {
@@ -46,4 +47,5 @@ export async function guardsOnShift(companyId: string, now: Date = new Date()) {
 }
 
 export const dateOnly = (s: string) => new Date(`${s.slice(0, 10)}T00:00:00.000Z`);
-export const todayUtc = () => dateOnly(new Date().toISOString());
+/** Today's date in the company's timezone, as a date-only value (UTC midnight). */
+export const todayFor = (tz: string) => dateOnly(todayIn(tz));

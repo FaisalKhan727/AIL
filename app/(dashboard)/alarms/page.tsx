@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/fetcher";
-import { fmtDateTime, fmtTime } from "@/lib/date";
+import { todayLocal, fmtDateTime, fmtTime } from "@/lib/date";
 import { cn, formatPhoneAU } from "@/lib/utils";
 import { ALARM_TYPES, PRIORITIES, elapsedLabel, refLabel, responseSla, sopFor } from "@/lib/ops";
 import { downloadCsv } from "@/lib/csv-client";
@@ -460,7 +460,7 @@ function History({ alarms, loading }: { alarms: Alarm[]; loading: boolean }) {
           variant="outline"
           className="ml-auto"
           disabled={rows.length === 0}
-          onClick={() => downloadCsv(`alarm-log-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((a) => ({
+          onClick={() => downloadCsv(`alarm-log-${todayLocal()}.csv`, rows.map((a) => ({
             Ref: refLabel("ALM", a.ref), Triggered: a.triggeredAt, Site: a.siteName, Zone: a.zone ?? "", Type: a.type, Priority: a.priority,
             "Response (min)": mins(a)?.toFixed(1) ?? "", Resolved: a.resolvedAt ?? "", "Resolved by": a.resolvedBy ?? "", "False alarm": a.verification === "FALSE_ALARM" ? "Y" : "N",
             "SMS sent": a.events.some((e) => e.text.startsWith("SMS to ")) ? "Y" : "N", Outcome: a.outcome ?? "",

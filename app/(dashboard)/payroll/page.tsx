@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { todayLocal } from "@/lib/date";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ function Runs() {
   function start() {
     if (!settings) return;
     // Default to the last complete period: that's the one normally being paid.
-    const cur = periodFor(new Date().toISOString().slice(0, 10), settings.frequency, settings.anchor);
+    const cur = periodFor(todayLocal(), settings.frequency, settings.anchor);
     const prev = shiftPeriod(cur, -1);
     setForm({ periodStart: prev.start, periodEnd: prev.end, payDate: addDays(prev.end, 3) });
     setOpen(true);
@@ -172,7 +173,7 @@ function Rules() {
                 <tr key={v.id} className={cn("h-11 cursor-pointer border-t hover:bg-muted/40", v.id === version.id && "bg-primary/[0.05]")} onClick={() => setSelected(v.id)}>
                   <td className="px-3"><span className="font-medium">{v.name}</span>{v.source && <div className="truncate text-[12px] text-muted-foreground">{v.source}</div>}</td>
                   <td className="num px-3">{v.effectiveFrom === "2000-01-01" ? "Start" : v.effectiveFrom.split("-").reverse().join("/")}</td>
-                  <td className="px-3">{v.id === vers.currentId ? <Pill tone="green">In force today</Pill> : <Pill tone={v.status === "DRAFT" ? "amber" : v.status === "APPROVED" ? "blue" : "grey"}>{v.status === "DRAFT" ? "Draft" : v.status === "APPROVED" ? (v.effectiveFrom > new Date().toISOString().slice(0, 10) ? "Approved, upcoming" : "Approved, superseded") : "Retired"}</Pill>}</td>
+                  <td className="px-3">{v.id === vers.currentId ? <Pill tone="green">In force today</Pill> : <Pill tone={v.status === "DRAFT" ? "amber" : v.status === "APPROVED" ? "blue" : "grey"}>{v.status === "DRAFT" ? "Draft" : v.status === "APPROVED" ? (v.effectiveFrom > todayLocal() ? "Approved, upcoming" : "Approved, superseded") : "Retired"}</Pill>}</td>
                   <td className="px-3 text-muted-foreground">{v.createdBy}</td>
                   <td className="px-3 text-muted-foreground">{v.approvedBy ? `${v.approvedBy}, ${new Date(v.approvedAt!).toLocaleDateString("en-AU")}` : "—"}</td>
                 </tr>

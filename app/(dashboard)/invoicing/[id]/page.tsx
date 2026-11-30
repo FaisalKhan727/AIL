@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { todayLocal } from "@/lib/date";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
@@ -35,7 +36,7 @@ export default function InvoicePage() {
   const [sms, setSms] = React.useState(false);
   const [email, setEmail] = React.useState(true);
   const { data: integ } = useQuery<{ xero: { connected: boolean } }>({ queryKey: ["integrations"], queryFn: () => api(`/api/integrations`) });
-  const [pay, setPay] = React.useState({ amount: "", paidOn: new Date().toISOString().slice(0, 10), method: "BANK_TRANSFER", reference: "" });
+  const [pay, setPay] = React.useState({ amount: "", paidOn: todayLocal(), method: "BANK_TRANSFER", reference: "" });
   const reload = () => Promise.all([qc.invalidateQueries({ queryKey: ["invoice", id] }), qc.invalidateQueries({ queryKey: ["invoices"] })]);
   const recordPayment = (e: React.FormEvent) => {
     e.preventDefault();

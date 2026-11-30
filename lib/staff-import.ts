@@ -3,6 +3,7 @@
 // the same rules.
 
 import { normalisePhone } from "@/lib/phone";
+import { todayIn } from "@/lib/date";
 import type { AllowanceRule } from "@/lib/payroll";
 
 export const STAFF_COLUMNS = [
@@ -130,7 +131,7 @@ export function checkStaffRows(records: Record<string, unknown>[], headerMap: Re
     if (v.licenceExpiry) {
       licenceExpiry = parseDate(v.licenceExpiry);
       if (!licenceExpiry) errors.push(`Licence expiry "${v.licenceExpiry}" isn't a date (use dd/mm/yyyy)`);
-      else if (licenceExpiry < new Date().toISOString().slice(0, 10)) warnings.push("Licence has expired");
+      else if (licenceExpiry < todayIn()) warnings.push("Licence has expired");
     }
     if (!v.licenceNumber) warnings.push("No licence number");
     const codes: string[] = [];

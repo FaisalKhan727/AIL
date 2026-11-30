@@ -2,6 +2,16 @@ import { format, toZonedTime, fromZonedTime } from "date-fns-tz";
 
 export const APP_TZ = process.env.APP_TIMEZONE || "Australia/Melbourne";
 
+/** Today's calendar date (yyyy-MM-dd) in a timezone. Not UTC: in Australia
+ *  the UTC date is yesterday until 10 or 11am. */
+export function todayIn(tz: string = APP_TZ, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Today's date on this device (browser pages). */
+export const todayLocal = (now: Date = new Date()): string =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
 export function fmtInTz(d: Date | string, pattern: string, tz = APP_TZ): string {
   const date = typeof d === "string" ? new Date(d) : d;
   return format(toZonedTime(date, tz), pattern, { timeZone: tz });

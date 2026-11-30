@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/fetcher";
-import { fmtDateTime } from "@/lib/date";
+import { todayLocal, fmtDateTime } from "@/lib/date";
 import { INCIDENT_STATUSES, INCIDENT_TYPES, PRIORITIES, money, refLabel } from "@/lib/ops";
 import { downloadCsv } from "@/lib/csv-client";
 import { DataTable, ResourceDialog, StatusPill, Tabs, useAct, type Col } from "@/components/ops/kit";
@@ -65,7 +65,7 @@ export default function IncidentsPage() {
         description="Reports filed by guards in the field and by the office, with a full timeline for each."
         actions={
           <>
-            <Button variant="outline" disabled={rows.length === 0} onClick={() => downloadCsv(`incidents-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((i) => ({
+            <Button variant="outline" disabled={rows.length === 0} onClick={() => downloadCsv(`incidents-${todayLocal()}.csv`, rows.map((i) => ({
               ID: refLabel("INC", i.ref), Occurred: i.occurredAt, Site: i.siteName, Zone: i.zone ?? "", Type: i.type, Severity: i.severity, Status: i.status,
               "Reported by": i.guardName ?? "Office", "Assigned to": i.assignedTo ?? "", "Loss value": i.lossValue ?? "", Narrative: i.narrative,
             })))}><Download className="h-4 w-4" /> Export CSV</Button>

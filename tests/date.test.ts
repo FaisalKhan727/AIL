@@ -61,3 +61,14 @@ describe("startOfDayInTz / endOfDayInTz", () => {
     expect(end.toISOString()).toBe("2026-06-01T13:59:59.999Z"); // 2026-06-01 23:59:59.999 AEST
   });
 });
+
+import { todayIn } from "@/lib/date";
+describe("todayIn", () => {
+  it("is the local date, not the UTC one, early in the Australian morning", () => {
+    const t = new Date("2026-12-01T20:30:00Z"); // 7:30am 2 Dec in Melbourne
+    expect(t.toISOString().slice(0, 10)).toBe("2026-12-01");
+    expect(todayIn("Australia/Melbourne", t)).toBe("2026-12-02");
+    expect(todayIn("Australia/Perth", t)).toBe("2026-12-02");
+    expect(todayIn("Australia/Perth", new Date("2026-12-01T15:30:00Z"))).toBe("2026-12-01");
+  });
+});
