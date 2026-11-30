@@ -31,6 +31,7 @@ interface GuardDetail {
   payRate: string | null;
   employmentType: string;
   permanentNight: boolean;
+  isSupervisor: boolean;
   allowances: string[];
   payrollRef: string | null;
   notes: string | null;
@@ -245,6 +246,7 @@ export default function GuardDetailPage() {
           payRate: data.payRate ? String(data.payRate) : undefined,
           employmentType: data.employmentType,
           permanentNight: data.permanentNight,
+          isSupervisor: data.isSupervisor,
           allowances: data.allowances ?? [],
           payrollRef: data.payrollRef ?? undefined,
           notes: data.notes ?? undefined,

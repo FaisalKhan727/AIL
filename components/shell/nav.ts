@@ -68,6 +68,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/alarms", label: "Alarm response", icon: Siren, badge: "alarms", key: "a", keywords: "dispatch" },
       { href: "/incidents", label: "Incidents", icon: FileWarning, badge: "incidents", key: "i", keywords: "reports occurrence" },
       { href: "/patrols", label: "Patrols", icon: Route, badge: "patrols", keywords: "mobile patrol checkpoints" },
+      { href: "/inspections", label: "Inspections", icon: ClipboardList, keywords: "supervisor site audit checklist service reports" },
       { href: "/vehicles", label: "Vehicles", icon: Truck, keywords: "equipment fleet" },
       { href: "/subcontractors", label: "Subcontractors", icon: Handshake, keywords: "labour hire" },
     ],

@@ -21,6 +21,7 @@ interface FormValues {
   payRate?: string;
   employmentType?: string;
   permanentNight?: boolean;
+  isSupervisor?: boolean;
   allowances?: string[];
   payrollRef?: string;
   notes?: string;
@@ -121,6 +122,10 @@ export function GuardFormDialog({ open, onOpenChange, initial, onSaved }: Props)
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" {...register("permanentNight")} />
             <span>Permanent night worker<span className="block text-xs text-muted-foreground">Most rostered shifts include midnight to 6am (award cl. 20.3). Weekday night hours are paid at 130%, or 155% for casuals.</span></span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" {...register("isSupervisor")} />
+            <span>Supervisor<span className="block text-xs text-muted-foreground">Can carry out site inspections from the staff app.</span></span>
           </label>
           <AllowancePicker
             idPrefix="g-allow"

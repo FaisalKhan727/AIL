@@ -49,6 +49,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         payRate: data.payRate?.toString(),
         employmentType: data.employmentType,
         permanentNight: data.permanentNight,
+        isSupervisor: data.isSupervisor,
         allowances: data.allowances,
         payrollRef: data.payrollRef,
         notes: data.notes,

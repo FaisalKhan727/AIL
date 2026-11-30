@@ -6,6 +6,7 @@ import { BadgeCheck, CalendarDays, Home, ListChecks, UserRound } from "lucide-re
 import { VigiloMark, VigiloWordmark } from "@/components/shell/logo";
 import { cn } from "@/lib/utils";
 import { OfflineBanner, OfflineSync } from "@/components/guard-app/offline";
+import { InspectionSync } from "@/components/guard-app/inspection-sync";
 
 const TABS = [
   { href: "/m", label: "Today", icon: Home },
@@ -28,6 +29,7 @@ export function GuardShell({ children }: { children: React.ReactNode }) {
         <OfflineBanner />
       </header>
       <OfflineSync />
+      <InspectionSync />
       <main className="px-4 pb-tabbar pt-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t bg-card pb-safe sm:border-x" aria-label="Primary">
         <ul className="grid h-16 grid-cols-5">

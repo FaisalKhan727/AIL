@@ -16,7 +16,7 @@ export async function GET() {
   });
   const today = todayUtc();
   const yesterday = new Date(today.getTime() - 86_400_000);
-  const [alarms, jobs, enrollments, sites] = await Promise.all([
+  const [alarms, jobs, enrollments, sites, me] = await Promise.all([
     prisma.alarm.findMany({ where: { guardId: auth.guardId, status: { in: ["DISPATCHED", "EN_ROUTE", "ON_SCENE"] } }, orderBy: { dispatchedAt: "desc" } }),
     // Tonight's runs, plus anything still open from last night (runs cross midnight).
     prisma.patrolJob.findMany({
@@ -26,6 +26,7 @@ export async function GET() {
     }),
     prisma.enrollment.findMany({ where: { guardId: auth.guardId }, include: { course: { select: { title: true, category: true, mandatory: true, active: true } } }, orderBy: { createdAt: "desc" } }),
     prisma.site.findMany({ where: { companyId: auth.companyId, active: true }, select: { id: true, name: true, address: true }, orderBy: { name: "asc" } }),
+    prisma.guard.findUnique({ where: { id: auth.guardId }, select: { isSupervisor: true } }),
   ]);
   const siteById = new Map(sites.map((s) => [s.id, s]));
   return NextResponse.json({
@@ -39,5 +40,6 @@ export async function GET() {
     })),
     training: enrollments.filter((e) => e.course.active).map((e) => ({ id: e.id, title: e.course.title, category: e.course.category, mandatory: e.course.mandatory, status: e.status, score: e.score, dueAt: e.dueAt, expiresAt: e.expiresAt })),
     sites,
+    isSupervisor: Boolean(me?.isSupervisor),
   });
 }
