@@ -39,6 +39,10 @@ export const siteCreateSchema = z.object({
   notes: z.string().optional().or(z.literal("").transform(() => undefined)),
   active: z.boolean().optional(),
   allowances: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  // Where the site is, for checking clock-ins; null clears it.
+  latitude: z.number().finite().min(-90).max(90).nullable().optional(),
+  longitude: z.number().finite().min(-180).max(180).nullable().optional(),
+  geofenceM: z.number().int().min(25).max(5000).optional(),
 });
 
 export const siteUpdateSchema = siteCreateSchema.partial();

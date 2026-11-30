@@ -46,6 +46,13 @@ export const timesheetInclude = {
   guard: { select: { id: true, firstName: true, lastName: true, employmentType: true, payRate: true } },
   site: { select: { id: true, name: true, clientId: true } },
   payRun: { select: { id: true, number: true, status: true } },
+  // Breaks recorded in the staff app (or kiosk), in order.
+  breaks: { orderBy: { startAt: "asc" }, select: { id: true, startAt: true, endAt: true, paid: true, source: true } },
+  // The employee's open "fix my times" request, if any.
+  adjustments: {
+    where: { status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 1,
+    select: { id: true, proposedStart: true, proposedEnd: true, proposedBreakMins: true, reason: true, createdAt: true },
+  },
 } satisfies Prisma.ShiftInclude;
 type TsRow = Prisma.ShiftGetPayload<{ include: typeof timesheetInclude }>;
 
@@ -81,6 +88,17 @@ export async function priorShiftEnds(guardIds: string[], before: Map<string, Dat
   return out;
 }
 
+/** Attendance flags from the staff app, alongside timesheetFlags (lib/payroll.ts). */
+export function attendanceFlags(s: { offSite: boolean; recordedOffline: boolean; clockInDistanceM: number | null; clockOutDistanceM: number | null }): { code: string; label: string }[] {
+  const out: { code: string; label: string }[] = [];
+  if (s.offSite) {
+    const far = Math.max(s.clockInDistanceM ?? 0, s.clockOutDistanceM ?? 0);
+    out.push({ code: "OFF_SITE", label: far ? `Clocked ${far >= 1000 ? `${Math.round(far / 100) / 10} km` : `${far} m`} from site` : "Clocked off site" });
+  }
+  if (s.recordedOffline) out.push({ code: "OFFLINE", label: "Recorded offline" });
+  return out;
+}
+
 export function serialiseTimesheet(s: TsRow, now: Date = new Date(), ctx: { prevEnd?: Date | null; minBreakHours?: number } = {}) {
   const { start, end } = actualTimes(s);
   const gapMins = ctx.prevEnd ? shiftGapMins(ctx.prevEnd.getTime(), start.getTime()) : null;
@@ -103,12 +121,25 @@ export function serialiseTimesheet(s: TsRow, now: Date = new Date(), ctx: { prev
     note: s.tsNote,
     approvedBy: s.tsApprovedBy,
     approvedAt: s.tsApprovedAt,
-    flags: timesheetFlags(s, now, { gapMins, minBreakHours: ctx.minBreakHours, shortBreakWaived: s.shortBreakWaived }),
+    flags: [...timesheetFlags(s, now, { gapMins, minBreakHours: ctx.minBreakHours, shortBreakWaived: s.shortBreakWaived }), ...attendanceFlags(s)],
     gapMins,
     shortBreakWaived: s.shortBreakWaived,
     claims: parseClaims(s.allowanceClaims),
     payRun: s.payRun,
     invoiced: Boolean(s.invoiceId),
+    // Attendance detail from the staff app. breakMins above is already the
+    // recorded unpaid total when breaks were recorded (set at clock-out).
+    breaks: s.breaks.map((b) => ({
+      id: b.id, startAt: b.startAt, endAt: b.endAt, paid: b.paid, source: b.source,
+      mins: b.endAt ? Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60_000) : null,
+    })),
+    clockInMethod: s.clockInMethod,
+    clockOutMethod: s.clockOutMethod,
+    clockInDistanceM: s.clockInDistanceM,
+    clockOutDistanceM: s.clockOutDistanceM,
+    offSite: s.offSite,
+    recordedOffline: s.recordedOffline,
+    pendingAdjustment: s.adjustments[0] ?? null,
   };
 }
 
