@@ -68,7 +68,7 @@ function LoginInner() {
             <VigiloWordmark className="text-xl" />
           </div>
           <h2 className="text-title">Sign in</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Operations console for administrators.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Operations console, subcontractor and client portals.</p>
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>

@@ -31,6 +31,9 @@ export async function POST(req: Request) {
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const { email, name, password, role: newRole } = parsed.data;
+  if (await prisma.subcontractorUser.findUnique({ where: { email: email.toLowerCase() } }) || await prisma.clientUser.findUnique({ where: { email: email.toLowerCase() } })) {
+    return jsonError("That email already has a portal sign-in. Use a different email.", 409);
+  }
   try {
     const created = await prisma.adminUser.create({
       data: {

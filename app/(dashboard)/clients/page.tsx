@@ -1,7 +1,9 @@
 "use client";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, Inbox, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { ClientPortalAccessDialog } from "@/components/clients/portal-access";
 import { ShiftPatternsDialog } from "@/components/clients/shift-patterns-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -42,6 +44,9 @@ export default function ClientsPage() {
   const [editing, setEditing] = React.useState<Client | undefined>();
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [patternsFor, setPatternsFor] = React.useState<Client | null>(null);
+  const [portalFor, setPortalFor] = React.useState<Client | null>(null);
+  const { data: reqs } = useQuery<{ counts: Record<string, number> }>({ queryKey: ["client-requests", "counts"], queryFn: () => api(`/api/client-requests?status=NEW`) });
+  const newRequests = reqs?.counts.NEW ?? 0;
 
   function edit(c?: Client) {
     setEditing(c);
@@ -64,6 +69,7 @@ export default function ClientsPage() {
       c: (c) => (
         <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="outline" onClick={() => setPatternsFor(c)} title="The regular shifts each of this client's locations runs"><CalendarClock /> Shift patterns</Button>
+          <Button size="sm" variant="outline" onClick={() => setPortalFor(c)} title="Who at this client can sign in to the client portal"><KeyRound /> Portal access</Button>
           <Button size="sm" variant="ghost" className="px-2" aria-label="Edit client" onClick={() => edit(c)}><Pencil className="h-3.5 w-3.5" /></Button>
           <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label="Delete client" onClick={async () => {
             if (!confirm(`Delete ${c.name}? Its sites are kept and become unassigned.`)) return;
@@ -76,9 +82,13 @@ export default function ClientsPage() {
 
   return (
     <>
-      <PageHeader title="Clients" description="Who you work for, their locations, the shifts each location runs, and the service levels you've promised." actions={<Button onClick={() => edit()}><Plus className="h-4 w-4" /> Add client</Button>} />
+      <PageHeader title="Clients" description="Who you work for, their locations, the shifts each location runs, and the service levels you've promised." actions={<>
+        <Button asChild variant="outline"><Link href="/clients/requests"><Inbox className="h-4 w-4" /> Requests{newRequests > 0 && <span className="num ml-1 rounded bg-primary px-1.5 text-[11px] leading-4 text-primary-foreground">{newRequests}</span>}</Link></Button>
+        <Button onClick={() => edit()}><Plus className="h-4 w-4" /> Add client</Button>
+      </>} />
       {<DataTable loading={isLoading} cols={cols} rows={clients} onRow={edit} empty="No clients yet. Add one, then link its sites and patrol runs." />}
       <ShiftPatternsDialog client={patternsFor} onClose={() => setPatternsFor(null)} />
+      <ClientPortalAccessDialog client={portalFor} onClose={() => setPortalFor(null)} />
       <ResourceDialog
         open={open}
         onOpenChange={setOpen}

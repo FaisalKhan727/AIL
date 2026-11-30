@@ -11,6 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!session?.user?.companyId) redirect("/login");
   if (session.user.role === "GUARD") redirect("/m");
   if (session.user.role === "SUBCONTRACTOR") redirect("/portal");
+  if (session.user.role === "CLIENT") redirect("/client");
   if (!(await currentAdmin(session))) redirect("/login?expired=1");
 
   const setting = await prisma.setting.findUnique({

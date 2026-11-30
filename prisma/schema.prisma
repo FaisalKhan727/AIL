@@ -397,6 +397,9 @@ model Client {
   invoices Invoice[]
   quotes   Quote[]
 
+  portalUsers    ClientUser[]
+  portalRequests ClientRequest[]
+
   @@index([companyId])
 }
 
@@ -1070,6 +1073,58 @@ model SubcontractorUser {
   @@index([subcontractorId])
   @@index([companyId])
 }
+
+// ---- Client portal
+// People at a client (the security company's customer) who sign in to the
+// client portal at /client. They see only their own client's locations,
+// patrol runs, incidents and documents.
+model ClientUser {
+  id           String    @id @default(cuid())
+  companyId    String
+  clientId     String
+  email        String    @unique
+  name         String
+  passwordHash String
+  // Set to block sign-in; existing sessions stop working on the next request.
+  disabledAt   DateTime?
+  // Bumped on password reset, disable or enable: older sessions are refused.
+  tokenVersion Int       @default(0)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([companyId])
+}
+
+// A service request a client raises in the portal (an extra guard for an
+// event, changed hours, a complaint). Admins acknowledge and answer it.
+model ClientRequest {
+  id             String    @id @default(cuid())
+  companyId      String
+  clientId       String
+  siteId         String? // one of the client's locations, if it's about one
+  kind           String // EXTRA_SHIFT | CHANGE | COMPLAINT | OTHER
+  details        String
+  preferredStart DateTime?
+  preferredEnd   DateTime?
+  status         String    @default("NEW") // NEW | ACKNOWLEDGED | DONE | DECLINED
+  response       String?
+  respondedBy    String?
+  respondedAt    DateTime?
+  createdBy      String // the client user's name at the time
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([clientId, createdAt])
+}
+
+// ---- end client portal
 
 // A break taken during a shift, recorded from the staff app or kiosk.
 model ShiftBreak {

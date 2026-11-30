@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!sub) return jsonError("not found", 404);
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
-  if (await prisma.adminUser.findUnique({ where: { email: parsed.data.email } }) || await prisma.subcontractorUser.findUnique({ where: { email: parsed.data.email } })) {
+  if (await prisma.adminUser.findUnique({ where: { email: parsed.data.email } }) || await prisma.subcontractorUser.findUnique({ where: { email: parsed.data.email } }) || await prisma.clientUser.findUnique({ where: { email: parsed.data.email } })) {
     return jsonError("That email already has a Vigilo sign-in.", 409);
   }
   const password = randomBytes(9).toString("base64url");
