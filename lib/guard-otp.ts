@@ -2,6 +2,7 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSmsAdapter } from "@/lib/sms";
+import { log } from "@/lib/log";
 
 export { normalisePhone } from "@/lib/phone";
 
@@ -43,7 +44,7 @@ export async function requestOtp(phone: string): Promise<OtpRequestResult> {
       { guardId: guard.id, logBody: "Vigilo sign-in code sent (code not stored)" },
     );
   } catch (e) {
-    console.error("[guard-otp] could not send code:", e instanceof Error ? e.message : e);
+    log.error("guard-otp.could_not_send_code", { err: e });
     return "sms_unavailable";
   }
   return "sent";

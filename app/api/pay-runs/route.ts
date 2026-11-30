@@ -4,13 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
 import { buildLines, getPaySettings, periodBounds } from "@/lib/server/payroll";
-import { payRunInclude, serialisePayRun } from "@/lib/server/payruns";
+import { listPayRuns } from "@/lib/server/payruns";
+import { withLogging } from "@/lib/log";
 
-export async function GET() {
+async function get(_req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  const runs = await prisma.payRun.findMany({ where: { companyId: auth.companyId }, include: payRunInclude, orderBy: { number: "desc" }, take: 60 });
-  return NextResponse.json(await Promise.all(runs.map(serialisePayRun)));
+  return NextResponse.json(await listPayRuns(auth.companyId));
 }
 
 const schema = z.object({
@@ -21,7 +21,7 @@ const schema = z.object({
 
 // Draft a pay run from every approved timesheet in the period that hasn't
 // been paid yet. Those timesheets are locked to the run until it is deleted.
-export async function POST(req: Request) {
+async function post(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const settings = await getPaySettings(auth.companyId);
   const { from, to } = periodBounds(d.periodStart, d.periodEnd, settings.tz);
   const shifts = await prisma.shift.findMany({
-    where: { roster: { companyId: auth.companyId }, guardId: { not: null }, tsStatus: "APPROVED", payRunId: null, startAt: { gte: from, lt: to } },
+    where: { companyId: auth.companyId, guardId: { not: null }, tsStatus: "APPROVED", payRunId: null, startAt: { gte: from, lt: to } },
     select: { id: true },
   });
   if (shifts.length === 0) return jsonError("There are no approved, unpaid timesheets in this period.", 400);
@@ -55,9 +55,18 @@ export async function POST(req: Request) {
       },
     });
     // Guard against a race with another pay run grabbing the same shifts.
-    const linked = await tx.shift.updateMany({ where: { id: { in: shifts.map((s) => s.id) }, payRunId: null }, data: { payRunId: r.id } });
-    if (linked.count !== shifts.length) throw new Error("Some timesheets were just added to another pay run. Try again.");
+    // In chunks: a large company's period can have more shifts than one
+    // statement can take as parameters.
+    let linked = 0;
+    for (let i = 0; i < shifts.length; i += 10_000) {
+      linked += (await tx.shift.updateMany({ where: { id: { in: shifts.slice(i, i + 10_000).map((s) => s.id) }, payRunId: null }, data: { payRunId: r.id } })).count;
+    }
+    if (linked !== shifts.length) throw new Error("Some timesheets were just added to another pay run. Try again.");
     return r;
-  });
+  }, { timeout: 120_000, maxWait: 10_000 });
   return NextResponse.json({ id: run.id, number: run.number }, { status: 201 });
 }
+
+// Request id on the response and in the logs; unexpected errors logged and reported (lib/log.ts).
+export const GET = withLogging("/api/pay-runs", get);
+export const POST = withLogging("/api/pay-runs", post);

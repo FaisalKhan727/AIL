@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Upload, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { api } from "@/lib/fetcher";
+import { api, apiPage } from "@/lib/fetcher";
 import { formatPhoneAU } from "@/lib/utils";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { GuardFormDialog } from "@/components/guards/guard-form-dialog";
@@ -27,6 +27,8 @@ interface Guard {
   payRate: string | null;
   active: boolean;
 }
+
+const PAGE = 200;
 
 export default function GuardsPage() {
   const qc = useQueryClient();
@@ -50,15 +52,20 @@ export default function GuardsPage() {
   // keystroke — the query only re-runs once typing pauses for 300ms.
   const debouncedQ = useDebouncedValue(q, 300);
 
-  const { data: guards = [], isLoading, isFetching } = useQuery<Guard[]>({
-    queryKey: ["guards", debouncedQ, active],
-    queryFn: () => {
-      const params = new URLSearchParams();
+  // A page at a time: large companies have thousands of employees.
+  const { data, isLoading, isFetching, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ["guards", debouncedQ, active, "paged"],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE) });
       if (debouncedQ) params.set("q", debouncedQ);
       if (active !== "all") params.set("active", active);
-      return api(`/api/guards?${params.toString()}`);
+      return apiPage<Guard>(`/api/guards?${params.toString()}`, pageParam);
     },
+    getNextPageParam: (last) => last.nextCursor,
   });
+  const guards = React.useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data]);
+  const total = data?.pages[0]?.total ?? guards.length;
 
   async function deleteGuard(g: Guard) {
     if (!confirm(`Delete ${g.firstName} ${g.lastName}? Guards with shift history are kept as inactive instead of fully removed.`)) return;
@@ -93,7 +100,7 @@ export default function GuardsPage() {
     <>
       <PageHeader
         title="Employees"
-        description={`${guards.length} ${guards.length === 1 ? "employee" : "employees"}. New employees are assigned the mandatory training automatically.`}
+        description={`${total.toLocaleString("en-AU")} ${total === 1 ? "employee" : "employees"}. New employees are assigned the mandatory training automatically.`}
         actions={
           <>
             <Button variant="outline" onClick={() => setOpenImport(true)}>
@@ -218,6 +225,12 @@ export default function GuardsPage() {
           </Table>
         </CardContent>
       </Card>
+      {hasNextPage && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm text-muted-foreground">
+          <span>Showing {guards.length.toLocaleString("en-AU")} of {total.toLocaleString("en-AU")}</span>
+          <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>{isFetchingNextPage ? "Loading…" : "Load more"}</Button>
+        </div>
+      )}
 
       <GuardFormDialog
         open={openNew}

@@ -5,11 +5,17 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pushTo, type PushRecipient } from "@/lib/push";
+import { enqueueMany } from "@/lib/jobs";
 import type { Principal } from "@/lib/messaging/principal";
 import {
   canDirect, canPost, directKey, isMuted, memberKey, nextReadSeq, parseMemberKey, preview, SITE_WINDOW_DAYS, STAFF_DM_SETTING, staffDmEnabled,
   type ConversationKind, type MemberType, type Participant,
 } from "@/lib/messaging/rules";
+import { log } from "@/lib/log";
+
+/** Push recipients notified straight away; larger audiences go through background jobs in batches. */
+const PUSH_INLINE_MAX = 25;
+const PUSH_BATCH = 200;
 
 export class MessagingError extends Error {
   constructor(message: string, public status = 400) {
@@ -39,7 +45,7 @@ const ROSTERED = ["PENDING", "CONFIRMED", "WORKED"];
 export async function rosteredSiteIds(companyId: string, guardId: string, now = new Date()): Promise<string[]> {
   const { from, to } = window(now);
   const rows = await prisma.shift.findMany({
-    where: { guardId, roster: { companyId }, publishedAt: { not: null }, status: { in: ROSTERED }, startAt: { lte: to }, endAt: { gte: from } },
+    where: { guardId, companyId, publishedAt: { not: null }, status: { in: ROSTERED }, startAt: { lte: to }, endAt: { gte: from } },
     select: { siteId: true },
     distinct: ["siteId"],
   });
@@ -50,7 +56,7 @@ export async function rosteredSiteIds(companyId: string, guardId: string, now = 
 export async function rosteredGuardIds(companyId: string, siteId: string, now = new Date()): Promise<string[]> {
   const { from, to } = window(now);
   const rows = await prisma.shift.findMany({
-    where: { siteId, roster: { companyId }, guardId: { not: null }, guard: { active: true }, publishedAt: { not: null }, status: { in: ROSTERED }, startAt: { lte: to }, endAt: { gte: from } },
+    where: { siteId, companyId, guardId: { not: null }, guard: { active: true }, publishedAt: { not: null }, status: { in: ROSTERED }, startAt: { lte: to }, endAt: { gte: from } },
     select: { guardId: true },
     distinct: ["guardId"],
   });
@@ -520,12 +526,18 @@ async function notify(p: Principal, conv: Conv, m: MessageRow) {
   const [d] = await describe(p, await prisma.conversation.findMany({ where: { id: conv.id }, include: { members: { where: { leftAt: null }, take: 50 } } }));
   const title = conv.kind === "DIRECT" ? p.name : `${p.name} in ${d.title}`;
   const body = m.body ? preview(m.body, 140) : "Sent an attachment";
-  await pushTo(p.companyId, list, {
+  const message = {
     title: m.requiresAck ? `${d.title}: please acknowledge` : title,
     body,
     threadId: conv.id,
     data: { type: "message", conversationId: conv.id, messageId: m.id, seq: String(m.seq) },
-  });
+  };
+  // A conversation or small group is pushed straight away; a site channel or
+  // announcement to hundreds of people is fanned out by background jobs.
+  if (list.length <= PUSH_INLINE_MAX) { await pushTo(p.companyId, list, message); return; }
+  const jobs = [];
+  for (let i = 0; i < list.length; i += PUSH_BATCH) jobs.push({ kind: "push.send", companyId: p.companyId, payload: { companyId: p.companyId, recipients: list.slice(i, i + PUSH_BATCH), message } });
+  await enqueueMany(jobs);
 }
 
 // ---- editing, deleting, read, ack
@@ -640,6 +652,6 @@ export async function forgetGuard(companyId: string, guardId: string) {
 
 export function errorResponseBody(e: unknown): { status: number; error: string } {
   if (e instanceof MessagingError) return { status: e.status, error: e.message };
-  console.error("[messaging]", e instanceof Error ? e.message : e);
+  log.error("messaging", { err: e });
   return { status: 500, error: "Something went wrong. Try again." };
 }

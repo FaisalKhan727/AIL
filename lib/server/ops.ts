@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSmsAdapter } from "@/lib/sms";
 import { todayIn } from "@/lib/date";
+import { log } from "@/lib/log";
 
 /** id -> display name maps for the plain foreign keys on the ops tables. */
 export async function lookups(companyId: string) {
@@ -26,7 +27,7 @@ export async function trySms(to: string, body: string, guardId?: string): Promis
     await getSmsAdapter().sendSms(to, body, guardId ? { guardId } : undefined);
     return true;
   } catch (e) {
-    console.error("[sms] send failed:", e instanceof Error ? e.message : e);
+    log.warn("sms.send_failed", { err: e });
     return false;
   }
 }
@@ -35,7 +36,7 @@ export async function trySms(to: string, body: string, guardId?: string): Promis
 export async function guardsOnShift(companyId: string, now: Date = new Date()) {
   const shifts = await prisma.shift.findMany({
     where: {
-      roster: { companyId },
+      companyId,
       guardId: { not: null },
       status: { in: ["CONFIRMED", "WORKED"] },
       startAt: { lte: now },

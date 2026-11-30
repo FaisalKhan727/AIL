@@ -27,7 +27,7 @@ export default function RosterPage() {
       const r = await api<{ sent: number; failedCount: number; failed: { to: string; error?: string }[] }>(`/api/rosters/${id}/publish`, { method: "POST" });
       if (r.sent === 0 && r.failedCount === 0) toast({ title: "Nothing new to send", description: "Every assigned shift has already been sent." });
       else if (r.failedCount > 0) toast({ title: `Sent ${r.sent}, ${r.failedCount} failed`, description: r.failed.map((f) => `${f.to}: ${f.error ?? "failed"}`).join("\n"), variant: "error" });
-      else toast({ title: `Published: ${r.sent} employee${r.sent === 1 ? "" : "s"} texted`, variant: "success" });
+      else toast({ title: `Published: texting ${r.sent} employee${r.sent === 1 ? "" : "s"}`, description: "The texts go out in the background; replies show on the schedule.", variant: "success" });
     } catch (e) {
       toast({ title: "Not published", description: e instanceof Error ? e.message : "", variant: "error" });
     }

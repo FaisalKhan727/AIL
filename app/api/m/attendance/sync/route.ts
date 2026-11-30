@@ -3,6 +3,7 @@ import { z } from "zod";
 import { jsonError, requireGuard } from "@/lib/api";
 import { performAttendance } from "@/lib/server/attendance";
 import { ATTENDANCE_OPS, OFFLINE_MAX_OPS, planSync, type AttendanceOp } from "@/lib/attendance/rules";
+import { log } from "@/lib/log";
 
 const coord = z.number().finite().nullish();
 const opSchema = z.object({
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
       });
       results.push(r.ok ? { id: op.id, status: r.duplicate ? "duplicate" : "applied" } : { id: op.id, status: "rejected", message: r.message });
     } catch (e) {
-      console.error("[attendance-sync]", e);
+      log.error("attendance-sync", { err: e });
       results.push({ id: op.id, status: "retry", message: "This couldn't be saved just now. The app will try again." });
     }
   }

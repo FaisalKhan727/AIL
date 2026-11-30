@@ -21,8 +21,9 @@ export async function rankEach(companyId: string, items: { shift: OpenShift; exc
   const { people, siteBy, checkRules } = await loadPeople(companyId, items.map((i) => i.shift));
   return new Map(items.map((i) => {
     const ex = new Set(i.exclude);
-    // The shift itself may still be on the excluded person's roster; drop it from everyone's context.
-    const pool = people.filter((p) => !ex.has(p.ctx.id)).map((p) => ({ ...p, ctx: { ...p.ctx, shifts: p.ctx.shifts.filter((x) => x.id !== i.shift.id) } }));
+    // The shift itself may still be on the excluded person's roster; drop it from everyone's context
+    // (only people who have it get a new context, so cached hours are reused for the rest).
+    const pool = people.filter((p) => !ex.has(p.ctx.id)).map((p) => (p.ctx.shifts.some((x) => x.id === i.shift.id) ? { ...p, ctx: { ...p.ctx, shifts: p.ctx.shifts.filter((x) => x.id !== i.shift.id) } } : p));
     return [i.shift.id, recommend([i.shift], pool, siteBy, checkRules, { alternatives })];
   }));
 }
@@ -59,7 +60,7 @@ async function loadPeople(companyId: string, shifts: OpenShift[], exclude?: stri
 export async function openShiftsForRoster(companyId: string, rosterId: string, shiftIds?: string[]) {
   return prisma.shift.findMany({
     where: {
-      rosterId, roster: { companyId }, guardId: null, subcontractorId: null, claimedAt: null,
+      rosterId, companyId, guardId: null, subcontractorId: null, claimedAt: null,
       status: { not: "CANCELLED" }, startAt: { gt: new Date() },
       ...(shiftIds ? { id: { in: shiftIds } } : {}),
     },

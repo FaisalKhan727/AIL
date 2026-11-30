@@ -8,6 +8,12 @@ import { guardCreateSchema } from "@/lib/validators";
 import { guardCompliance } from "@/lib/licences";
 import { adoptLegacyLicence } from "@/lib/server/licences";
 import { auditAdmin } from "@/lib/server/audit";
+import { pageArgs, pageHeaders, pageOf, pageParams } from "@/lib/pagination";
+import type { Prisma } from "@prisma/client";
+import { log } from "@/lib/log";
+
+/** Most employees returned when no page is asked for. */
+const UNPAGED_MAX = 20_000;
 
 export async function GET(req: Request) {
   const auth = await requireAdmin();
@@ -19,31 +25,41 @@ export async function GET(req: Request) {
   const words = q ? q.split(/\s+/) : [];
   const activeFilter = searchParams.get("active");
 
-  const guards = await prisma.guard.findMany({
-    where: {
-      companyId: auth.companyId,
-      ...(activeFilter === "true" ? { active: true } : activeFilter === "false" ? { active: false } : {}),
-      ...(q
-        ? {
-            OR: [
-              { firstName: ci(q) },
-              { lastName: ci(q) },
-              { phone: { contains: phone ?? q.replace(/\s+/g, "") } },
-              { email: ci(q) },
-              { licenceNumber: ci(q) },
-              { payrollRef: ci(q) },
-              // "Jane Citizen" matches first and last name together
-              ...(words.length === 2 ? [{ AND: [{ firstName: ci(words[0]) }, { lastName: ci(words[1]) }] }] : []),
-            ],
-          }
-        : {}),
-    },
-    orderBy: [{ active: "desc" }, { lastName: "asc" }],
-    // Just enough for the roster to check eligibility on a given shift date.
-    include: { licences: { select: { type: true, expiryDate: true, verification: true } } },
-  });
+  // Without limit/cursor: the whole list (pickers rely on it), up to UNPAGED_MAX.
+  // With them: a page, and X-Next-Cursor / X-Total-Count headers.
+  let page;
+  try { page = pageParams(searchParams, { defaultLimit: 100, max: 1000, unpaged: UNPAGED_MAX }); } catch { return jsonError("Invalid cursor", 400); }
+  const where = {
+    companyId: auth.companyId,
+    ...(activeFilter === "true" ? { active: true } : activeFilter === "false" ? { active: false } : {}),
+    ...(q
+      ? {
+          OR: [
+            { firstName: ci(q) },
+            { lastName: ci(q) },
+            { phone: { contains: phone ?? q.replace(/\s+/g, "") } },
+            { email: ci(q) },
+            { licenceNumber: ci(q) },
+            { payrollRef: ci(q) },
+            // "Jane Citizen" matches first and last name together
+            ...(words.length === 2 ? [{ AND: [{ firstName: ci(words[0]) }, { lastName: ci(words[1]) }] }] : []),
+          ],
+        }
+      : {}),
+  } satisfies Prisma.GuardWhereInput;
+  const [rows, total] = await Promise.all([
+    prisma.guard.findMany({
+      where,
+      orderBy: [{ active: "desc" }, { lastName: "asc" }, { id: "asc" }],
+      // Just enough for the roster to check eligibility on a given shift date.
+      include: { licences: { select: { type: true, expiryDate: true, verification: true } } },
+      ...pageArgs(page),
+    }),
+    page.paged ? prisma.guard.count({ where }) : Promise.resolve(undefined),
+  ]);
+  const { items, nextCursor } = pageOf(rows, page);
   const now = new Date();
-  return NextResponse.json(guards.map((g) => ({ ...g, compliance: guardCompliance(g.licences, now) })));
+  return NextResponse.json(items.map((g) => ({ ...g, compliance: guardCompliance(g.licences, now) })), { headers: pageHeaders(nextCursor, total) });
 }
 
 export async function POST(req: Request) {
@@ -86,7 +102,7 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";
     if (msg.includes("Unique")) return jsonError("phone already exists", 409);
-    console.error("[guards]", e);
+    log.error("guards", { err: e });
     return jsonError("The change couldn't be saved. Try again, and contact support if it keeps happening.", 500);
   }
 }

@@ -1,7 +1,7 @@
 // Client billing rules for static guarding, quotes and the invoice template.
 // Pure: no database, no network, so it is shared by the API, the template
 // editor's live preview and the unit tests.
-import { toZonedTime } from "date-fns-tz";
+import { wallParts } from "@/lib/tz-fast";
 import { holidayFrom, weekKey } from "@/lib/payroll";
 
 export const RATE_TYPES = ["ORDINARY", "NIGHT", "SATURDAY", "SUNDAY", "PUBLIC_HOLIDAY"] as const;
@@ -29,7 +29,6 @@ export const DEFAULT_NIGHT: NightWindow = { start: "18:00", end: "06:00" };
 
 const MIN = 60_000;
 const cents = (n: number) => Math.round(n * 100) / 100;
-const pad = (n: number) => String(n).padStart(2, "0");
 const hhmm = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 
 function inNight(localMinutes: number, startM: number, endM: number): boolean {
@@ -66,11 +65,6 @@ export interface BillPiece { date: string; rateType: RateType; minutes: number }
  * hour and half hour in Australian time zones), merging neighbours with the
  * same local date and rate type, then take the unpaid break out pro rata.
  */
-/** Same holiday rules as pay: company-wide, the location's state, and part-day start times. */
-function isHolidayAt(holidays: Set<string>, date: string, state: string | null | undefined, minuteOfDay: number) {
-  const from = holidayFrom(holidays, date, state);
-  return from !== null && minuteOfDay >= from;
-}
 
 export function splitBillable(
   shift: { start: Date; end: Date; breakMins: number; state?: string | null },
@@ -87,11 +81,17 @@ export function splitBillable(
   const ne = hhmm(night.end);
   const GRID = 30 * MIN;
   let t = startMs;
+  // Same holiday rules as pay (company-wide, the location's state, part-day
+  // start times); the lookup only changes when the date does.
+  let hDate = "";
+  let hFrom: number | null = null;
   while (t < endMs) {
     const next = Math.min(endMs, (Math.floor(t / GRID) + 1) * GRID);
-    const local = toZonedTime(new Date(t), tz);
-    const date = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`;
-    const rateType = rateTypeFor({ holiday: isHolidayAt(holidays, date, shift.state, local.getHours() * 60 + local.getMinutes()), dow: local.getDay(), night: inNight(local.getHours() * 60 + local.getMinutes(), ns, ne) }, rates);
+    const local = wallParts(t, tz);
+    const date = local.date;
+    const lm = local.hours * 60 + local.minutes;
+    if (date !== hDate) { hDate = date; hFrom = holidayFrom(holidays, date, shift.state); }
+    const rateType = rateTypeFor({ holiday: hFrom !== null && lm >= hFrom, dow: local.dow, night: inNight(lm, ns, ne) }, rates);
     const minutes = (next - t) / MIN;
     const prev = out[out.length - 1];
     if (prev && prev.date === date && prev.rateType === rateType) prev.minutes += minutes;

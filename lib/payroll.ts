@@ -23,7 +23,7 @@
 // timesheet can claim any allowance with a quantity. Every number is a
 // company setting; check them against the current pay guide each 1 July.
 
-import { toZonedTime } from "date-fns-tz";
+import { wallParts } from "@/lib/tz-fast";
 
 export const CATEGORIES = [
   "ORDINARY",
@@ -347,13 +347,16 @@ function pieces(shift: TimesheetShift, rules: PayRules, holidays: Set<string>, t
   const nightE = hhmm(rules.nightEnd);
   const GRID = 30 * MIN;
   let t = startMs;
+  // The holiday lookup only changes when the date does (at most twice a shift).
+  let hDate = "";
+  let hFrom: number | null = null;
   while (t < endMs) {
     const next = Math.min(endMs, (Math.floor(t / GRID) + 1) * GRID);
-    const local = toZonedTime(new Date(t), tz);
-    const date = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`;
-    const dow = local.getDay();
-    const lm = local.getHours() * 60 + local.getMinutes();
-    const hFrom = holidayFrom(holidays, date, shift.state);
+    const local = wallParts(t, tz);
+    const date = local.date;
+    const dow = local.dow;
+    const lm = local.hours * 60 + local.minutes;
+    if (date !== hDate) { hDate = date; hFrom = holidayFrom(holidays, date, shift.state); }
     const base: Piece["base"] = hFrom !== null && lm >= hFrom
       ? "PUBLIC_HOLIDAY"
       : dow === 0
@@ -387,11 +390,18 @@ function deductBreak(ps: Piece[], breakMins: number): Piece[] {
 }
 
 /** Monday (local) of the week a yyyy-MM-dd date falls in. */
+const weekKeys = new Map<string, string>();
 export function weekKey(date: string): string {
-  const d = new Date(`${date}T12:00:00Z`);
-  const back = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - back);
-  return d.toISOString().slice(0, 10);
+  let k = weekKeys.get(date);
+  if (k === undefined) {
+    const d = new Date(`${date}T12:00:00Z`);
+    const back = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - back);
+    k = d.toISOString().slice(0, 10);
+    if (weekKeys.size > 50_000) weekKeys.clear();
+    weekKeys.set(date, k);
+  }
+  return k;
 }
 
 /**

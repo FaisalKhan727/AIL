@@ -39,16 +39,16 @@ export async function overview(companyId: string, now: Date = new Date()) {
 
   const [todayShifts, timesheets, disputed, licences, overdueInvoices, openAlarms, overdueTraining, unconfirmed24, subs, labourBudgets] = await Promise.all([
     prisma.shift.findMany({
-      where: { roster: { companyId }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: dayStart, lte: dayEnd } },
+      where: { companyId, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: dayStart, lte: dayEnd } },
       select: { guardId: true, startAt: true, endAt: true, breakMins: true },
     }),
-    prisma.shift.count({ where: { roster: { companyId }, guardId: { not: null }, status: { in: ["CONFIRMED", "WORKED"] }, tsStatus: "PENDING", payRunId: null, startAt: { lte: now } } }),
-    prisma.shift.count({ where: { roster: { companyId }, tsStatus: "DISPUTED", payRunId: null } }),
+    prisma.shift.count({ where: { companyId, guardId: { not: null }, status: { in: ["CONFIRMED", "WORKED"] }, tsStatus: "PENDING", payRunId: null, startAt: { lte: now } } }),
+    prisma.shift.count({ where: { companyId, tsStatus: "DISPUTED", payRunId: null } }),
     prisma.licence.findMany({ where: { companyId, guard: { active: true } }, select: { type: true, expiryDate: true, verification: true, guardId: true } }),
     prisma.invoice.findMany({ where: { companyId, status: "SENT", dueAt: { lt: now } }, select: { id: true } }),
     moduleOn(companyId, "security").then((on) => (on ? prisma.alarm.count({ where: { companyId, status: { not: "RESOLVED" } } }) : 0)),
     prisma.enrollment.count({ where: { companyId, status: { not: "PASSED" }, dueAt: { lt: now }, course: { mandatory: true, active: true } } }),
-    prisma.shift.count({ where: { roster: { companyId }, status: "PENDING", guardId: { not: null }, startAt: { gte: now, lte: new Date(now.getTime() + 24 * H) } } }),
+    prisma.shift.count({ where: { companyId, status: "PENDING", guardId: { not: null }, startAt: { gte: now, lte: new Date(now.getTime() + 24 * H) } } }),
     prisma.subcontractor.findMany({ where: { companyId, status: "ACTIVE" }, select: { name: true, labourHireLicences: { select: { status: true } } } }),
     prisma.budget.count({ where: { companyId, period: "MONTH", periodStart: new Date(`${monthStart}T00:00:00.000Z`), labourCost: { not: null } } }),
   ]);

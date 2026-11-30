@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const end = localMidnight(addDayKey(from, days), scope.tz);
     const shifts = await prisma.shift.findMany({
       where: {
-        roster: { companyId: auth.companyId },
+        companyId: auth.companyId,
         siteId: { in: scope.siteIds },
         status: { notIn: NOT_DELIVERABLE },
         startAt: { lt: end },

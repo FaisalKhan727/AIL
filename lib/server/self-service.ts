@@ -32,7 +32,7 @@ const warnList = (c: Conflict[]) => c.filter((x) => x.severity === "warn").map((
  */
 export function visibleOpenShiftWhere(companyId: string, guardId: string, now: Date): Prisma.ShiftWhereInput {
   return {
-    roster: { companyId },
+    companyId,
     guardId: null,
     claimedAt: null,
     status: { not: "CANCELLED" },
@@ -138,12 +138,12 @@ export async function shiftCandidates(
   const [results, week, history] = await Promise.all([
     checkShifts(companyId, guards.map((g) => ({ id: shift.id, guardId: g.id, siteId: shift.siteId, start: shift.startAt, end: shift.endAt, breakMins: shift.breakMins })), { independent: true }),
     prisma.shift.findMany({
-      where: { roster: { companyId }, guardId: { in: ids }, id: { not: shift.id }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: ws, lte: we } },
+      where: { companyId, guardId: { in: ids }, id: { not: shift.id }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: ws, lte: we } },
       select: { guardId: true, startAt: true, endAt: true, breakMins: true },
     }),
     prisma.shift.groupBy({
       by: ["guardId"],
-      where: { roster: { companyId }, siteId: shift.siteId, guardId: { in: ids }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: new Date(now.getTime() - 60 * DAY), lte: now } },
+      where: { companyId, siteId: shift.siteId, guardId: { in: ids }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { gte: new Date(now.getTime() - 60 * DAY), lte: now } },
       _count: { _all: true },
     }),
   ]);
@@ -167,7 +167,7 @@ export async function shiftsInLeave(companyId: string, guardId: string, from: st
   const { tz } = await getPaySettings(companyId);
   const rows = await prisma.shift.findMany({
     where: {
-      roster: { companyId },
+      companyId,
       guardId,
       status: { notIn: ["CANCELLED", "REJECTED"] },
       startAt: { gte: new Date(Date.parse(`${from}T00:00:00Z`) - 2 * DAY), lte: new Date(Date.parse(`${to}T00:00:00Z`) + 2 * DAY) },
@@ -186,7 +186,7 @@ export async function requestsPendingCount(companyId: string): Promise<number> {
     prisma.shiftSwap.count({ where: { companyId, status: "ACCEPTED" } }),
     prisma.leaveRequest.count({ where: { companyId, status: "PENDING" } }),
     prisma.adjustmentRequest.count({ where: { companyId, status: "PENDING" } }),
-    prisma.shift.count({ where: { roster: { companyId }, startAt: { gt: now, lte: new Date(now.getTime() + 30 * DAY) }, status: { not: "CANCELLED" }, OR: [{ status: "REJECTED", guardId: { not: null } }, { guardId: null, claimedAt: null, coverRequestedAt: { not: null } }] } }),
+    prisma.shift.count({ where: { companyId, startAt: { gt: now, lte: new Date(now.getTime() + 30 * DAY) }, status: { not: "CANCELLED" }, OR: [{ status: "REJECTED", guardId: { not: null } }, { guardId: null, claimedAt: null, coverRequestedAt: { not: null } }] } }),
   ]);
   return claims + swaps + leave + adjustments + cover;
 }

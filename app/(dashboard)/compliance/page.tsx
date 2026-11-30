@@ -80,7 +80,7 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
 export default function CompliancePage() {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const { data, isLoading } = useQuery<Resp>({ queryKey: ["licences"], queryFn: () => api(`/api/licences`), refetchInterval: 20_000 });
+  const { data, isLoading } = useQuery<Resp>({ queryKey: ["licences"], queryFn: () => api(`/api/licences`), refetchInterval: 60_000 });
 
   const [tab, setTab] = React.useState<Tab>("queue");
   const [q, setQ] = React.useState("");

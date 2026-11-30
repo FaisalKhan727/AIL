@@ -22,6 +22,20 @@ const TAG = `E2E-CV-${Date.now().toString(36)}`;
 const PHONES = ["+61491570931", "+61491570932", "+61491570933"];
 const MANAGER = "+61491570939";
 const KEYS = ["cover_mode", "cover_offer_count", "attendance_alert_phones"];
+
+// Texts such as shift offers are sent by background jobs (lib/jobs.ts). The
+// server normally runs them straight away; this waits for the company's
+// queue to empty, nudging the job endpoint in case inline running is off.
+async function drainJobs(timeoutMs = 15_000) {
+  const env = (() => { try { return fs.readFileSync(new URL("../.env", import.meta.url), "utf8"); } catch { return ""; } })();
+  const secret = process.env.CRON_SECRET || /^CRON_SECRET="?([^"\n]*)"?/m.exec(env)?.[1];
+  for (let t = Date.now(), nudged = false; Date.now() - t < timeoutMs;) {
+    const pending = await prisma.job.count({ where: { companyId: COMPANY, status: { in: ["QUEUED", "RUNNING"] }, runAt: { lte: new Date() } } });
+    if (!pending) return;
+    if (!nudged && secret) { nudged = true; await fetch(`${BASE}/api/cron/jobs`, { method: "POST", headers: { authorization: `Bearer ${secret}` } }).catch(() => {}); }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
 if (!LOG) throw new Error("Set SERVER_LOG to the server's log file.");
 
 const prisma = new PrismaClient();
@@ -151,6 +165,7 @@ async function main() {
   check("declining in the app releases it in offer mode", dec.ok() && s6a.guardId === null && s6a.replacedGuardId === cleo.id && /Sick/.test(s6a.coverReason ?? ""));
   const offered = s6a.offers.filter((o) => o.status === "OFFERED");
   check("offered to the best one replacement only", offered.length === 1 && offered[0].guardId !== cleo.id && mine.has(offered[0].guardId));
+  await drainJobs();
   check("replacement texted the offer", (await prisma.smsLog.count({ where: { guardId: offered[0]?.guardId, body: { startsWith: `Open shift: ${site.name}` } } })) >= 1);
   const mgr = await prisma.smsLog.findFirst({ where: { toNumber: MANAGER, body: { contains: "declined" } }, orderBy: { receivedAt: "desc" } });
   check("manager told who declined and who was offered it", Boolean(mgr) && mgr.body.includes("Cleo") && mgr.body.includes("Offered to"), mgr?.body);

@@ -1,9 +1,9 @@
-import { timingSafeEqual } from "crypto";
-import { NextResponse } from "next/server";
+import { cronRoute } from "@/lib/cron";
 import { prisma } from "@/lib/prisma";
 import { alertMessage, daysUntilExpiry, dueAlertThreshold } from "@/lib/licences";
 import { getSmsAdapter } from "@/lib/sms";
 import { logEvent } from "@/lib/server/licences";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +11,7 @@ export const dynamic = "force-dynamic";
 // lapse, at 60 / 30 / 14 / 7 / 0 days and again a week after expiry. Each
 // threshold is sent once per licence. Companies can switch reminders off
 // with the `compliance_reminders` setting.
-export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return NextResponse.json({ error: "CRON_SECRET is not set" }, { status: 503 });
-  const given = Buffer.from(req.headers.get("authorization") ?? "");
-  const want = Buffer.from(`Bearer ${secret}`);
-  if (given.length !== want.length || !timingSafeEqual(given, want)) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-
+async function run() {
   const optedOut = new Set(
     (await prisma.setting.findMany({ where: { key: "compliance_reminders", value: "false" } })).map((s) => s.companyId),
   );
@@ -61,9 +53,11 @@ export async function GET(req: Request) {
       sent++;
     } catch (e) {
       failed++;
-      console.error("[licence-alerts] send failed:", e instanceof Error ? e.message : e);
+      log.warn("licence-alerts.send_failed", { err: e });
     }
   }
 
-  return NextResponse.json({ checked: candidates.length, sent, failed });
+  return { checked: candidates.length, sent, failed };
 }
+
+export const GET = cronRoute("licence-alerts", run);

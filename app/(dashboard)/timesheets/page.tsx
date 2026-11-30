@@ -73,7 +73,7 @@ export default function TimesheetsPage() {
   const act = useAct();
   const [period, setPeriod] = React.useState<{ start: string; end: string } | null>(null);
   const qs = period ? `?start=${period.start}&end=${period.end}` : "";
-  const { data, isLoading } = useQuery<Resp>({ queryKey: ["timesheets", qs], queryFn: () => api(`/api/timesheets${qs}`), refetchInterval: 30_000 });
+  const { data, isLoading } = useQuery<Resp>({ queryKey: ["timesheets", qs], queryFn: () => api(`/api/timesheets${qs}`), refetchInterval: 60_000 });
   const [filter, setFilter] = React.useState<Filter>("todo");
   const [sel, setSel] = React.useState<Set<string>>(new Set());
   const [editing, setEditing] = React.useState<Timesheet | null>(null);

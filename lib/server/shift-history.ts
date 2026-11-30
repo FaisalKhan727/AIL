@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { log } from "@/lib/log";
 
 export interface ChangeInput {
   shiftId?: string | null;
@@ -23,6 +24,6 @@ export async function logChanges(companyId: string, actor: string, changes: Chan
       })),
     });
   } catch (e) {
-    console.error("[shift-history]", e);
+    log.error("shift-history", { err: e });
   }
 }

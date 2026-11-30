@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { logChanges } from "@/lib/server/shift-history";
-import { trySms } from "@/lib/server/ops";
+import { enqueueMany } from "@/lib/jobs";
 import { getPaySettings } from "@/lib/server/payroll";
 import { shiftCandidates } from "@/lib/server/self-service";
 import { shiftLabel } from "@/lib/scheduling/self-service";
@@ -44,7 +44,8 @@ export async function offerShift(companyId: string, actor: string, shiftId: stri
     );
     const { tz } = await getPaySettings(companyId);
     const body = `Open shift: ${shift.site.name} ${shiftLabel(shift.startAt, shift.endAt, tz)}. Reply in the Vigilo app.`;
-    await Promise.all(toOffer.map((c) => trySms(c.phone, body, c.guardId)));
+    // Queued: offering to everyone eligible can mean hundreds of texts.
+    await enqueueMany(toOffer.map((c) => ({ kind: "sms.send", companyId, payload: { to: c.phone, body, guardId: c.guardId }, dedupeKey: `offer:${shift.id}:${c.guardId}` })));
     await logChanges(companyId, actor, [{ shiftId: shift.id, rosterId: shift.rosterId, action: "OFFER", summary: `Offered to ${toOffer.length === 1 ? toOffer[0].name : `${toOffer.length} eligible employees`}` }]);
   }
   return {

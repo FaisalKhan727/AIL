@@ -7,6 +7,7 @@ import { adoptLegacyLicence, licenceInclude, serialiseLicence } from "@/lib/serv
 import { revokeGuardMobileAccess } from "@/lib/mobile/session";
 import { forgetGuard } from "@/lib/messaging/server";
 import { auditAdmin } from "@/lib/server/audit";
+import { log } from "@/lib/log";
 
 async function ensureGuardInCompany(id: string, companyId: string) {
   const g = await prisma.guard.findFirst({ where: { id, companyId } });
@@ -80,7 +81,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     return NextResponse.json(guard);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "update failed";
-    console.error("[guards]", e);
+    log.error("guards", { err: e });
     return jsonError("The change couldn't be saved. Try again, and contact support if it keeps happening.", 500);
   }
 }
@@ -108,7 +109,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     return NextResponse.json({ ok: true, hardDeleted: false, shiftCount });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "delete failed";
-    console.error("[guards]", e);
+    log.error("guards", { err: e });
     return jsonError("The change couldn't be saved. Try again, and contact support if it keeps happening.", 500);
   }
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { zDate } from "@/lib/server/crud";
 import { InvoiceError, billableShifts, createInvoice } from "@/lib/server/invoices";
+import { log } from "@/lib/log";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
       results.push({ clientId: r.clientId, clientName: r.clientName, ok: true, invoiceId: inv.id });
     } catch (e) {
       results.push({ clientId: r.clientId, clientName: r.clientName, ok: false, message: e instanceof InvoiceError ? e.message : "Could not create the invoice" });
-      if (!(e instanceof InvoiceError)) console.error("[invoices/bulk]", e);
+      if (!(e instanceof InvoiceError)) log.error("invoices.bulk", { err: e });
     }
   }
   return NextResponse.json({ created: results.filter((r) => r.ok).length, results });

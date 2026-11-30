@@ -15,7 +15,7 @@
 // so suggestions never conflict with each other.
 
 import { checkShift, type CheckRules, type Conflict, type EmployeeContext } from "@/lib/scheduling/conflicts";
-import { startOfWeekMon } from "@/lib/date";
+import { wallParts } from "@/lib/tz-fast";
 
 export interface OpenShift { id: string; siteId: string; start: Date; end: Date; breakMins: number }
 export interface Person {
@@ -56,25 +56,99 @@ const paid = (s: { start: Date; end: Date; breakMins: number }) => Math.max(0, (
 
 interface Scored { person: Person; score: number; reasons: string[]; warnings: Conflict[]; before: number; after: number }
 
-/** Everything except the conflict warnings, which can only lower the score. */
-function baseScore(shift: OpenShift, p: Person, before: number, rules: CheckRules, minRate: number | null, w: Weights) {
+/**
+ * Everything except the conflict warnings, which can only lower the score.
+ * `here` is the person's shifts at the location in 60 days and `payTerm`
+ * (payRate - minRate) * payDollar, or null without a rate; the arithmetic
+ * is done in this order so scores are exactly reproducible.
+ */
+function baseScore(shiftHours: number, here: number, payTerm: number | null, before: number, weeklyOtHours: number, w: Weights): number {
+  const after = before + shiftHours;
+  let s = 100;
+  const ot = Math.max(0, after - Math.max(before, weeklyOtHours));
+  if (ot > 0) s -= w.overtimeFlat + ot * w.overtimeHour;
+  s -= before * w.weekHour;
+  if (here > 0) s += Math.min(here, w.siteShiftCap) * w.siteShift;
+  if (payTerm !== null) s -= payTerm;
+  return s;
+}
+
+/** The reasons behind baseScore, worded for the manager (only built for people actually considered). */
+function baseReasons(shift: OpenShift, p: Person, before: number, rules: CheckRules, minRate: number | null) {
   const after = before + paid(shift);
   const reasons: string[] = [];
-  let s = 100;
   const ot = Math.max(0, after - Math.max(before, rules.weeklyOtHours));
-  if (ot > 0) { s -= w.overtimeFlat + ot * w.overtimeHour; reasons.push(`${r1(ot)} h of overtime`); }
-  s -= before * w.weekHour;
+  if (ot > 0) reasons.push(`${r1(ot)} h of overtime`);
   reasons.push(`${r1(before)} h this week → ${r1(after)} h`);
   const here = p.siteShifts[shift.siteId] ?? 0;
-  if (here > 0) { s += Math.min(here, w.siteShiftCap) * w.siteShift; reasons.push(`Worked here ${here} time${here === 1 ? "" : "s"} in 60 days`); }
-  if (p.payRate != null && minRate != null) {
-    s -= (p.payRate - minRate) * w.payDollar;
-    if (p.payRate === minRate) reasons.push("Lowest pay rate among the options");
+  if (here > 0) reasons.push(`Worked here ${here} time${here === 1 ? "" : "s"} in 60 days`);
+  if (p.payRate != null && minRate != null && p.payRate === minRate) reasons.push("Lowest pay rate among the options");
+  return reasons;
+}
+
+/**
+ * Yields the indexes in `ids` best first (higher score, then lower rank)
+ * without sorting them all: the search below usually stops after a handful.
+ * A binary heap over plain arrays, so 10,000 people cost no allocations.
+ */
+function* bestFirst(ids: Int32Array, score: Float64Array, rank: Int32Array): Generator<number> {
+  const h = ids.slice();
+  let n = h.length;
+  const above = (a: number, b: number) => score[a] > score[b] || (score[a] === score[b] && rank[a] < rank[b]);
+  const down = (i: number) => {
+    for (;;) {
+      const l = 2 * i + 1, r = l + 1;
+      let m = i;
+      if (l < n && above(h[l], h[m])) m = l;
+      if (r < n && above(h[r], h[m])) m = r;
+      if (m === i) return;
+      const t = h[i]; h[i] = h[m]; h[m] = t;
+      i = m;
+    }
+  };
+  for (let i = (n >> 1) - 1; i >= 0; i--) down(i);
+  while (n > 0) {
+    const top = h[0];
+    n--;
+    if (n > 0) { h[0] = h[n]; down(0); }
+    yield top;
   }
-  return { score: s, reasons, after };
+}
+
+/** Monday of the week (local) as a UTC-midnight key, memoised: the same shift times recur across people. */
+const weekCache = new Map<string, Map<number, number>>();
+function weekKeyOf(d: Date, tz: string) {
+  let m = weekCache.get(tz);
+  if (!m) { m = new Map(); weekCache.set(tz, m); }
+  const t = d.getTime();
+  let k = m.get(t);
+  if (k === undefined) {
+    const z = wallParts(t, tz);
+    k = Date.UTC(z.year, z.month - 1, z.day - ((z.dow + 6) % 7));
+    if (m.size > 200_000) m.clear();
+    m.set(t, k);
+  }
+  return k;
 }
 
 const better = (a: Scored, b: Scored) => b.score - a.score || a.person.ctx.name.localeCompare(b.person.ctx.name) || a.person.ctx.id.localeCompare(b.person.ctx.id);
+/** Same order as String#localeCompare with no arguments, without its per-call set-up. */
+const collator = new Intl.Collator();
+
+/**
+ * Hours per week from a person's shifts, cached by the caller's shifts array
+ * (the cover list ranks dozens of shifts against the same people). Never
+ * mutated: recommend works on a copy.
+ */
+const weekHoursCache = new WeakMap<object, { len: number; byWeek: Map<number, number> }>();
+function weekHoursOf(shifts: EmployeeContext["shifts"], tz: string): Map<number, number> {
+  const hit = weekHoursCache.get(shifts);
+  if (hit && hit.len === shifts.length) return hit.byWeek;
+  const byWeek = new Map<number, number>();
+  for (const x of shifts) { const k = weekKeyOf(x.start, tz); byWeek.set(k, (byWeek.get(k) ?? 0) + paid(x)); }
+  weekHoursCache.set(shifts, { len: shifts.length, byWeek });
+  return byWeek;
+}
 
 export function recommend(
   shifts: OpenShift[],
@@ -87,23 +161,43 @@ export function recommend(
   const keep = 1 + (opts.alternatives ?? 3);
   const site = (id: string) => sites.get(id) ?? { name: "this location", requiredLicences: [] };
   // Work on copies so the caller's contexts aren't changed.
-  const pool = people.filter((p) => p.ctx.active).map((p) => ({ ...p, ctx: { ...p.ctx, shifts: [...p.ctx.shifts] } }));
+  const active = people.filter((p) => p.ctx.active);
+  const pool = active.map((p) => ({ ...p, ctx: { ...p.ctx, shifts: [...p.ctx.shifts] } }));
   const placed = new Map<string, number>();
   const check = (sh: OpenShift, p: Person) => checkShift({ id: sh.id, guardId: p.ctx.id, siteId: sh.siteId, start: sh.start, end: sh.end, breakMins: sh.breakMins }, p.ctx, site(sh.siteId), rules);
 
   // Hours per person per week, kept up to date as suggestions are made.
-  const weekOf = (d: Date) => startOfWeekMon(d, rules.tz).getTime();
+  // Keyed by the local date of the week's Monday (as startOfWeekMon, without Intl per call).
+  const weekOf = (d: Date) => weekKeyOf(d, rules.tz);
+  // Ties on score go by name, then id: ranked once instead of compared per sort.
+  // People are addressed by their index in the pool from here on.
+  const n = pool.length;
+  const rank = new Int32Array(n);
+  Array.from(pool.keys()).sort((a, b) => collator.compare(pool[a].ctx.name, pool[b].ctx.name) || collator.compare(pool[a].ctx.id, pool[b].ctx.id)).forEach((i, r) => { rank[i] = r; });
   const hours = new Map<string, Map<number, number>>();
-  for (const p of pool) {
-    const m = new Map<number, number>();
-    for (const x of p.ctx.shifts) { const k = weekOf(x.start); m.set(k, (m.get(k) ?? 0) + paid(x)); }
-    hours.set(p.ctx.id, m);
-  }
+  active.forEach((p) => hours.set(p.ctx.id, new Map(weekHoursOf(p.ctx.shifts, rules.tz))));
+  // Everyone's hours in one week, as an array, kept in step with `hours`.
+  const weekArrays = new Map<number, Float64Array>();
+  const hoursIn = (wk: number) => {
+    let a = weekArrays.get(wk);
+    if (!a) { a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = hours.get(pool[i].ctx.id)!.get(wk) ?? 0; weekArrays.set(wk, a); }
+    return a;
+  };
+  const indexOf = new Map(pool.map((p, i) => [p.ctx.id, i]));
+  const all = Int32Array.from(pool.keys());
+  const score = new Float64Array(n);
+  // Who has worked where (sparse: most people at a handful of locations).
+  const history = new Map<string, Map<number, number>>();
+  pool.forEach((p, i) => { for (const [siteId, count] of Object.entries(p.siteShifts)) { let m = history.get(siteId); if (!m) { m = new Map(); history.set(siteId, m); } m.set(i, count); } });
+  // (payRate - minRate) * payDollar per person, worked out again only when minRate changes.
+  const payTerm = new Float64Array(n);
+  const hasRate = Uint8Array.from(pool, (p) => (p.payRate != null ? 1 : 0));
+  let payFor: number | null | undefined;
 
   // Most constrained first. Counting fully eligible people for every shift
   // is expensive, so use what usually decides it: holding the location's
   // required licences and not being on leave or unavailable that day.
-  const day = (d: Date) => new Date(d.getTime() + 0).toLocaleDateString("en-CA", { timeZone: rules.tz });
+  const day = (d: Date) => wallParts(d, rules.tz).date;
   const holds = (p: Person, req: string[]) => req.every((t) => p.ctx.licences.some((l) => l.type === t));
   const away = (p: Person, d: string, dow: number) =>
     p.ctx.leave.some((l) => l.status === "APPROVED" && d >= l.startDate && d <= l.endDate) ||
@@ -120,24 +214,31 @@ export function recommend(
   const unfilled: Unfilled[] = [];
   for (const sh of order) {
     const wk = weekOf(sh.start);
-    const candidates = pool.filter((p) => !(opts.maxShiftsPerPerson && (placed.get(p.ctx.id) ?? 0) >= opts.maxShiftsPerPerson));
-    const rates = candidates.map((p) => p.payRate).filter((r): r is number => r != null);
-    const minRate = rates.length ? Math.min(...rates) : null;
+    const candidates = opts.maxShiftsPerPerson ? all.filter((i) => (placed.get(pool[i].ctx.id) ?? 0) < opts.maxShiftsPerPerson!) : all;
+    let minRate: number | null = null;
+    for (const i of candidates) { const r = pool[i].payRate; if (r != null && (minRate === null || r < minRate)) minRate = r; }
     // Branch and bound: try people in order of their best possible score and
     // stop once no one left could beat the ones already found. The result is
     // the same as checking everyone.
-    const pre = candidates.map((p) => ({ p, before: hours.get(p.ctx.id)!.get(wk) ?? 0 })).map((x) => ({ ...x, b: baseScore(sh, x.p, x.before, rules, minRate, w) }));
-    pre.sort((a, b) => b.b.score - a.b.score || a.p.ctx.name.localeCompare(b.p.ctx.name) || a.p.ctx.id.localeCompare(b.p.ctx.id));
+    const len = paid(sh);
+    const wh = hoursIn(wk);
+    if (payFor !== minRate) { payFor = minRate; for (let i = 0; i < n; i++) payTerm[i] = hasRate[i] && minRate != null ? (pool[i].payRate! - minRate) * w.payDollar : 0; }
+    const here = history.get(sh.siteId);
+    const ot = rules.weeklyOtHours;
+    for (const i of candidates) score[i] = baseScore(len, here?.get(i) ?? 0, hasRate[i] && minRate != null ? payTerm[i] : null, wh[i], ot, w);
     const options: Scored[] = [];
     const blocks = new Map<string, number>();
-    for (const x of pre) {
-      if (options.length >= keep && x.b.score < options[keep - 1].score) break;
-      const c = check(sh, x.p);
+    for (const i of bestFirst(candidates, score, rank)) {
+      if (options.length >= keep && score[i] < options[keep - 1].score) break;
+      const p = pool[i];
+      const before = wh[i];
+      const c = check(sh, p);
       const b = c.find(excludes);
       if (b) { blocks.set(b.code, (blocks.get(b.code) ?? 0) + 1); continue; }
       const warnings = c.filter((y) => y.severity === "warn");
-      const reasons = warnings.length ? x.b.reasons : [...x.b.reasons, "No warnings"];
-      options.push({ person: x.p, score: Math.round((x.b.score - warnings.length * w.warning) * 10) / 10, reasons, warnings, before: r1(x.before), after: r1(x.b.after) });
+      const base = baseReasons(sh, p, before, rules, minRate);
+      const reasons = warnings.length ? base : [...base, "No warnings"];
+      options.push({ person: p, score: Math.round((score[i] - warnings.length * w.warning) * 10) / 10, reasons, warnings, before: r1(before), after: r1(before + len) });
       options.sort(better);
     }
     const best = options[0];
@@ -161,6 +262,7 @@ export function recommend(
     best.person.ctx.shifts.push({ id: sh.id, start: sh.start, end: sh.end, breakMins: sh.breakMins, siteName: site(sh.siteId).name });
     const hm = hours.get(best.person.ctx.id)!;
     hm.set(wk, (hm.get(wk) ?? 0) + paid(sh));
+    weekArrays.get(wk)![indexOf.get(best.person.ctx.id)!] = hm.get(wk)!;
     placed.set(best.person.ctx.id, (placed.get(best.person.ctx.id) ?? 0) + 1);
   }
   // Present in time order.
