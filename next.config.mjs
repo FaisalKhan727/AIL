@@ -28,6 +28,8 @@ const security = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // No other site's window keeps a handle on ours (tabnabbing, XS-leaks).
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // Guards share their location on clock-in and may photograph a licence.
   { key: "Permissions-Policy", value: "geolocation=(self), camera=(self), microphone=(), payment=(), usb=(), browsing-topics=()" },
   ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),

@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Route-level tests against a database: vitest.integration.config.ts.
+    exclude: ["tests/integration/**", "node_modules/**"],
   },
   resolve: {
     alias: {

@@ -42,6 +42,8 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
     if (!env.CRON_SECRET) warnings.push("CRON_SECRET is not set: the daily licence reminder job is disabled");
     if (!env.INTEGRATIONS_KEY) warnings.push("INTEGRATIONS_KEY is not set: Xero tokens are encrypted with NEXTAUTH_SECRET, so rotating that secret means reconnecting Xero");
     if (Boolean(env.XERO_CLIENT_ID) !== Boolean(env.XERO_CLIENT_SECRET)) warnings.push("Set both XERO_CLIENT_ID and XERO_CLIENT_SECRET, or neither");
+    // lib/rate-limit.ts: without a trusted proxy header there are no per-IP limits (per-account limits still apply).
+    if (!env.TRUST_PROXY && !env.VERCEL) warnings.push("TRUST_PROXY is not set: per-IP rate limits are off. Set TRUST_PROXY=true when a proxy in front of the app sets X-Forwarded-For (or TRUST_PROXY_HEADER)");
   }
   return { errors, warnings };
 }

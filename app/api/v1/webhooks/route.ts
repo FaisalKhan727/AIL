@@ -3,6 +3,8 @@ import { audit } from "@/lib/server/audit";
 import { v1Error, withApiKey } from "@/lib/server/api-v1";
 import { createEndpoint, endpointInput, endpointOut, listEndpoints } from "@/lib/server/webhook-admin";
 
+export const dynamic = "force-dynamic";
+
 export function GET(req: Request) {
   return withApiKey(req, "webhooks:manage", async (ctx) => NextResponse.json({ data: (await listEndpoints(ctx.companyId)).map(endpointOut), nextCursor: null }));
 }

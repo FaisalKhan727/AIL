@@ -12,6 +12,7 @@ const good = {
   TWILIO_FROM_NUMBER: "+61400000000",
   CRON_SECRET: "c",
   INTEGRATIONS_KEY: "k",
+  TRUST_PROXY: "true",
 };
 
 describe("checkEnv", () => {

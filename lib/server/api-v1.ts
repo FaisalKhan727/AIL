@@ -63,6 +63,8 @@ export async function withApiKey(req: Request, scope: Scope, handler: (ctx: ApiC
     for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
     return res;
   } catch (e) {
+    // Next.js signals "this route is dynamic" by throwing; let it through.
+    if ((e as { digest?: string })?.digest === "DYNAMIC_SERVER_USAGE") throw e;
     console.error("[api v1]", e);
     return v1Error("internal", "Something went wrong on our side. Try again.", 500);
   }
