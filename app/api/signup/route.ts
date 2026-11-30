@@ -12,8 +12,10 @@ const HOUR = 3_600_000;
 // default settings and a 14-day trial, then emails a verification link.
 export async function POST(req: Request) {
   const ip = clientIp(headers());
-  const limit = hit(`signup:ip:${ip}`, 5, HOUR);
-  if (!limit.ok) return NextResponse.json({ error: "Too many sign-ups from your network. Try again later." }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
+  // 20 attempts and 5 new companies per IP address per hour.
+  const tooMany = (retryAfter: number) => NextResponse.json({ error: "Too many sign-ups from your network. Try again later." }, { status: 429, headers: { "retry-after": String(retryAfter) } });
+  const attempts = hit(`signup:ip:${ip}`, 20, HOUR);
+  if (!attempts.ok) return tooMany(attempts.retryAfter);
   const raw = await req.json().catch(() => null);
   // Bots that fill the hidden field get the normal answer and nothing is created.
   if (isBot(raw)) return NextResponse.json({ ok: true, emailConfigured: emailConfigured() }, { status: 201 });
@@ -25,6 +27,8 @@ export async function POST(req: Request) {
   if (await emailTaken(parsed.data.email)) {
     return jsonError("That email already has a Vigilo sign-in. Sign in instead, or use a different email.", 409, { field: "email" });
   }
+  const creations = hit(`signup-create:ip:${ip}`, 5, HOUR);
+  if (!creations.ok) return tooMany(creations.retryAfter);
   try {
     const r = await createSignup(parsed.data);
     const dev = process.env.NODE_ENV !== "production" && !emailConfigured();

@@ -189,7 +189,7 @@ function CurrentPlan({ data, busy, run }: { data: Resp; busy: string | null; run
         {e.mode === "managed" && e.status === "TRIALING" && e.trialDaysLeft !== null && (
           <p>{e.trialDaysLeft > 0 ? `${e.trialDaysLeft} ${e.trialDaysLeft === 1 ? "day" : "days"} left in your free trial` : "Your free trial has ended"}{s?.trialEndsAt ? ` (ends ${auDate(s.trialEndsAt)})` : ""}. Choose a plan below to keep going.</p>
         )}
-        {e.mode === "managed" && s?.linked && s.currentPeriodEnd && e.status !== "CANCELED" && (
+        {e.mode === "managed" && s?.linked && s.currentPeriodEnd && (e.status === "ACTIVE" || e.status === "TRIALING") && (
           <p>{s.cancelAtPeriodEnd ? `Cancels on ${auDate(s.currentPeriodEnd)}. You keep full access until then.` : `Renews on ${auDate(s.currentPeriodEnd)}.`}</p>
         )}
         {e.mode === "managed" && s && !s.linked && e.status === "ACTIVE" && <p>Your plan is arranged with Vigilo directly; there&apos;s no card on file.</p>}

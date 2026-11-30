@@ -54,6 +54,7 @@ export default function HelpPage() {
                 </li>
               ))}
             </ol>
+            <p className="mt-2 text-[12px] text-muted-foreground">New company? The <Link href="/welcome" className="text-primary hover:underline">guided setup</Link> covers your profile, SMS, managers and pay rules too.</p>
           </section>
           <section>
             <h2 className="text-section mb-2">How it works</h2>
