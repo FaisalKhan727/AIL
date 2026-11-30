@@ -1037,6 +1037,309 @@ model IncidentPhoto {
   incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 }
 
+// ---- Field operations: safety, DAR, visitors, keys, post orders, forms
+// Lone worker welfare checks and panic alerts, the site occurrence book
+// (daily activity reports and handover notes), visitor and key registers,
+// versioned post orders and custom forms. People and places are referenced
+// by id without foreign keys (like the ops tables above), so records outlive
+// a removed guard or location; every row carries companyId.
+
+// Per-location field settings. welfareIntervalMins: null follows the company
+// default (Setting welfare_default_mins), 0 switches welfare checks off here.
+model SiteFieldConfig {
+  siteId              String   @id
+  companyId           String
+  welfareIntervalMins Int?
+  updatedAt           DateTime @default(now()) @updatedAt
+
+  @@index([companyId])
+}
+
+// One welfare check-in window on a shift: due at dueAt, answered at
+// checkedAt. The safety job adds rows as checks fall due and records the
+// reminder and the escalation once each (conditional updates).
+model WelfareCheck {
+  id              String    @id @default(cuid())
+  companyId       String
+  shiftId         String
+  guardId         String
+  siteId          String
+  dueAt           DateTime
+  status          String    @default("DUE") // DUE | OK | MISSED
+  checkedAt       DateTime?
+  remindedAt      DateTime?
+  escalatedAt     DateTime?
+  escalatedTo     String?
+  // A manager's note after following up a missed check.
+  resolvedAt      DateTime?
+  resolvedBy      String?
+  resolvedNote    String?
+  lat             Float?
+  lng             Float?
+  recordedOffline Boolean   @default(false)
+  clientOpId      String?
+  createdAt       DateTime  @default(now())
+
+  @@unique([shiftId, dueAt])
+  @@unique([companyId, clientOpId])
+  @@index([companyId, status, dueAt])
+  @@index([guardId, dueAt])
+}
+
+// A panic (duress) alert from the staff app. Stays ACTIVE until a manager
+// acknowledges it; RESOLVED once followed up.
+model PanicAlert {
+  id             String    @id @default(cuid())
+  companyId      String
+  guardId        String
+  shiftId        String?
+  siteId         String?
+  incidentId     String?
+  triggeredAt    DateTime
+  receivedAt     DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  presses        Int       @default(1)
+  lat            Float?
+  lng            Float?
+  accuracyM      Float?
+  note           String?
+  status         String    @default("ACTIVE") // ACTIVE | ACKNOWLEDGED | RESOLVED
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+  resolvedAt     DateTime?
+  resolvedBy     String?
+  resolvedNote   String?
+  notifiedTo     String?
+  clientOpId     String?
+
+  @@unique([companyId, clientOpId])
+  @@index([companyId, status])
+  @@index([guardId, triggeredAt])
+}
+
+// The site occurrence book: timestamped entries from guards (patrol notes,
+// observations, deliveries, contractors, handover notes) and the office.
+model OccurrenceEntry {
+  id              String           @id @default(cuid())
+  companyId       String
+  siteId          String
+  shiftId         String?
+  guardId         String?
+  adminUserId     String?
+  authorName      String
+  category        String // PATROL | OBSERVATION | DELIVERY | CONTRACTOR | MAINTENANCE | HANDOVER | OTHER
+  text            String
+  occurredAt      DateTime
+  createdAt       DateTime         @default(now())
+  lat             Float?
+  lng             Float?
+  // Hidden from the client portal when false (e.g. an internal note).
+  clientVisible   Boolean          @default(true)
+  reviewedAt      DateTime?
+  reviewedBy      String?
+  recordedOffline Boolean          @default(false)
+  clientOpId      String?
+  photo           OccurrencePhoto?
+
+  @@unique([companyId, clientOpId])
+  @@index([companyId, occurredAt])
+  @@index([siteId, occurredAt])
+  @@index([siteId, category, occurredAt])
+}
+
+model OccurrencePhoto {
+  entryId String @id
+  mime    String
+  size    Int
+  data    Bytes
+
+  entry OccurrenceEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+}
+
+// Visitor register: who is on site now (signedOutAt null) and the history.
+model VisitorLog {
+  id              String        @id @default(cuid())
+  companyId       String
+  siteId          String
+  name            String
+  company         String?
+  host            String?
+  purpose         String?
+  badgeNo         String?
+  vehicleRego     String?
+  phone           String?
+  signedInAt      DateTime
+  signedInBy      String
+  signedInGuardId String?
+  signedOutAt     DateTime?
+  signedOutBy     String?
+  clientOpId      String?
+  createdAt       DateTime      @default(now())
+  photo           VisitorPhoto?
+
+  @@unique([companyId, clientOpId])
+  @@index([siteId, signedOutAt])
+  @@index([companyId, signedInAt])
+}
+
+model VisitorPhoto {
+  visitorId String @id
+  mime      String
+  size      Int
+  data      Bytes
+
+  visitor VisitorLog @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+}
+
+// Keys, access cards, radios and other items held at a site. currentLoanId
+// is set while the item is out, so an item can't be issued twice at once.
+model SiteAsset {
+  id            String      @id @default(cuid())
+  companyId     String
+  siteId        String
+  kind          String // KEY | CARD | RADIO | EQUIPMENT | OTHER
+  label         String
+  identifier    String?
+  notes         String?
+  active        Boolean     @default(true)
+  currentLoanId String?
+  createdAt     DateTime    @default(now())
+  loans         AssetLoan[]
+
+  @@index([companyId, siteId])
+}
+
+model AssetLoan {
+  id              String    @id @default(cuid())
+  companyId       String
+  assetId         String
+  siteId          String
+  issuedTo        String
+  issuedToGuardId String?
+  issuedToCompany String?
+  issuedAt        DateTime
+  issuedBy        String
+  dueBackAt       DateTime?
+  returnedAt      DateTime?
+  returnedBy      String?
+  note            String?
+  createdAt       DateTime  @default(now())
+  asset           SiteAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, returnedAt])
+  @@index([assetId, issuedAt])
+}
+
+// Post orders: standing instructions for a site. Each change is a new
+// version; staff acknowledge the latest version that requires it before
+// clocking in at the site.
+model PostOrder {
+  id             String             @id @default(cuid())
+  companyId      String
+  siteId         String
+  title          String
+  active         Boolean            @default(true)
+  currentVersion Int                @default(0)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @default(now()) @updatedAt
+  versions       PostOrderVersion[]
+
+  @@index([companyId, siteId])
+}
+
+model PostOrderVersion {
+  id          String    @id @default(cuid())
+  postOrderId String
+  companyId   String
+  version     Int
+  body        String
+  changeNote  String?
+  // false for a minor correction: earlier acknowledgements still count.
+  requireAck  Boolean   @default(true)
+  publishedAt DateTime  @default(now())
+  publishedBy String
+  postOrder   PostOrder @relation(fields: [postOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([postOrderId, version])
+}
+
+model PostOrderAck {
+  id          String   @id @default(cuid())
+  companyId   String
+  postOrderId String
+  version     Int
+  guardId     String
+  at          DateTime @default(now())
+
+  @@unique([postOrderId, version, guardId])
+  @@index([companyId, guardId])
+}
+
+// Custom forms: a company-built form (fields as JSON, lib/field-ops/forms.ts)
+// available at chosen locations (siteIds empty: everywhere).
+model FormTemplate {
+  id             String   @id @default(cuid())
+  companyId      String
+  name           String
+  description    String?
+  fields         Json     @default("[]")
+  siteIds        String[] @default([])
+  active         Boolean  @default(true)
+  notifyOnSubmit Boolean  @default(false)
+  attachToReport Boolean  @default(false)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@index([companyId])
+}
+
+model FormSubmission {
+  id              String     @id @default(cuid())
+  companyId       String
+  templateId      String
+  // Name, version and fields as they were when filled in.
+  templateName    String
+  version         Int
+  fields          Json       @default("[]")
+  answers         Json       @default("{}")
+  siteId          String?
+  shiftId         String?
+  guardId         String?
+  adminUserId     String?
+  submittedBy     String
+  submittedAt     DateTime
+  receivedAt      DateTime   @default(now())
+  lat             Float?
+  lng             Float?
+  recordedOffline Boolean    @default(false)
+  clientOpId      String?
+  // Plain text of the answers, for search.
+  searchText      String     @default("")
+  files           FormFile[]
+
+  @@unique([companyId, clientOpId])
+  @@index([companyId, templateId, submittedAt])
+  @@index([companyId, submittedAt])
+  @@index([siteId, submittedAt])
+}
+
+// Photo and signature answers, kept apart so lists never load the bytes.
+model FormFile {
+  id           String         @id @default(cuid())
+  submissionId String
+  fieldId      String
+  kind         String // PHOTO | SIGNATURE
+  mime         String
+  size         Int
+  data         Bytes
+  submission   FormSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+}
+
+// ---- end field operations
+
 // ---------------------------------------------------------------------------
 // Vehicles & equipment
 // ---------------------------------------------------------------------------

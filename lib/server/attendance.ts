@@ -3,6 +3,8 @@ import { logChanges } from "@/lib/server/shift-history";
 import { fmtInTz } from "@/lib/date";
 import { checkLocation, formatDistance, GEOFENCE_SETTING_KEY, isValidFix, offSiteMessage, parseGeofenceMode, type GeofenceMode } from "@/lib/attendance/geo";
 import { alreadyApplied, decideOp, paidStart, recordedBreakMins, type AttendanceOp, type AttendanceState } from "@/lib/attendance/rules";
+import { postOrderGate } from "@/lib/server/field-ops/post-orders";
+import { POST_ORDERS_REQUIRED } from "@/lib/field-ops/post-orders";
 
 export type ClockMethod = "GPS" | "QR" | "KIOSK" | "OFFLINE";
 
@@ -34,7 +36,7 @@ export interface AttendanceInput {
 
 export type AttendanceResult =
   | { ok: true; duplicate?: boolean; geo: { distanceM: number | null; onSite: boolean | null; checked: boolean } }
-  | { ok: false; status: number; message: string };
+  | { ok: false; status: number; message: string; details?: { code: string; [k: string]: unknown } };
 
 const LABEL: Record<AttendanceOp, { action: string; verb: string }> = {
   "clock-in": { action: "CLOCK_IN", verb: "clocked in" },
@@ -72,6 +74,13 @@ export async function performAttendance(input: AttendanceInput): Promise<Attenda
   if (offline && alreadyApplied(op, at, state)) return { ok: true, duplicate: true, geo: noGeo };
   const decision = decideOp(op, at, state);
   if (!decision.ok) return { ok: false, status: 409, message: decision.message };
+
+  // ---- Field operations: post orders must be acknowledged before a live clock-in
+  // (an offline clock-in already happened on site; it is recorded, not refused).
+  if (op === "clock-in" && !offline) {
+    const gate = await postOrderGate(companyId, guardId, shift.site.id, shift.site.name);
+    if (gate) return { ok: false, status: 409, message: gate.message, details: { code: POST_ORDERS_REQUIRED, siteId: shift.site.id, pending: gate.pending } };
+  }
 
   if (op === "clock-in") {
     const open = await prisma.shift.findFirst({ where: { guardId, clockInAt: { not: null }, clockOutAt: null, id: { not: shift.id } }, select: { id: true } });

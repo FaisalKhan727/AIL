@@ -6,6 +6,7 @@ import { SCOPES } from "@/lib/platform/scopes";
 
 type G = { __session: unknown; __headers: Headers };
 const g = globalThis as unknown as G;
+const g2 = g;
 
 export function asAdmin(a: { id: string; companyId: string; role: string; name: string }) {
   g.__session = { user: { id: a.id, companyId: a.companyId, role: a.role, name: a.name, tv: 0, signedInAt: Date.now() }, expires: new Date(Date.now() + 3_600_000).toISOString() };
@@ -14,6 +15,11 @@ export function asAdmin(a: { id: string; companyId: string; role: string; name: 
 export function asClient(c: { id: string; companyId: string; clientId: string; name: string }) {
   g.__session = { user: { id: c.id, companyId: c.companyId, clientId: c.clientId, role: "CLIENT", name: c.name, tv: 0, signedInAt: Date.now() }, expires: new Date(Date.now() + 3_600_000).toISOString() };
   g.__headers = new Headers();
+}
+/** A staff app (guard) cookie session. */
+export function asGuard(g: { id: string; companyId: string }) {
+  g2.__session = { user: { id: g.id, companyId: g.companyId, role: "GUARD", name: "Guard" }, expires: new Date(Date.now() + 3_600_000).toISOString() };
+  g2.__headers = new Headers();
 }
 export function asNobody() {
   g.__session = null;

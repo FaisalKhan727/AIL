@@ -29,6 +29,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/safety",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/jobs",
       "schedule": "* * * * *"
     }

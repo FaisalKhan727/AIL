@@ -9,7 +9,7 @@
 export const PLAN_KEYS = ["STARTER", "PROFESSIONAL", "ENTERPRISE"] as const;
 export type PlanKey = (typeof PLAN_KEYS)[number];
 
-export const FEATURES = ["clientPortal", "inspections", "publicApi", "messaging"] as const;
+export const FEATURES = ["clientPortal", "inspections", "publicApi", "messaging", "customForms"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export const FEATURE_LABEL: Record<Feature, string> = {
@@ -17,6 +17,7 @@ export const FEATURE_LABEL: Record<Feature, string> = {
   inspections: "Supervisor inspections",
   publicApi: "Public API and webhooks",
   messaging: "Staff messaging",
+  customForms: "Custom forms",
 };
 
 export interface PlanDef {
@@ -38,11 +39,11 @@ export const PLANS: Record<PlanKey, PlanDef> = {
   },
   PROFESSIONAL: {
     key: "PROFESSIONAL", name: "Professional", summary: "Everything in Starter plus client portal and inspections.",
-    maxEmployees: 250, maxLocations: 50, features: ["messaging", "clientPortal", "inspections"], priceEnv: "STRIPE_PRICE_PROFESSIONAL",
+    maxEmployees: 250, maxLocations: 50, features: ["messaging", "clientPortal", "inspections", "customForms"], priceEnv: "STRIPE_PRICE_PROFESSIONAL",
   },
   ENTERPRISE: {
     key: "ENTERPRISE", name: "Enterprise", summary: "No limits, plus the public API and webhooks.",
-    maxEmployees: null, maxLocations: null, features: ["messaging", "clientPortal", "inspections", "publicApi"], priceEnv: "STRIPE_PRICE_ENTERPRISE",
+    maxEmployees: null, maxLocations: null, features: ["messaging", "clientPortal", "inspections", "publicApi", "customForms"], priceEnv: "STRIPE_PRICE_ENTERPRISE",
   },
 };
 

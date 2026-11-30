@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
 
-export interface ClientMe { name: string; client: string; company: string; tz: string; showNames: boolean; sites: { id: string; name: string; address: string }[] }
+export interface ClientMe { name: string; client: string; company: string; tz: string; showNames: boolean; sites: { id: string; name: string; address: string }[]; features?: { activityLog: boolean; visitorLog: boolean } }
 
 export function useClientMe() {
   return useQuery<ClientMe>({ queryKey: ["client-me"], queryFn: () => api(`/api/client/me`), staleTime: 60_000 });
@@ -24,6 +24,8 @@ const NAV = [
   { href: "/client/roster", label: "Roster" },
   { href: "/client/attendance", label: "Attendance" },
   { href: "/client/incidents", label: "Incidents" },
+  { href: "/client/activity", label: "Activity log", feature: "activityLog" as const },
+  { href: "/client/visitors", label: "Visitors", feature: "visitorLog" as const },
   { href: "/client/patrols", label: "Patrols and alarms" },
   { href: "/client/invoices", label: "Invoices and quotes" },
   { href: "/client/reports", label: "Service reports" },
@@ -49,7 +51,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav aria-label="Client portal" className="mx-auto max-w-6xl overflow-x-auto px-2">
           <div className="flex w-max gap-x-1">
-            {NAV.map((n) => {
+            {NAV.filter((n) => !("feature" in n) || me?.features?.[n.feature as "activityLog" | "visitorLog"]).map((n) => {
               const active = n.href === "/client" ? path === "/client" : path?.startsWith(n.href);
               return (
                 <Link

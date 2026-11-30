@@ -12,6 +12,7 @@ import { Pill, Stat } from "@/components/ops/kit";
 import { ErrorState, Skeleton } from "@/components/ui/states";
 import dynamic from "next/dynamic";
 import type { MapData } from "@/components/live/live-map";
+import { SafetyBoard } from "@/components/field-ops/safety-board";
 
 const LiveMap = dynamic(() => import("@/components/live/live-map"), { ssr: false, loading: () => <div className="h-[420px] animate-pulse rounded-lg border bg-muted/40" /> });
 
@@ -62,6 +63,9 @@ export default function LivePage() {
             <Stat label="Not confirmed" value={data.counts.unconfirmed} sub="Starting in 12 hours" />
             <Stat label="Locations short" value={data.counts.sitesShort} tone={data.counts.sitesShort ? "text-warning" : undefined} sub={`of ${data.sites.length} staffed now`} />
           </div>
+
+          {/* Field operations: panic alerts and welfare checks (security module). */}
+          <SafetyBoard compact />
 
           <section className="mb-6">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">

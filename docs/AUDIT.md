@@ -289,3 +289,23 @@ public holidays inside leave and long service leave; balances are not synced
 from payroll. Documents can't be replaced in place (upload a new version).
 Word documents are not accepted (no safe magic-byte check for .docx).
 Reminder texts to managers go to phone numbers, not to admin accounts.
+
+## Phase 7 report: field operations (competitor gaps)
+
+Gap analysis against Deputy, Connecteam, Humanforce, Tanda, When I Work, Homebase, TrackTik, Silvertrac, QR-Patrol, Guardhouse, Belfry and Trackforce in docs/COMPETITOR_GAPS.md. Patrol checkpoints/tours and the HR employee profile are separate workstreams.
+
+| Module | Before | After | Notes |
+|---|---|---|---|
+| Lone worker safety | — | 7.5 | Welfare check-ins per location, reminder then escalation via the job queue, panic button with incident and acknowledgement, safety board on Live operations. Man-down needs the native apps. |
+| Occurrence book (DAR) | — | 8 | Timestamped entries with photos, handover notes for the next guard, review, client portal activity log, service report section. |
+| Visitors and keys | — | 7.5 | Visitor sign-in/out, roll-call, key/card/radio register with single-issue locking and overdue returns, optional client visitor log. |
+| Post orders | — | 8 | Versioned site instructions, safe markdown, acknowledgement required before clock-in (minor corrections don't reset it). |
+| Custom forms | Partial (fixed inspection checklists) | 8 | Builder with 12 field types incl. photo, drawn signature and location; offline submission with op ids; search, CSV export, notify, service report section. Professional and Enterprise plans. |
+
+**Evidence**: 511 unit tests (24 new), 39 integration tests (tenancy for every new endpoint, plus welfare escalation timing, panic dedupe/ack, post-order gating, key locking, offline form replay against the database). Browser suite scripts/e2e-field-ops.mjs 75/75 on a production build (phone viewport guard, client portal, console); client portal 75/75, inspections 54/54, live map 13/13 after the change.
+
+**Open items**
+- `/api/cron/safety` must run every minute (vercel.json has it); on a long-running host schedule it like the other cron routes.
+- Push to console users needs the native manager app (no manager sign-in for native apps yet); until then escalations rely on texts to the safety contacts.
+- A missed welfare check escalates once; there is no repeat escalation while it stays unanswered.
+- Continuous GPS tracking, kudos, knowledge base and hiring are deferred (see the gap analysis).

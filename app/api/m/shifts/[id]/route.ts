@@ -47,7 +47,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       companyId: auth.companyId, guardId: auth.guardId, shiftId: shift.id,
       op: action, at: now, method: "GPS", lat, lng, accuracy,
     });
-    if (!r.ok) return jsonError(r.message, r.status);
+    if (!r.ok) return jsonError(r.message, r.status, r.details);
     geo = r.geo;
   }
 

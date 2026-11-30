@@ -130,8 +130,10 @@ async function main() {
   const g = await json(await A("/api/guards", { method: "POST", data: { firstName: "Ava", lastName: TAG, phone: PHONE } }));
   if (!g?.id) throw new Error(`create guard failed: ${JSON.stringify(g)}`);
   created.guardId = g.id;
-  const today = new Date().toISOString().slice(0, 10);
-  const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  // Dates in the company's timezone, not UTC (UTC is yesterday until 10-11am in Melbourne).
+  const melb = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+  const today = melb(new Date());
+  const later = melb(new Date(Date.now() + 3 * 86_400_000));
   const roster = await json(await A("/api/rosters", { method: "POST", data: { name: TAG, startDate: today, endDate: later } }));
   created.rosterId = roster.id;
 
