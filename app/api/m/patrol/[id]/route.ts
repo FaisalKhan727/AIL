@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireGuard } from "@/lib/api";
@@ -34,6 +35,8 @@ function serialise(job: Job) {
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const auth = await requireGuard();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const job = await load(params.id, auth.guardId);
   return job ? NextResponse.json(serialise(job)) : jsonError("Patrol not found", 404);
 }
@@ -52,6 +55,8 @@ const schema = z.discriminatedUnion("action", [
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireGuard();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const a = parsed.data;

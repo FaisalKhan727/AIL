@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api";
 
@@ -6,6 +7,8 @@ import { requireAdmin } from "@/lib/api";
 export async function GET() {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const checks = await prisma.vehicleCheck.findMany({
     where: { companyId: auth.companyId },
     include: { vehicle: { select: { code: true, rego: true } } },

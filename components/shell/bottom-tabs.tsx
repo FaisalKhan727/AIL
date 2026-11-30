@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { CalendarDays, ClipboardList, LayoutDashboard, LogOut, MoreHorizontal, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NAV } from "@/components/shell/nav";
+import { navFor } from "@/components/shell/nav";
+import { useShellStatus } from "@/components/shell/sidebar";
 
 const PRIMARY = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -14,9 +15,9 @@ const PRIMARY = [
   { href: "/guards", label: "Employees", icon: Users },
 ] as const;
 
-const MORE = NAV.map((g) => ({ section: g.section, items: g.items.filter((i) => !PRIMARY.some((p) => p.href === i.href)) })).filter((g) => g.items.length);
-
 export function BottomTabs() {
+  const { modules } = useShellStatus();
+  const MORE = navFor(modules).map((g) => ({ section: g.section, items: g.items.filter((i) => !PRIMARY.some((p) => p.href === i.href)) })).filter((g) => g.items.length);
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = React.useState(false);
 

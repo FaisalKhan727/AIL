@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
@@ -11,6 +12,8 @@ const schema = z.object({ contacts: z.array(z.object({ name: z.string().trim().m
 export async function PUT(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const value = JSON.stringify(parsed.data.contacts);

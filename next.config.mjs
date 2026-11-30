@@ -4,11 +4,15 @@ const dev = process.env.NODE_ENV !== "production";
 // self-hosted by next/font, licence photos come from our own API or data:
 // URLs). Next.js inlines bootstrap scripts and styles, so 'unsafe-inline' is
 // needed without nonces; the dev server also needs 'unsafe-eval'.
+// Map tiles come from the tile server (OpenStreetMap unless configured).
+const tileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const tileOrigin = (() => { try { const u = new URL(tileUrl.replace(/\{[a-z]\}/g, "a")); return u.hostname.startsWith("a.") ? `${u.protocol}//*.${u.hostname.slice(2)}` : u.origin; } catch { return ""; } })();
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob:${tileOrigin ? ` ${tileOrigin}` : ""}`,
   "font-src 'self' data:",
   `connect-src 'self'${dev ? " ws: wss:" : ""}`,
   "worker-src 'self' blob:",

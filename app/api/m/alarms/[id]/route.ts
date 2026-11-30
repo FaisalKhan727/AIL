@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireGuard } from "@/lib/api";
@@ -7,6 +8,8 @@ import { jsonError, requireGuard } from "@/lib/api";
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireGuard();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const parsed = z.object({ action: z.enum(["en-route", "on-scene"]) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("validation", 400);
   const alarm = await prisma.alarm.findFirst({ where: { id: params.id, guardId: auth.guardId, status: { not: "RESOLVED" } } });

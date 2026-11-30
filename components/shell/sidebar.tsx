@@ -10,7 +10,7 @@ import { ChevronsLeft, ChevronsRight, Keyboard, LogOut, Monitor, Moon, Search, S
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/fetcher";
 import { VigiloMark, VigiloWordmark } from "@/components/shell/logo";
-import { NAV, isActive, type BadgeKey } from "@/components/shell/nav";
+import { isActive, navFor, type BadgeKey } from "@/components/shell/nav";
 import { useShell, type ThemeChoice } from "@/components/shell/shell-context";
 
 /** Counts for the sidebar badges; shares its cache with the dashboard. */
@@ -20,7 +20,7 @@ export function useShellStatus() {
     queryFn: () => api(`/api/dashboard`),
     staleTime: 30_000,
   });
-  const settings = useQuery<{ sms: { configured: boolean } }>({
+  const settings = useQuery<{ sms: { configured: boolean }; settings?: Record<string, string> }>({
     queryKey: ["settings"],
     queryFn: () => api(`/api/settings`),
     staleTime: 300_000,
@@ -35,13 +35,14 @@ export function useShellStatus() {
       requests: dash.data?.kpis.requestsPending ?? 0,
     } as Record<BadgeKey, number>,
     smsLive: settings.data?.sms.configured,
+    modules: { security: settings.data?.settings?.module_security !== "false" },
   };
 }
 
 export function Sidebar({ companyName }: { companyName: string }) {
   const pathname = usePathname();
   const { collapsed, toggleSidebar } = useShell();
-  const { badges } = useShellStatus();
+  const { badges, modules } = useShellStatus();
 
   return (
     <aside
@@ -63,7 +64,7 @@ export function Sidebar({ companyName }: { companyName: string }) {
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-        {NAV.map((group) => (
+        {navFor(modules).map((group) => (
           <div key={group.section} className="mb-2">
             {collapsed ? <div className="mx-4 my-2 border-t first:hidden" /> : <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">{group.section}</div>}
             {group.items.map((item) => {

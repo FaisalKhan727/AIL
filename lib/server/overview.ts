@@ -4,6 +4,7 @@
 // estimated from averages, and where data is missing the result says so.
 
 import { prisma } from "@/lib/prisma";
+import { moduleOn } from "@/lib/server/modules";
 import { licenceStatus } from "@/lib/licences";
 import { endOfDayInTz, endOfWeekSun, startOfDayInTz, startOfWeekMon } from "@/lib/date";
 import { getPaySettings } from "@/lib/server/payroll";
@@ -45,7 +46,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
     prisma.shift.count({ where: { roster: { companyId }, tsStatus: "DISPUTED", payRunId: null } }),
     prisma.licence.findMany({ where: { companyId, guard: { active: true } }, select: { type: true, expiryDate: true, verification: true, guardId: true } }),
     prisma.invoice.findMany({ where: { companyId, status: "SENT", dueAt: { lt: now } }, select: { id: true } }),
-    prisma.alarm.count({ where: { companyId, status: { not: "RESOLVED" } } }),
+    moduleOn(companyId, "security").then((on) => (on ? prisma.alarm.count({ where: { companyId, status: { not: "RESOLVED" } } }) : 0)),
     prisma.enrollment.count({ where: { companyId, status: { not: "PASSED" }, dueAt: { lt: now }, course: { mandatory: true, active: true } } }),
     prisma.shift.count({ where: { roster: { companyId }, status: "PENDING", guardId: { not: null }, startAt: { gte: now, lte: new Date(now.getTime() + 24 * H) } } }),
     prisma.subcontractor.findMany({ where: { companyId, status: "ACTIVE" }, select: { name: true, labourHireLicences: { select: { status: true } } } }),

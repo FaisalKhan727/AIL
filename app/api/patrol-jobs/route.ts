@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
@@ -10,6 +11,8 @@ import { jobInclude } from "@/lib/server/patrol";
 export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const sp = new URL(req.url).searchParams;
   const now = Date.now();
   const from = sp.get("from") ? dateOnly(sp.get("from") as string) : new Date(now - 14 * 86_400_000);
@@ -38,6 +41,8 @@ const schema = z.object({ runId: z.string().min(1), date: zDate, guardId: zOptId
 export async function POST(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const d = parsed.data;

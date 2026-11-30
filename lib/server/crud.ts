@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin, type AdminAuth } from "@/lib/api";
+import { moduleOff, type ModuleKey } from "@/lib/server/modules";
 
 type Delegate = { findMany: any; findFirst: any; create: any; update: any; delete: any };
 const delegate = (name: string): Delegate => (prisma as any)[name];
@@ -42,6 +43,8 @@ interface Options {
   refs?: Record<string, string>;
   /** Return a message to refuse the delete. */
   guardDelete?: (row: any) => Promise<string | null>;
+  /** Refused (404) when the company has switched this module off. */
+  module?: ModuleKey;
 }
 
 async function checkRefs(refs: Options["refs"], data: Record<string, unknown>, companyId: string): Promise<string | null> {
@@ -64,6 +67,8 @@ export function collection(o: Options) {
     async GET() {
       const auth = await requireAdmin();
       if ("error" in auth) return auth.error;
+      const off = o.module ? await moduleOff(auth.companyId, o.module) : null;
+      if (off) return off;
       const rows = await delegate(o.model).findMany({
         where: { companyId: auth.companyId },
         include: o.include,
@@ -74,6 +79,8 @@ export function collection(o: Options) {
     async POST(req: Request) {
       const auth = await requireAdmin();
       if ("error" in auth) return auth.error;
+      const off = o.module ? await moduleOff(auth.companyId, o.module) : null;
+      if (off) return off;
       const parsed = o.schema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) return jsonError(firstIssue(parsed.error), 400);
       const bad = await checkRefs(o.refs, parsed.data, auth.companyId);
@@ -91,12 +98,16 @@ export function item(o: Options) {
     async GET(_req: Request, { params }: { params: { id: string } }) {
       const auth = await requireAdmin();
       if ("error" in auth) return auth.error;
+      const off = o.module ? await moduleOff(auth.companyId, o.module) : null;
+      if (off) return off;
       const row = await load(params.id, auth);
       return row ? NextResponse.json(row) : jsonError("not found", 404);
     },
     async PATCH(req: Request, { params }: { params: { id: string } }) {
       const auth = await requireAdmin();
       if ("error" in auth) return auth.error;
+      const off = o.module ? await moduleOff(auth.companyId, o.module) : null;
+      if (off) return off;
       if (!(await load(params.id, auth))) return jsonError("not found", 404);
       const parsed = o.schema.partial().safeParse(await req.json().catch(() => null));
       if (!parsed.success) return jsonError(firstIssue(parsed.error), 400);
@@ -108,6 +119,8 @@ export function item(o: Options) {
     async DELETE(_req: Request, { params }: { params: { id: string } }) {
       const auth = await requireAdmin();
       if ("error" in auth) return auth.error;
+      const off = o.module ? await moduleOff(auth.companyId, o.module) : null;
+      if (off) return off;
       const row = await load(params.id, auth);
       if (!row) return jsonError("not found", 404);
       const refusal = await o.guardDelete?.(row);

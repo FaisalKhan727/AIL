@@ -39,6 +39,8 @@ export interface NavItem {
   key?: string;
   /** Extra words the command palette matches. */
   keywords?: string;
+  /** Hidden when the company switches this module off in Settings. */
+  module?: "security";
 }
 
 export const NAV: { section: string; items: NavItem[] }[] = [
@@ -65,10 +67,10 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Security",
     items: [
-      { href: "/alarms", label: "Alarm response", icon: Siren, badge: "alarms", key: "a", keywords: "dispatch" },
+      { href: "/alarms", label: "Alarm response", icon: Siren, badge: "alarms", key: "a", keywords: "dispatch", module: "security" },
       { href: "/incidents", label: "Incidents", icon: FileWarning, badge: "incidents", key: "i", keywords: "reports occurrence" },
-      { href: "/patrols", label: "Patrols", icon: Route, badge: "patrols", keywords: "mobile patrol checkpoints" },
-      { href: "/vehicles", label: "Vehicles", icon: Truck, keywords: "equipment fleet" },
+      { href: "/patrols", label: "Patrols", icon: Route, badge: "patrols", keywords: "mobile patrol checkpoints", module: "security" },
+      { href: "/vehicles", label: "Vehicles", icon: Truck, keywords: "equipment fleet", module: "security" },
       { href: "/subcontractors", label: "Subcontractors", icon: Handshake, keywords: "labour hire" },
     ],
   },
@@ -94,4 +96,10 @@ export const NAV: { section: string; items: NavItem[] }[] = [
 ];
 
 export const ALL_NAV = NAV.flatMap((g) => g.items);
+
+/** The navigation with switched-off modules removed (and empty sections dropped). */
+export function navFor(modules: { security: boolean }) {
+  const on = (i: NavItem) => !i.module || modules[i.module];
+  return NAV.map((g) => ({ ...g, items: g.items.filter(on) })).filter((g) => g.items.length);
+}
 export const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOn } from "@/lib/server/modules";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api";
 import { licenceStatus } from "@/lib/licences";
@@ -24,6 +25,7 @@ export async function GET() {
   const weekEnd = endOfWeekSun(now, tz);
   const rosterScope = { roster: { companyId } };
   // Counts for the navigation badges (the Overview page has its own endpoint).
+  const security = await moduleOn(companyId, "security");
   const [shiftsThisWeek, pendingCount, rejectedCount, activeGuards, licences, activeAlarms, openIncidents, activePatrols] = await Promise.all([
     prisma.shift.count({ where: { ...rosterScope, startAt: { gte: weekStart, lte: weekEnd } } }),
     prisma.shift.count({ where: { ...rosterScope, status: "PENDING", startAt: { gte: now } } }),
@@ -33,9 +35,9 @@ export async function GET() {
       where: { companyId, guard: { active: true } },
       select: { type: true, expiryDate: true, verification: true },
     }),
-    prisma.alarm.count({ where: { companyId, status: { not: "RESOLVED" } } }),
+    security ? prisma.alarm.count({ where: { companyId, status: { not: "RESOLVED" } } }) : 0,
     prisma.incident.count({ where: { companyId, status: { in: ["OPEN", "UNDER_REVIEW", "ESCALATED"] } } }),
-    prisma.patrolJob.count({ where: { companyId, status: "ACTIVE" } }),
+    security ? prisma.patrolJob.count({ where: { companyId, status: "ACTIVE" } }) : 0,
   ]);
   const [timesheetsToApprove, requestsPending] = await Promise.all([
     prisma.shift.count({

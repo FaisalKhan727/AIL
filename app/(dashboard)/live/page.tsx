@@ -10,6 +10,10 @@ import { fmtTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { Pill, Stat } from "@/components/ops/kit";
 import { ErrorState, Skeleton } from "@/components/ui/states";
+import dynamic from "next/dynamic";
+import type { MapData } from "@/components/live/live-map";
+
+const LiveMap = dynamic(() => import("@/components/live/live-map"), { ssr: false, loading: () => <div className="h-[420px] animate-pulse rounded-lg border bg-muted/40" /> });
 
 interface Issue { kind: "MISSED_CLOCK_IN" | "LATE" | "NO_CLOCK_OUT" | "UNFILLED" | "UNCONFIRMED"; shiftId: string; rosterId?: string; guardId?: string; guardName?: string; phone?: string; siteId: string; siteName: string; start: string; end: string; minutes: number }
 interface Live {
@@ -39,6 +43,7 @@ export default function LivePage() {
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
+  const map = useQuery<MapData>({ queryKey: ["live-map"], queryFn: () => api(`/api/live/map`), refetchInterval: 30_000, refetchIntervalInBackground: false });
 
   return (
     <>
@@ -57,6 +62,16 @@ export default function LivePage() {
             <Stat label="Not confirmed" value={data.counts.unconfirmed} sub="Starting in 12 hours" />
             <Stat label="Locations short" value={data.counts.sitesShort} tone={data.counts.sitesShort ? "text-warning" : undefined} sub={`of ${data.sites.length} staffed now`} />
           </div>
+
+          <section className="mb-6">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-section">Map</h2>
+              {map.data && map.data.unlocated > 0 && <Link href="/sites" className="text-[12px] text-muted-foreground hover:text-foreground">{map.data.unlocated} location{map.data.unlocated === 1 ? " has" : "s have"} no coordinates. Add them in Locations.</Link>}
+            </div>
+            {map.data ? (map.data.sites.length || map.data.staff.length ? <LiveMap data={map.data} /> : (
+              <p className="rounded-lg border bg-card px-4 py-6 text-center text-[13px] text-muted-foreground">Add coordinates to your locations (Locations, Edit, Clock-in location) to see them on the map.</p>
+            )) : <div className="h-[420px] animate-pulse rounded-lg border bg-muted/40" />}
+          </section>
 
           <section className="mb-6">
             <h2 className="text-section mb-2">Needs attention</h2>

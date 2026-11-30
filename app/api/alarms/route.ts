@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
@@ -12,6 +13,8 @@ interface AlarmContact { name: string; phone: string }
 export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const history = new URL(req.url).searchParams.get("scope") === "history";
 
   const [alarms, look, onShift, contactsRaw] = await Promise.all([
@@ -54,6 +57,8 @@ const createSchema = z.object({
 export async function POST(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const d = parsed.data;

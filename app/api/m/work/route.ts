@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireGuard } from "@/lib/api";
 import { refLabel } from "@/lib/ops";
 import { todayFor } from "@/lib/server/ops";
+import { moduleOn } from "@/lib/server/modules";
 import { getPaySettings } from "@/lib/server/payroll";
 import { enrolMandatory, installLibrary, syncTrainingSoon } from "@/lib/server/training";
 
@@ -17,10 +18,12 @@ export async function GET() {
   });
   const today = todayFor((await getPaySettings(auth.companyId)).tz);
   const yesterday = new Date(today.getTime() - 86_400_000);
+  const security = await moduleOn(auth.companyId, "security");
+  const none = Promise.resolve([]);
   const [alarms, jobs, enrollments, sites] = await Promise.all([
-    prisma.alarm.findMany({ where: { guardId: auth.guardId, status: { in: ["DISPATCHED", "EN_ROUTE", "ON_SCENE"] } }, orderBy: { dispatchedAt: "desc" } }),
+    !security ? none as Promise<never[]> : prisma.alarm.findMany({ where: { guardId: auth.guardId, status: { in: ["DISPATCHED", "EN_ROUTE", "ON_SCENE"] } }, orderBy: { dispatchedAt: "desc" } }),
     // Tonight's runs, plus anything still open from last night (runs cross midnight).
-    prisma.patrolJob.findMany({
+    !security ? none as Promise<never[]> : prisma.patrolJob.findMany({
       where: { guardId: auth.guardId, OR: [{ date: today }, { date: yesterday, status: { in: ["SCHEDULED", "ACTIVE"] } }, { status: "ACTIVE" }] },
       include: { run: { select: { code: true, name: true } }, scans: { select: { status: true } } },
       orderBy: { date: "asc" },
@@ -30,6 +33,7 @@ export async function GET() {
   ]);
   const siteById = new Map(sites.map((s) => [s.id, s]));
   return NextResponse.json({
+    security,
     dispatches: alarms.map((a) => ({
       id: a.id, ref: refLabel("ALM", a.ref), type: a.type, priority: a.priority, zone: a.zone, status: a.status, etaMins: a.etaMins,
       dispatchedAt: a.dispatchedAt, site: siteById.get(a.siteId) ?? { name: "Site", address: "" },

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
 import { ALL_NAV } from "@/components/shell/nav";
+import { useShellStatus } from "@/components/shell/sidebar";
 import { useShell } from "@/components/shell/shell-context";
 
 interface Item { id: string; group: string; title: string; sub?: string; href: string; hint?: string }
@@ -25,6 +26,7 @@ const ACTIONS: Item[] = [
 const norm = (s: string) => s.toLowerCase();
 
 export function CommandPalette() {
+  const { modules } = useShellStatus();
   const router = useRouter();
   const { paletteOpen, closePalette } = useShell();
   const [q, setQ] = React.useState("");
@@ -49,7 +51,7 @@ export function CommandPalette() {
   }, [q]);
 
   const needle = norm(q.trim());
-  const pages: Item[] = ALL_NAV.filter((n) => !needle || norm(`${n.label} ${n.keywords ?? ""}`).includes(needle)).map((n) => ({ id: n.href, group: "Pages", title: n.label, href: n.href, hint: n.key ? `G ${n.key.toUpperCase()}` : undefined }));
+  const pages: Item[] = ALL_NAV.filter((n) => !n.module || modules[n.module]).filter((n) => !needle || norm(`${n.label} ${n.keywords ?? ""}`).includes(needle)).map((n) => ({ id: n.href, group: "Pages", title: n.label, href: n.href, hint: n.key ? `G ${n.key.toUpperCase()}` : undefined }));
   const actions = ACTIONS.filter((a) => !needle || norm(a.title).includes(needle));
   const items = [...remote, ...actions, ...pages].slice(0, 40);
   React.useEffect(() => { setSel(0); }, [q, remote.length]);

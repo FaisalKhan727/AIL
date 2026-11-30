@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { StatusPill, auDate, useAct } from "@/components/ops/kit";
 
 export interface WorkResp {
+  security?: boolean;
   dispatches: { id: string; ref: string; type: string; priority: string; zone: string | null; status: string; etaMins: number | null; dispatchedAt: string | null; site: { name: string; address: string } }[];
   patrols: { id: string; code: string; name: string; date: string; status: string; stopCount: number; done: number }[];
   training: { id: string; title: string; category: string; mandatory: boolean; status: string; score: number | null; dueAt: string | null; expiresAt: string | null }[];
@@ -56,7 +57,7 @@ export default function GuardWork() {
         </section>
       ))}
 
-      <section>
+      <section hidden={data.security === false}>
         <div className="eyebrow mb-2">Patrol runs</div>
         {data.patrols.length === 0 && <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">No patrol run assigned to you today.</p>}
         <ul className="space-y-2">

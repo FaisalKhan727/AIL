@@ -3,6 +3,7 @@ import { zOptDate, zOptInt, zOptStr, zStr } from "@/lib/server/crud";
 
 export const options = {
   model: "vehicle",
+  module: "security" as const,
   schema: z.object({
     code: zStr(20),
     rego: zStr(20),

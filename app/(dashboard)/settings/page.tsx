@@ -190,6 +190,13 @@ export default function SettingsPage() {
               </span>
             </label>
             <div className="space-y-2 border-t pt-4">
+              <div className="text-[13px] font-medium">Modules</div>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={(form.module_security ?? "true") !== "false"} onChange={(e) => setForm((f) => ({ ...f, module_security: e.target.checked ? "true" : "false" }))} />
+                <span><span className="font-medium">Security operations</span><span className="block text-xs text-muted-foreground">Alarm response, mobile patrols and vehicles. Turn off if your company doesn&apos;t do security work: they disappear from the console and the staff app. Nothing is deleted. Owner only.</span></span>
+              </label>
+            </div>
+            <div className="space-y-2 border-t pt-4">
               <div className="text-[13px] font-medium">Attendance and cover</div>
               <div className="space-y-1">
                 <Label htmlFor="home-state">Home state</Label>

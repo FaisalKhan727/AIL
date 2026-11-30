@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { moduleOff } from "@/lib/server/modules";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { refsOk, runInclude, runSchema } from "@/lib/server/patrol";
@@ -6,6 +7,8 @@ import { refsOk, runInclude, runSchema } from "@/lib/server/patrol";
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const run = await prisma.patrolRun.findFirst({ where: { id: params.id, companyId: auth.companyId }, include: { stops: true } });
   if (!run) return jsonError("not found", 404);
   const parsed = runSchema.partial().safeParse(await req.json().catch(() => null));
@@ -33,6 +36,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const off = await moduleOff(auth.companyId, "security");
+  if (off) return off;
   const run = await prisma.patrolRun.findFirst({ where: { id: params.id, companyId: auth.companyId }, include: { _count: { select: { jobs: true } } } });
   if (!run) return jsonError("not found", 404);
   if (run._count.jobs > 0) return jsonError("This run has job history. Make it inactive instead of deleting it.", 409);
