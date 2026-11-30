@@ -33,7 +33,7 @@ const updateSchema = z.record(z.string(), z.string().max(4000));
 // Keys this endpoint may write. Pay rules, accounting, alarm contacts and the
 // rest have their own endpoints with their own checks; anything else sent
 // here (the page posts back everything it loaded) is ignored.
-const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval", "geofence_mode", "attendance_alerts", "late_grace_mins", "attendance_alert_phones", "home_state", "cover_mode", "cover_offer_count"]);
+const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval", "geofence_mode", "attendance_alerts", "late_grace_mins", "attendance_alert_phones", "home_state", "cover_mode", "cover_offer_count", "staff_direct_messages"]);
 /** Changing these affects pay and legal compliance, so only an owner can. */
 const OWNER_ONLY = new Set(["timezone", "compliance_block", "geofence_mode", "home_state"]);
 
@@ -61,6 +61,7 @@ export async function PATCH(req: Request) {
       if (list.length > 10) return jsonError("Up to 10 numbers for attendance alerts.", 400);
       for (const p of list) if (!/^\+61\d{9}$/.test(p)) return jsonError(`"${p}" isn't a mobile number in +61 format.`, 400);
     }
+    if (k === "staff_direct_messages" && v !== "true" && v !== "false") return jsonError("Staff direct messages must be on or off.", 400);
     if (k === "attendance_alerts" && v !== "true" && v !== "false") return jsonError("Attendance alerts must be on or off.", 400);
     if (k === "late_grace_mins" && !(/^\d+$/.test(v) && Number(v) >= 0 && Number(v) <= 120)) return jsonError("Grace period must be 0 to 120 minutes.", 400);
   }

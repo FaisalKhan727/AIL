@@ -2,15 +2,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BadgeCheck, CalendarDays, Home, ListChecks, UserRound } from "lucide-react";
+import { BadgeCheck, CalendarDays, Home, ListChecks, MessagesSquare, UserRound } from "lucide-react";
 import { VigiloMark, VigiloWordmark } from "@/components/shell/logo";
 import { cn } from "@/lib/utils";
 import { OfflineBanner, OfflineSync } from "@/components/guard-app/offline";
+import { UnreadBadge } from "@/components/messaging/tab-badge";
 
 const TABS = [
   { href: "/m", label: "Today", icon: Home },
   { href: "/m/shifts", label: "Shifts", icon: CalendarDays },
   { href: "/m/work", label: "Tasks", icon: ListChecks },
+  { href: "/m/messages", label: "Messages", icon: MessagesSquare },
   { href: "/m/licences", label: "Licences", icon: BadgeCheck },
   { href: "/m/profile", label: "Profile", icon: UserRound },
 ];
@@ -30,7 +32,7 @@ export function GuardShell({ children }: { children: React.ReactNode }) {
       <OfflineSync />
       <main className="px-4 pb-tabbar pt-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t bg-card pb-safe sm:border-x" aria-label="Primary">
-        <ul className="grid h-16 grid-cols-5">
+        <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
           {TABS.map((t) => {
             const active = t.href === "/m" ? pathname === "/m" : pathname.startsWith(t.href);
             const Icon = t.icon;
@@ -44,7 +46,10 @@ export function GuardShell({ children }: { children: React.ReactNode }) {
                     active ? "border-primary text-foreground font-semibold" : "border-transparent text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-5 w-5", active && "text-cyan")} />
+                  <span className="relative">
+                    <Icon className={cn("h-5 w-5", active && "text-cyan")} />
+                    {t.href === "/m/messages" && <UnreadBadge />}
+                  </span>
                   {t.label}
                 </Link>
               </li>
