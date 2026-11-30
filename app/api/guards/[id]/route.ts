@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { guardUpdateSchema } from "@/lib/validators";
 import { adoptLegacyLicence, licenceInclude, serialiseLicence } from "@/lib/server/licences";
+import { revokeGuardMobileAccess } from "@/lib/mobile/session";
+import { forgetGuard } from "@/lib/messaging/server";
 
 async function ensureGuardInCompany(id: string, companyId: string) {
   const g = await prisma.guard.findFirst({ where: { id, companyId } });
@@ -55,6 +57,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         active: data.active,
       },
     });
+    // Deactivated: signed out of the native apps and no more pushes.
+    if (data.active === false) await revokeGuardMobileAccess(guard.id);
     await adoptLegacyLicence(
       auth.companyId,
       guard.id,
@@ -79,11 +83,13 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     if (shiftCount === 0) {
       // No history — safe to hard delete (also clean up any orphaned SmsLog rows).
       await prisma.smsLog.deleteMany({ where: { guardId: params.id } });
+      await forgetGuard(auth.companyId, params.id);
       await prisma.guard.delete({ where: { id: params.id } });
       return NextResponse.json({ ok: true, hardDeleted: true });
     }
     // Has shift history — soft delete to preserve timesheets and audit trail.
     await prisma.guard.update({ where: { id: params.id }, data: { active: false } });
+    await revokeGuardMobileAccess(params.id);
     return NextResponse.json({ ok: true, hardDeleted: false, shiftCount });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "delete failed";

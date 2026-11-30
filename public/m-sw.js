@@ -3,7 +3,8 @@
  * Lets the staff app open without a connection, showing what was last
  * loaded. It only ever caches GET requests for the staff app itself:
  *   - staff app pages (/m...):            network first, cached copy offline
- *   - staff app data (GET /api/m/...):    network first, cached copy offline
+ *   - staff app data (GET /api/m/..., GET /api/messaging/conversations...):
+ *                                         network first, cached copy offline
  *   - build assets (/_next/static/...):   cache first (file names are hashed)
  * Everything else, every POST, and every console (admin) page goes straight
  * to the network untouched. Clock-ins pressed offline are queued by the app
@@ -31,7 +32,11 @@ self.addEventListener("activate", (event) => {
 function isStaffPage(url) {
   return (url.pathname === "/m" || url.pathname.startsWith("/m/")) && url.pathname !== "/m/qr";
 }
-const isStaffData = (url) => url.pathname.startsWith("/api/m/");
+// The conversation list and each thread's latest page stay viewable offline;
+// sync queries (after/before cursors), the live stream and attachments are
+// never cached.
+const isMessages = (url) => url.pathname.startsWith("/api/messaging/conversations") && !url.searchParams.has("after") && !url.searchParams.has("before");
+const isStaffData = (url) => url.pathname.startsWith("/api/m/") || isMessages(url);
 const isAsset = (url) => url.pathname.startsWith("/_next/static/") || PRECACHE.includes(url.pathname);
 
 /** Only complete, same-origin, non-redirected answers are worth keeping. */

@@ -22,9 +22,15 @@ function isClientDocument(pathname: string): boolean {
   return pathname.startsWith("/q/") || pathname.startsWith("/api/q/") || pathname.startsWith("/i/");
 }
 
+// Messaging and the native-app API are used with a cookie (console, /m) or a
+// bearer token (native apps); every route handler checks who is calling.
+function isSelfAuthenticatedApi(pathname: string): boolean {
+  return pathname.startsWith("/api/messaging/") || pathname.startsWith("/api/mobile/");
+}
+
 export default function middleware(req: NextRequest, event: NextFetchEvent) {
   const path = req.nextUrl.pathname;
-  if (isGuardApp(path) || isKiosk(path) || isClientDocument(path)) return NextResponse.next();
+  if (isGuardApp(path) || isKiosk(path) || isClientDocument(path) || isSelfAuthenticatedApi(path)) return NextResponse.next();
   return adminAuth(req as NextRequestWithAuth, event);
 }
 

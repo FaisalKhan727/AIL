@@ -3,6 +3,8 @@ import type { Session } from "next-auth";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { headers } from "next/headers";
+import { authenticateToken, parseBearer } from "@/lib/mobile/session";
 
 export interface AdminAuth {
   session: Session;
@@ -127,10 +129,18 @@ export async function requireOwner(): Promise<{ error: NextResponse } | AdminAut
 export interface GuardAuth {
   guardId: string;
   companyId: string;
+  /** Set when signed in with a native-app bearer token (lib/mobile/session.ts). */
+  mobileSessionId?: string;
 }
 
-/** Guard-app endpoints: a signed-in guard whose record is still active. */
+/**
+ * Guard-app endpoints: a signed-in guard whose record is still active,
+ * either the web app's cookie session or a native app's
+ * `Authorization: Bearer` token.
+ */
 export async function requireGuard(): Promise<{ error: NextResponse } | GuardAuth> {
+  const bearer = await guardFromBearer();
+  if (bearer) return bearer;
   const session = await getServerSession(authOptions);
   if (!session?.user?.id || session.user.role !== "GUARD") {
     return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
@@ -141,6 +151,20 @@ export async function requireGuard(): Promise<{ error: NextResponse } | GuardAut
   });
   if (!guard) return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
   return { guardId: guard.id, companyId: guard.companyId };
+}
+
+// ---- Native-app bearer tokens (messaging and mobile)
+/** null when the request carries no bearer token; otherwise the guard, or a 401. */
+async function guardFromBearer(): Promise<{ error: NextResponse } | GuardAuth | null> {
+  const token = parseBearer(headers().get("authorization"));
+  if (token === null) return null;
+  const refused = { error: NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "www-authenticate": "Bearer" } }) };
+  if (token === "invalid") return refused;
+  const s = await authenticateToken(token);
+  if (!s?.guardId) return refused;
+  const guard = await prisma.guard.findFirst({ where: { id: s.guardId, companyId: s.companyId, active: true }, select: { id: true, companyId: true } });
+  if (!guard) return refused;
+  return { guardId: guard.id, companyId: guard.companyId, mobileSessionId: s.id };
 }
 
 export function jsonError(message: string, status = 400, extra?: unknown) {

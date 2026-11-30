@@ -19,6 +19,7 @@ import { api } from "@/lib/fetcher";
 import { fmtDateTime } from "@/lib/date";
 import { formatPhoneAU } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
+import { DevicesCard } from "@/components/messaging/devices-card";
 
 interface GuardDetail {
   id: string;
@@ -169,6 +170,8 @@ export default function GuardDetailPage() {
           <AvailabilityEditor endpoint={`/api/guards/${id}/availability`} />
         </CardContent>
       </Card>
+
+      <DevicesCard guardId={id} />
 
       <Card className="mb-4">
         <CardHeader><CardTitle>Shift history</CardTitle></CardHeader>

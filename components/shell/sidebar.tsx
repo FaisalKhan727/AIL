@@ -25,6 +25,11 @@ export function useShellStatus() {
     queryFn: () => api(`/api/settings`),
     staleTime: 300_000,
   });
+  const messages = useQuery<{ unread: number }>({
+    queryKey: ["msg-unread"],
+    queryFn: () => api(`/api/messaging/unread`),
+    refetchInterval: 30_000,
+  });
   return {
     badges: {
       compliance: dash.data?.kpis.complianceAlerts ?? 0,
@@ -33,6 +38,7 @@ export function useShellStatus() {
       patrols: dash.data?.kpis.activePatrols ?? 0,
       timesheets: dash.data?.kpis.timesheetsToApprove ?? 0,
       requests: dash.data?.kpis.requestsPending ?? 0,
+      messages: messages.data?.unread ?? 0,
     } as Record<BadgeKey, number>,
     smsLive: settings.data?.sms.configured,
     modules: { security: settings.data?.settings?.module_security !== "false" },
