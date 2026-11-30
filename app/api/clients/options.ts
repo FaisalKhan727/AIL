@@ -17,6 +17,8 @@ export const options = {
     slaPatrolPct: z.coerce.number().int().min(0).max(100).optional(),
     slaAlarmMins: z.coerce.number().int().min(1).max(240).optional(),
     notes: zOptStr(2000),
+    address: zOptStr(300),
+    invoiceDetail: z.enum(["PER_SHIFT", "WEEKLY_SUMMARY"]).optional(),
     active: zBool,
   }),
   include: { sites: { select: { id: true, name: true } }, _count: { select: { runs: true, invoices: true } } },

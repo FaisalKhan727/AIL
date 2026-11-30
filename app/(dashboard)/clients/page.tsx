@@ -10,7 +10,7 @@ import { DataTable, MultiPick, Pill, ResourceDialog, auDate, useAct, type Col, t
 
 interface Client {
   id: string; name: string; abn: string | null; contactName: string | null; contactPhone: string | null; contactEmail: string | null;
-  contractEnd: string | null; paymentTermsDays: number; slaPatrolPct: number; slaAlarmMins: number; active: boolean;
+  contractEnd: string | null; paymentTermsDays: number; address: string | null; invoiceDetail: string; slaPatrolPct: number; slaAlarmMins: number; active: boolean;
   sites: { id: string; name: string }[]; _count: { runs: number; invoices: number };
 }
 interface Site { id: string; name: string; active: boolean; clientId: string | null }
@@ -22,7 +22,9 @@ const FIELDS: Field[] = [
   { name: "contactPhone", label: "Contact mobile (E.164)", type: "tel", half: true, placeholder: "+61412345678", hint: "Used for invoice SMS" },
   { name: "contactEmail", label: "Contact email", type: "email", half: true },
   { name: "billingEmail", label: "Billing email", type: "email", half: true },
+  { name: "address", label: "Billing address", type: "textarea", hint: "Printed on tax invoices" },
   { name: "paymentTermsDays", label: "Payment terms (days)", type: "number", half: true },
+  { name: "invoiceDetail", label: "Guard hours on invoices", type: "select", required: true, half: true, options: [{ value: "PER_SHIFT", label: "One line per shift" }, { value: "WEEKLY_SUMMARY", label: "Summary per site, rate and week" }] },
   { name: "contractStart", label: "Contract start", type: "date", half: true },
   { name: "contractEnd", label: "Contract end", type: "date", half: true },
   { name: "slaPatrolPct", label: "SLA: patrol completion %", type: "number", half: true },

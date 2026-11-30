@@ -93,7 +93,7 @@ export function myobInvoicesTsv(invoices: ExportInvoice[], s: AccountingSettings
       const ex = l.quantity * l.unitPrice;
       return {
         "Co./Last Name": inv.clientName,
-        "Invoice No.": inv.number.replace(/^INV-/, "").slice(0, 8),
+        "Invoice No.": inv.number.replace(/^[A-Za-z0-9]*-/, "").slice(0, 8),
         Date: au(inv.issued),
         "Customer PO": inv.reference,
         Description: `${l.description}${l.quantity !== 1 ? ` (${l.quantity} × ${money(l.unitPrice)})` : ""}`,

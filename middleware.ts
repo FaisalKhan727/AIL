@@ -10,7 +10,14 @@ function isGuardApp(pathname: string): boolean {
   return pathname === "/m" || pathname.startsWith("/m/") || pathname.startsWith("/api/m/");
 }
 
+// A client's view of a quote (/q) or an issued invoice (/i). The random token
+// in the URL is the credential and opens only that one document.
+function isClientDocument(pathname: string): boolean {
+  return pathname.startsWith("/q/") || pathname.startsWith("/api/q/") || pathname.startsWith("/i/");
+}
+
 export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  if (isClientDocument(req.nextUrl.pathname)) return NextResponse.next();
   if (isGuardApp(req.nextUrl.pathname)) return NextResponse.next();
   return adminAuth(req as NextRequestWithAuth, event);
 }

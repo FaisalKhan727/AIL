@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { normaliseAccounting, type AccountingSettings, type ExportInvoice } from "@/lib/exports";
-import { refLabel } from "@/lib/ops";
 import { serialiseInvoice } from "@/lib/server/invoices";
 
 export async function getAccounting(companyId: string): Promise<AccountingSettings> {
@@ -19,7 +18,7 @@ export function toExportInvoice(inv: ReturnType<typeof serialiseInvoice>): Expor
   const ymd = (d: Date | null) => (d ?? new Date()).toISOString().slice(0, 10);
   const period = `${ymd(inv.periodStart).split("-").reverse().join("/")}–${ymd(inv.periodEnd).split("-").reverse().join("/")}`;
   return {
-    number: refLabel("INV", inv.number),
+    number: inv.label,
     clientName: inv.client.name,
     clientEmail: inv.client.billingEmail || inv.client.contactEmail,
     issued: ymd(inv.issuedAt),

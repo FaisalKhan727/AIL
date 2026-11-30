@@ -1,7 +1,7 @@
 // What Vigilo sends to and reads from Xero. Every operation writes a line to
 // the sync log so the office can see what happened without opening Xero.
 import { prisma } from "@/lib/prisma";
-import { refLabel } from "@/lib/ops";
+import { docLabel } from "@/lib/billing";
 import { CATEGORY_LABEL, type Category } from "@/lib/payroll";
 import { getAccounting, logSync, toExportInvoice } from "@/lib/server/accounting";
 import { invoiceInclude, serialiseInvoice } from "@/lib/server/invoices";
@@ -38,7 +38,7 @@ export async function pushInvoices(companyId: string, ids: string[]) {
   const rows = await prisma.invoice.findMany({ where: { companyId, id: { in: ids } }, include: invoiceInclude });
   const results: { number: string; ok: boolean; message: string }[] = [];
   for (const row of rows) {
-    const number = refLabel("INV", row.number);
+    const number = docLabel(row.prefix, row.number);
     if (row.externalId) { results.push({ number, ok: true, message: "Already in Xero" }); continue; }
     if (row.status !== "SENT" && row.status !== "PAID") { results.push({ number, ok: false, message: "Mark it as sent first" }); continue; }
     try {
