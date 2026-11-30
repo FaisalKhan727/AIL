@@ -58,7 +58,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const shift = await prisma.shift.update({
     where: { id: params.id },
     data: {
-      ...(finalGuard !== cur.guardId ? { status: "PENDING", publishedAt: null, confirmedAt: null, rejectedAt: null, rejectionReason: null } : {}),
+      ...(finalGuard !== cur.guardId ? { status: "PENDING", publishedAt: null, confirmedAt: null, rejectedAt: null, rejectionReason: null, claimedAt: null } : {}),
       guardId: data.subcontractorId !== undefined || data.guardId !== undefined ? finalGuard : undefined,
       subcontractorId: data.subcontractorId === undefined ? undefined : data.subcontractorId,
       siteId: data.siteId,

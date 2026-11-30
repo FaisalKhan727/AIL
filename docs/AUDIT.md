@@ -117,3 +117,24 @@ and the less-than-8-hours-between-shifts penalty.
    module toggles, branding, MFA, audit log, background job queue,
    versioned public API, monitoring, load tests at 100 / 1,000 / 10,000
    employees.
+
+## Phase 2 report: scheduling and people
+
+| Module | After Phase 1 | After Phase 2 | Notes |
+|---|---|---|---|
+| Scheduling | 4.5 | 8 | New grid, day timeline, patterns, conflict engine, open shifts, history, live cost. |
+| Employees | 6 | 7 | Availability, leave, emergency contacts and hour limits in the model; availability on the profile. |
+| Staff app | 5 | 7 | Pick up open shifts, swaps, availability, leave. |
+| Subcontractors | 7 | 8.5 | Portal for allocated shifts, own-employee assignment and timesheets. |
+
+**Delivered**
+- Conflict engine (`lib/scheduling/conflicts.ts`) used by create, edit, publish, portal and claims: double-booking across rosters, approved/pending leave, availability (local time, overnight windows), rest gap, weekly overtime and personal limits, licences and location licence requirements. Publishing refuses unresolved blocks.
+- Shift patterns per location, edited from Clients (presets for 24/7 and overnight work); "Fill from patterns" creates open shifts for a roster, only what's missing, daylight-saving safe.
+- Schedule board: week/fortnight grid by employee or location with an Open shifts row; day timeline with drag to move and resize (15-minute snap); drag between people and days (Alt copies); multi-select bulk assign/copy/delete; copy and paste; undo/redo; context menus; density; leave and unavailability shading; per-shift conflicts, cost, confirmation and lock state; totals for hours, award-rate labour cost with super, billable revenue and margin; side panel with ranked candidates and history; Excel export and print; virtualised rows.
+- Employee self-service: open-shift claims (race-safe single conditional update; optional manager approval), offers to eligible staff, swaps with colleague acceptance and manager approval, weekly and one-off availability, leave requests; Requests page for managers.
+- Subcontractor portal: allocate shifts to a subcontractor; their users sign in, see allocated shifts and their own employees' shifts, assign only their own employees (conflict-checked), and check timesheets; sessions re-checked against the database.
+- Change history for every shift change; Shift carries companyId (backfilled) and indexes for date-range queries.
+
+**Evidence**: 226 unit tests; browser suites on a production build: schedule grid 10/10, shift patterns 7/7, employee self-service 37/37 (including two employees claiming the same shift at once: exactly one succeeds), subcontractor portal 12/12 (including access-control checks).
+
+**Not yet done (moved to later phases)**: AI-assisted roster recommendations and automatic replacement flow (Phase 4; the ranked candidates endpoint is the base), geofenced and QR clock-in, offline app (Phase 3), load testing with 1,000 and 10,000 employees (Phase 6).

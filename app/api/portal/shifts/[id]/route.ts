@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const own = await prisma.guard.findFirst({ where: { id: shift.guardId, subcontractorId: auth.subcontractorId } });
     if (!own) return jsonError("This shift is filled by someone else.", 409);
   }
-  await prisma.shift.update({ where: { id: shift.id }, data: { guardId: null, status: "PENDING", publishedAt: null, confirmedAt: null } });
+  await prisma.shift.update({ where: { id: shift.id }, data: { guardId: null, status: "PENDING", publishedAt: null, confirmedAt: null, claimedAt: null } });
   await logChanges(auth.companyId, `${auth.name} (subcontractor)`, [{ shiftId: shift.id, rosterId: shift.rosterId, action: "UNASSIGN", summary: "Subcontractor removed their employee", before: { guardId: shift.guardId }, after: { guardId: null } }]);
   return NextResponse.json({ ok: true, warnings: [] });
 }
