@@ -34,7 +34,7 @@ export default function ClientRequests() {
   return (
     <>
       <PortalHeading title="Requests" description="Need an extra guard for an event, different hours, or want to tell us something? Send a request and our team will get back to you here." />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Panel title="New request">
           <form className="space-y-3" onSubmit={async (e) => {
             e.preventDefault();

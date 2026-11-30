@@ -36,7 +36,7 @@ export default function ClientIncidents() {
                 <button className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left text-[13px] hover:bg-muted/40" aria-expanded={open} onClick={() => setOpenId(open ? null : i.id)}>
                   {open ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                   <div className="w-36"><div className="font-medium">{f.dateTime(i.occurredAt)}</div><div className="num text-muted-foreground">INC-{i.ref}</div></div>
-                  <div className="min-w-0 flex-1"><div className="font-medium">{i.type}</div><div className="truncate text-muted-foreground">{i.site}{i.zone ? ` · ${i.zone}` : ""}</div></div>
+                  <div className="min-w-0 flex-1 max-sm:basis-full"><div className="font-medium">{i.type}</div><div className="truncate text-muted-foreground">{i.site}{i.zone ? ` · ${i.zone}` : ""}</div></div>
                   <StatusPill status={i.severity} />
                   <StatusPill status={i.status} />
                 </button>

@@ -30,15 +30,15 @@ export default function ClientOverview() {
         <Stat label="Open requests" value={<Link href="/client/requests" className="num hover:underline">{t.openRequests}</Link>} sub="waiting on us" />
       </StatGrid>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Today at your locations" className="lg:col-span-2">
+      <div className="space-y-4">
+        <Panel title="Today at your locations">
           {data.locations.length === 0 ? <p className="text-[13px] text-muted-foreground">No locations are linked to your account yet.</p> : (
             <ul className="-my-2 divide-y">
               {data.locations.map((l) => {
                 const pill = l.rosteredNow === 0 ? <Pill tone="grey">No shift now</Pill> : l.onDuty >= l.rosteredNow ? <Pill tone="green">Covered</Pill> : <Pill tone="amber">{l.rosteredNow - l.onDuty} not yet on duty</Pill>;
                 return (
                   <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13px]" data-testid="coverage-row">
-                    <div className="min-w-0 flex-1"><div className="font-medium">{l.name}</div><div className="truncate text-muted-foreground">{l.address}</div></div>
+                    <div className="min-w-0 flex-1 max-sm:basis-full"><div className="font-medium">{l.name}</div><div className="truncate text-muted-foreground">{l.address}</div></div>
                     <div className="num w-40 text-muted-foreground"><span className="font-semibold text-foreground">{l.onDuty}</span> on duty of {l.rosteredNow} now</div>
                     <div className="num w-28 text-muted-foreground">{l.rosteredToday} shift{l.rosteredToday === 1 ? "" : "s"} today</div>
                     <div className="w-36">{pill}</div>
@@ -49,12 +49,12 @@ export default function ClientOverview() {
           )}
         </Panel>
 
-        <Panel title="Rostered hours, next 7 days" className="lg:col-span-2">
+        <Panel title="Rostered hours, next 7 days">
           {data.locations.length === 0 ? <p className="text-[13px] text-muted-foreground">Nothing rostered.</p> : (
             <div className="-mx-4 overflow-x-auto px-4">
               <table className="w-full min-w-[560px] text-[13px]">
                 <thead className="text-left text-[12px] text-muted-foreground">
-                  <tr><th className="h-8 pr-3 font-medium">Location</th>{data.days.map((d) => <th key={d} className="px-2 text-right font-medium">{f.ymd(d).replace(/ \w+$/, "")}</th>)}<th className="pl-2 text-right font-medium">Total</th></tr>
+                  <tr><th className="h-8 pr-3 font-medium">Location</th>{data.days.map((d) => <th key={d} className="px-2 text-right font-medium">{new Date(`${d}T12:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" })} {Number(d.slice(8))}</th>)}<th className="pl-2 text-right font-medium">Total</th></tr>
                 </thead>
                 <tbody>
                   {data.locations.map((l) => (
@@ -70,13 +70,13 @@ export default function ClientOverview() {
           )}
         </Panel>
 
-        <Panel title="Recent alarms" className="lg:col-span-2" action={<Link href="/client/patrols" className="text-[12px] text-primary hover:underline">All alarms</Link>}>
+        <Panel title="Recent alarms" action={<Link href="/client/patrols" className="text-[12px] text-primary hover:underline">All alarms</Link>}>
           {data.alarms.length === 0 ? <Empty>No alarms at your locations.</Empty> : (
             <ul className="-my-2 divide-y">
               {data.alarms.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13px]">
                   <div className="w-36"><div className="font-medium">{f.dateTime(a.triggeredAt)}</div><div className="num text-muted-foreground">ALM-{a.ref}</div></div>
-                  <div className="min-w-0 flex-1"><div className="font-medium">{a.type}</div><div className="truncate text-muted-foreground">{a.site}</div></div>
+                  <div className="min-w-0 flex-1 max-sm:basis-full"><div className="font-medium">{a.type}</div><div className="truncate text-muted-foreground">{a.site}</div></div>
                   <div className="num w-36 text-muted-foreground">{a.responseMins === null ? "Awaiting response" : `On scene in ${a.responseMins} min`}</div>
                   <StatusPill status={a.status} />
                 </li>

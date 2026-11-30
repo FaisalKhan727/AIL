@@ -54,7 +54,7 @@ export default function ClientRoster() {
                   {list.map((s) => (
                     <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[13px]" data-testid="roster-row">
                       <div className="num w-28 font-medium">{f.time(s.start)}–{f.time(s.end)}</div>
-                      <div className="min-w-0 flex-1"><div className="font-medium">{s.site}</div><div className="text-muted-foreground">{s.role || "Security officer"} · <span className="num">{hrs(s.hours)}</span></div></div>
+                      <div className="min-w-0 flex-1 max-sm:basis-full"><div className="font-medium">{s.site}</div><div className="text-muted-foreground">{s.role || "Security officer"} · <span className="num">{hrs(s.hours)}</span></div></div>
                       <div className="flex w-44 items-center gap-1.5" data-testid="roster-guard">
                         {s.guard ? <span>{s.guard}</span> : <span className="text-muted-foreground">Not yet assigned</span>}
                         {s.licenceVerified && <span className="inline-flex items-center gap-0.5 text-[12px] text-success" title="Security licence verified"><ShieldCheck className="h-3.5 w-3.5" />Verified</span>}

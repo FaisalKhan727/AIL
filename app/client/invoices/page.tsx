@@ -58,7 +58,7 @@ export default function ClientInvoices() {
               {data.quotes.map((q) => (
                 <li key={q.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13px]" data-testid="quote-row">
                   <div className="w-24 num font-medium">{q.label}</div>
-                  <div className="min-w-0 flex-1"><div className="font-medium">{q.siteName || q.description || "Security services"}</div><div className="text-muted-foreground">Valid until {f.ymd(q.validUntil)}</div></div>
+                  <div className="min-w-0 flex-1 max-sm:basis-full"><div className="font-medium">{q.siteName || q.description || "Security services"}</div><div className="text-muted-foreground">Valid until {f.ymd(q.validUntil)}</div></div>
                   <div className="num w-40 text-right">{money(q.total)}{q.weekly !== null && <div className="text-[12px] text-muted-foreground">{money(q.weekly)} a week</div>}</div>
                   <StatusPill status={q.status} />
                   <Button asChild size="sm" variant={q.canAnswer ? "default" : "ghost"}><a href={q.url} target="_blank" rel="noopener noreferrer">{q.canAnswer ? "Review and respond" : "View"}</a></Button>
