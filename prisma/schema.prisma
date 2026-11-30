@@ -298,6 +298,10 @@ model Site {
   billRateSun      Decimal?
   billRatePh       Decimal?
   billRateNight    Decimal?
+  // Patrols: sub-sites, checkpoints and the patrol runs covering this site.
+  zones            SiteZone[]
+  checkpoints      Checkpoint[]
+  patrolRuns       PatrolRunSite[]
 
   @@index([companyId])
 }
@@ -659,6 +663,7 @@ model CronRun {
   error      String?
   detail     Json?
 }
+
 // ---- end operations
 
 // One row per credential a guard holds (security licence, first aid, RSA…).
@@ -929,19 +934,34 @@ model Equipment {
 // ---------------------------------------------------------------------------
 
 model PatrolRun {
-  id        String  @id @default(cuid())
-  companyId String
-  code      String // R01
-  name      String
-  clientId  String?
-  vehicleId String?
-  rate      Decimal @default(0) // $ billed per fully completed run
-  active    Boolean @default(true)
+  id             String  @id @default(cuid())
+  companyId      String
+  code           String // R01
+  name           String
+  clientId       String?
+  vehicleId      String?
+  rate           Decimal @default(0) // $ billed per fully completed run
+  active         Boolean @default(true)
+  // Route rules: checkpoints must be scanned in route order (else any order,
+  // out-of-order scans are flagged), and whether each job shuffles the order.
+  enforceOrder   Boolean @default(false)
+  randomise      Boolean @default(false)
+  // Schedule: tours per day in a window (company local "HH:mm"; the window may
+  // cross midnight) on these days (0 = Sunday). 0 tours = scheduled by hand.
+  toursPerDay    Int     @default(0)
+  windowStart    String? // "22:00"
+  windowEnd      String? // "06:00"
+  days           Int[]   @default([0, 1, 2, 3, 4, 5, 6])
+  defaultGuardId String?
 
-  client  Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  vehicle Vehicle?     @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
-  stops   PatrolStop[]
-  jobs    PatrolJob[]
+  client     Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  vehicle    Vehicle?          @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  // Legacy stops, copied into checkpoints and route items by the
+  // 20261205000000_patrols migration; no longer written.
+  stops      PatrolStop[]
+  jobs       PatrolJob[]
+  routeItems PatrolRouteItem[]
+  sites      PatrolRunSite[]
 
   @@index([companyId])
 }
@@ -960,40 +980,173 @@ model PatrolStop {
 }
 
 model PatrolJob {
-  id          String    @id @default(cuid())
-  companyId   String
-  runId       String
-  date        DateTime // date-only, UTC midnight
-  guardId     String?
-  status      String    @default("SCHEDULED") // SCHEDULED | ACTIVE | COMPLETED | PARTIAL | MISSED
-  stopCount   Int // stops on the run when the job was created
-  rate        Decimal // run rate at the time, so later price changes don't rewrite history
-  startedAt   DateTime?
-  completedAt DateTime?
-  invoiceId   String?
+  id           String    @id @default(cuid())
+  companyId    String
+  runId        String
+  date         DateTime // date-only, UTC midnight
+  guardId      String?
+  status       String    @default("SCHEDULED") // SCHEDULED | ACTIVE | COMPLETED | PARTIAL | MISSED
+  stopCount    Int // stops on the run when the job was created
+  rate         Decimal // run rate at the time, so later price changes don't rewrite history
+  startedAt    DateTime?
+  completedAt  DateTime?
+  invoiceId    String?
+  // Tour number within the day, the checkpoint ids in this job's order
+  // (fixed when the job is created, so randomised or edited routes don't
+  // change a job under way) and the window it should start in.
+  tour         Int       @default(1)
+  routeOrder   String[]  @default([])
+  enforceOrder Boolean   @default(false)
+  windowStart  DateTime?
+  windowEnd    DateTime?
 
-  run   PatrolRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
-  scans PatrolScan[]
+  run    PatrolRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  scans  PatrolScan[]
+  alerts PatrolAlert[]
 
   @@index([companyId, date])
   @@index([guardId])
 }
 
 model PatrolScan {
-  id       String   @id @default(cuid())
-  jobId    String
-  stopId   String
-  stopName String
-  status   String // SCANNED | MISSED
-  at       DateTime @default(now())
-  lat      Float?
-  lng      Float?
-  note     String?
+  id        String   @id @default(cuid())
+  jobId     String
+  stopId    String
+  stopName  String
+  status    String // SCANNED | MISSED
+  at        DateTime @default(now())
+  lat       Float?
+  lng       Float?
+  note      String?
+  // stopId is the checkpoint id (legacy stops were migrated keeping their id).
+  method    String? // NFC | QR | GPS | MANUAL (null: recorded before checkpoints)
+  accuracyM Float?
+  flags     String[] @default([]) // OUT_OF_ORDER | TOO_FAST | SHORT_DWELL | MANUAL | OFFLINE | OFF_SITE | AUTO_MISSED
+  opId      String? // client op id, so a replayed offline scan is applied once
+  siteName  String?
+  zoneName  String?
+  guardId   String?
+  createdAt DateTime @default(now())
+
+  job   PatrolJob        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  photo PatrolScanPhoto?
+
+  @@unique([jobId, stopId])
+  @@unique([jobId, opId])
+}
+
+// ---- Patrols: sites, zones, checkpoints, routes
+// A patrol run covers one or more sites; each site has sub-sites (zones) and
+// checkpoints (NFC tags, QR labels, GPS points or manual check-ins). The
+// run's route is an ordered list of checkpoints. Access notes (gate codes)
+// are only shown to the guard on an active job and masked in lists.
+
+model SiteZone {
+  id           String   @id @default(cuid())
+  companyId    String
+  siteId       String
+  name         String
+  description  String?
+  instructions String?
+  latitude     Float?
+  longitude    Float?
+  radiusM      Int?
+  accessNotes  String?
+  position     Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  site        Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  checkpoints Checkpoint[]
+
+  @@index([companyId])
+  @@index([siteId])
+}
+
+model Checkpoint {
+  id           String   @id @default(cuid())
+  companyId    String
+  siteId       String? // null only for stops migrated from runs without a site
+  zoneId       String?
+  name         String
+  instructions String?
+  address      String? // legacy stops
+  method       String   @default("QR") // NFC | QR | GPS | MANUAL
+  nfcUid       String? // normalised: upper-case hex, no separators
+  qrCode       String?  @unique // random url-safe token behind /c/<token>
+  latitude     Float?
+  longitude    Float?
+  radiusM      Int?
+  requirePhoto Boolean  @default(false)
+  requireNote  Boolean  @default(false)
+  position     Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  site       Site?             @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  zone       SiteZone?         @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  routeItems PatrolRouteItem[]
+
+  @@unique([companyId, nfcUid])
+  @@index([companyId])
+  @@index([siteId])
+}
+
+model PatrolRouteItem {
+  id           String @id @default(cuid())
+  runId        String
+  checkpointId String
+  position     Int
+  minDwellMins Int?
+
+  run        PatrolRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  checkpoint Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, checkpointId])
+  @@index([checkpointId])
+}
+
+model PatrolRunSite {
+  runId    String
+  siteId   String
+  position Int    @default(0)
+
+  run  PatrolRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  site Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([runId, siteId])
+  @@index([siteId])
+}
+
+model PatrolScanPhoto {
+  id        String   @id @default(cuid())
+  scanId    String   @unique
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  scan PatrolScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+}
+
+// One alert per job per key (LATE_START, OVERDUE, MISSED), so the patrol
+// checks never text twice.
+model PatrolAlert {
+  id        String   @id @default(cuid())
+  companyId String
+  jobId     String
+  key       String
+  sentTo    String?
+  createdAt DateTime @default(now())
 
   job PatrolJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
-  @@unique([jobId, stopId])
+  @@unique([jobId, key])
+  @@index([companyId, createdAt])
 }
+
+// ---- end patrols
 
 // ---- Inspections and service reports
 // A supervisor (Guard.isSupervisor) or an admin walks a site with a checklist
