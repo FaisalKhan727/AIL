@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { locationLimit } from "@/lib/server/subscription";
 import { siteCreateSchema } from "@/lib/validators";
 
 export async function GET(req: Request) {
@@ -25,6 +26,10 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = siteCreateSchema.safeParse(body);
   if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
+  if ((parsed.data as { active?: boolean }).active !== false) {
+    const over = await locationLimit(auth.companyId);
+    if (over) return over;
+  }
   const site = await prisma.site.create({ data: { ...parsed.data, companyId: auth.companyId } });
   return NextResponse.json(site, { status: 201 });
 }

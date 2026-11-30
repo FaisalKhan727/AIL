@@ -6,7 +6,6 @@ import {
   invoiceTotals,
   jobBillable,
   parseQuestions,
-  planFor,
   refLabel,
   responseSla,
   scoreQuiz,
@@ -106,9 +105,5 @@ describe("helpers", () => {
     expect(refLabel("INC", 7)).toBe("INC-0007");
     expect(elapsedLabel(272_000)).toBe("4m 32s");
     expect(elapsedLabel(3_900_000)).toBe("1h 05m");
-  });
-  it("falls back to the Professional plan for an unknown tier", () => {
-    expect(planFor("???").key).toBe("PROFESSIONAL");
-    expect(planFor("ENTERPRISE").guards).toBeNull();
   });
 });

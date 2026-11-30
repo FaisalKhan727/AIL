@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hit } from "@/lib/rate-limit";
 import { parseJson, withParticipant } from "@/lib/messaging/http";
+import { requireFeature } from "@/lib/server/subscription";
 import { listMessages, sendMessage } from "@/lib/messaging/server";
 import { CLIENT_ID_RE, MAX_ATTACHMENTS, MAX_BODY, SEND_LIMIT_PER_MIN, cleanBody, parseCursor } from "@/lib/messaging/rules";
 
@@ -36,6 +37,8 @@ const sendSchema = z.object({
 // Send a message. Idempotent on clientId: resending returns the original (200, duplicate: true) instead of a second copy.
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   return withParticipant(async (p) => {
+    const gated = await requireFeature(p.companyId, "messaging");
+    if (gated) return gated;
     const parsed = await parseJson(req, sendSchema);
     if (!parsed.ok) return parsed.res;
     const body = cleanBody(parsed.data.body);

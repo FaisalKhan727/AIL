@@ -33,7 +33,7 @@ function LoginInner() {
     const res = await signIn("credentials", { email, password, redirect: false, callbackUrl });
     setLoading(false);
     if (res?.error) {
-      setError("Invalid email or password.");
+      setError(res.error === "EMAIL_UNVERIFIED" ? "Confirm your email first: open the link we sent when you signed up." : "Invalid email or password.");
       return;
     }
     router.push(callbackUrl);
@@ -69,6 +69,7 @@ function LoginInner() {
           </div>
           <h2 className="text-title">Sign in</h2>
           <p className="mt-1 text-sm text-muted-foreground">Operations console, subcontractor and client portals.</p>
+          {search.get("verified") && <p className="mt-4 rounded-md border bg-card px-3 py-2 text-sm">Email confirmed. Sign in to set up your company.</p>}
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -83,7 +84,10 @@ function LoginInner() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-          <p className="mt-8 border-t pt-4 text-xs text-muted-foreground">
+          <p className="mt-6 text-sm text-muted-foreground">
+            New to Vigilo? <Link href="/signup" className="text-cyan hover:underline">Start a free trial</Link>
+          </p>
+          <p className="mt-6 border-t pt-4 text-xs text-muted-foreground">
             Guard? <Link href="/m" className="text-cyan hover:underline">Open the guard app</Link> and sign in with your mobile number.
           </p>
         </div>

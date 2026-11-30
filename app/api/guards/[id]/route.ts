@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { employeeLimit } from "@/lib/server/subscription";
 import { guardUpdateSchema } from "@/lib/validators";
 import { adoptLegacyLicence, licenceInclude, serialiseLicence } from "@/lib/server/licences";
 import { revokeGuardMobileAccess } from "@/lib/mobile/session";
@@ -33,11 +34,16 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  if (!(await ensureGuardInCompany(params.id, auth.companyId))) return jsonError("not found", 404);
+  const current = await ensureGuardInCompany(params.id, auth.companyId);
+  if (!current) return jsonError("not found", 404);
   const body = await req.json().catch(() => null);
   const parsed = guardUpdateSchema.safeParse(body);
   if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
   const data = parsed.data;
+  if (data.active === true && !current.active) {
+    const over = await employeeLimit(auth.companyId);
+    if (over) return over;
+  }
   try {
     const guard = await prisma.guard.update({
       where: { id: params.id },

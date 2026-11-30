@@ -8,6 +8,7 @@ import { signOut } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { VigiloMark } from "@/components/shell/logo";
+import { CompanyLogo } from "@/components/saas/company-logo";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <VigiloMark className="h-5 w-5 shrink-0" />
+          <CompanyLogo src="/api/branding/logo" />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-[14px] font-semibold">{me?.client ?? "Client portal"}</div>
             <div className="truncate text-[12px] text-muted-foreground">{me ? `Security services by ${me.company}` : ""}</div>

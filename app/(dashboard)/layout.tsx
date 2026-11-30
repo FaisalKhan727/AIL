@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { AppShell } from "@/components/shell/app-shell";
 import { prisma } from "@/lib/prisma";
 import { currentAdmin } from "@/lib/api";
+import { companyLogoUrl } from "@/lib/server/branding";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -19,6 +20,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   });
   const companyName = setting?.value || process.env.COMPANY_NAME || "Vigilo";
   const collapsed = cookies().get("vigilo-sidebar")?.value === "collapsed";
+  const logoUrl = await companyLogoUrl(session.user.companyId);
 
-  return <AppShell companyName={companyName} initialCollapsed={collapsed}>{children}</AppShell>;
+  return <AppShell companyName={companyName} logoUrl={logoUrl} initialCollapsed={collapsed}>{children}</AppShell>;
 }

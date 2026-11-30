@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { employeeLimit } from "@/lib/server/subscription";
 import { adoptLegacyLicence } from "@/lib/server/licences";
 import { getPaySettings } from "@/lib/server/payroll";
 import { enrolMandatory, installLibrary } from "@/lib/server/training";
@@ -52,6 +53,8 @@ export async function POST(req: Request) {
     error: plan.filter((p) => p.action === "ERROR").length,
   };
   if (mode === "preview") return NextResponse.json({ rows: plan, counts, ignoredColumns: ignored });
+  const over = await employeeLimit(auth.companyId, counts.create);
+  if (over) return over;
 
   const actor = `${auth.session.user.name || "Admin"} (bulk import)`;
   const createdIds: string[] = [];

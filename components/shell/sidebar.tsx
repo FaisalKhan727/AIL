@@ -10,6 +10,7 @@ import { ChevronsLeft, ChevronsRight, Keyboard, LogOut, Monitor, Moon, Search, S
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/fetcher";
 import { VigiloMark, VigiloWordmark } from "@/components/shell/logo";
+import { CompanyLogo } from "@/components/saas/company-logo";
 import { isActive, navFor, type BadgeKey } from "@/components/shell/nav";
 import { useShell, type ThemeChoice } from "@/components/shell/shell-context";
 
@@ -45,7 +46,7 @@ export function useShellStatus() {
   };
 }
 
-export function Sidebar({ companyName }: { companyName: string }) {
+export function Sidebar({ companyName, logoUrl }: { companyName: string; logoUrl?: string | null }) {
   const pathname = usePathname();
   const { collapsed, toggleSidebar } = useShell();
   const { badges, modules } = useShellStatus();
@@ -67,6 +68,7 @@ export function Sidebar({ companyName }: { companyName: string }) {
               <span className="block truncate text-[11px] leading-4 text-muted-foreground" title={companyName}>{companyName}</span>
             </span>
           )}
+          {!collapsed && logoUrl && <CompanyLogo src={logoUrl} className="ml-auto" />}
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
@@ -210,13 +212,14 @@ function ThemeButton() {
 }
 
 /** Mobile: compact app bar; navigation lives in the bottom tab bar. */
-export function MobileBar({ companyName }: { companyName: string }) {
+export function MobileBar({ companyName, logoUrl }: { companyName: string; logoUrl?: string | null }) {
   const { openPalette } = useShell();
   return (
     <header className="sticky top-0 z-30 border-b bg-card pt-safe md:hidden">
       <div className="flex h-12 items-center justify-between px-4">
         <div className="flex min-w-0 items-center gap-2">
           <VigiloMark className="h-5 w-5 shrink-0" />
+          {logoUrl && <CompanyLogo src={logoUrl} />}
           <span className="truncate text-[14px] font-semibold">{companyName}</span>
         </div>
         <div className="flex items-center gap-1">

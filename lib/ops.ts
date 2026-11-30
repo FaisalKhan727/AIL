@@ -208,29 +208,7 @@ export function scoreQuiz(questions: QuizQuestion[], answers: number[]): number 
   return Math.round((right / questions.length) * 100);
 }
 
-// ---------------------------------------------------------------------------
-// Subscription plans
-// ---------------------------------------------------------------------------
-
-export interface Plan {
-  key: string;
-  name: string;
-  price: string;
-  guards: number | null; // null = unlimited
-  sites: number | null;
-  subcontractors: number | null;
-  features: string[];
-}
-
-export const PLANS: Plan[] = [
-  { key: "STARTER", name: "Starter", price: "$49–99 / month", guards: 15, sites: 1, subcontractors: 0, features: ["Rostering & SMS confirmations", "Timesheets", "Licence compliance", "Guard app"] },
-  { key: "PROFESSIONAL", name: "Professional", price: "$199–399 / month", guards: 100, sites: 10, subcontractors: 3, features: ["Everything in Starter", "Alarm dispatch & incidents", "Patrol runs & client invoicing", "Training", "Subcontractors"] },
-  { key: "ENTERPRISE", name: "Enterprise", price: "$799–1,499 / month", guards: null, sites: null, subcontractors: null, features: ["Everything in Professional", "Unlimited guards and sites", "Priority support"] },
-];
-
-export function planFor(key: string): Plan {
-  return PLANS.find((p) => p.key === key) ?? PLANS[1];
-}
+// Subscription plans moved to lib/plans.ts (self-serve billing).
 
 // ---------------------------------------------------------------------------
 // Formatting
