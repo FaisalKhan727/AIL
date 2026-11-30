@@ -7,6 +7,7 @@ import { adoptLegacyLicence, licenceInclude, serialiseLicence } from "@/lib/serv
 import { revokeGuardMobileAccess } from "@/lib/mobile/session";
 import { forgetGuard } from "@/lib/messaging/server";
 import { auditAdmin } from "@/lib/server/audit";
+import { startChecklist } from "@/lib/server/hr";
 import { log } from "@/lib/log";
 
 async function ensureGuardInCompany(id: string, companyId: string) {
@@ -68,7 +69,11 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       },
     });
     // Deactivated: signed out of the native apps and no more pushes.
-    if (data.active === false) await revokeGuardMobileAccess(guard.id);
+    if (data.active === false) {
+      await revokeGuardMobileAccess(guard.id);
+      // HR: deactivating starts offboarding (access revoked is ticked automatically).
+      if (before.active) await startChecklist(guard, "OFFBOARDING").catch((err) => log.warn("hr.offboarding_start_failed", { err }));
+    }
     if (data.active !== undefined && data.active !== before.active) await auditAdmin(auth, data.active ? "guard.reactivated" : "guard.deactivated", { targetType: "GUARD", targetId: guard.id, summary: `${data.active ? "Reactivated" : "Deactivated"} ${guard.firstName} ${guard.lastName}` });
     if (data.payRate !== undefined && String(data.payRate) !== String(before.payRate ?? "")) await auditAdmin(auth, "guard.pay_rate_changed", { targetType: "GUARD", targetId: guard.id, summary: `Changed the pay rate for ${guard.firstName} ${guard.lastName}`, meta: { from: before.payRate?.toString() ?? null, to: data.payRate?.toString() ?? null } });
     await adoptLegacyLicence(
@@ -103,8 +108,9 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
       return NextResponse.json({ ok: true, hardDeleted: true });
     }
     // Has shift history — soft delete to preserve timesheets and audit trail.
-    await prisma.guard.update({ where: { id: params.id }, data: { active: false } });
+    const deactivated = await prisma.guard.update({ where: { id: params.id }, data: { active: false } });
     await revokeGuardMobileAccess(params.id);
+    if (target.active) await startChecklist(deactivated, "OFFBOARDING").catch((err) => log.warn("hr.offboarding_start_failed", { err }));
     await auditAdmin(auth, "guard.deactivated", { targetType: "GUARD", targetId: params.id, summary: `Deactivated ${who} (kept for ${shiftCount} shifts of history)` });
     return NextResponse.json({ ok: true, hardDeleted: false, shiftCount });
   } catch (e: unknown) {

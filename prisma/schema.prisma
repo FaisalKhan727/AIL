@@ -254,11 +254,175 @@ model Guard {
   isSupervisor       Boolean        @default(false)
   availability       Availability[]
   leave              LeaveRequest[]
+  // HR (block below). emergencyName/Phone/Relation above are legacy: copied
+  // into EmergencyContact by migration 20261205100000_hr and no longer read.
+  hrProfile          EmployeeProfile?
+  emergencyContacts  EmergencyContact[]
+  employeeDocuments  EmployeeDocument[]
+  hrNotes            HrNote[]
+  hrChecklist        HrChecklistItem[]
+  leaveBalances      LeaveBalance[]
 
   @@unique([companyId, phone])
   @@index([companyId])
   @@index([phone])
 }
+
+// ---- HR
+// Employment and personal details, emergency contacts, the employee file
+// (documents), conduct notes, on/offboarding checklists and leave balances.
+// Restricted to admins with HR access (lib/hr.ts canAccessHr) except the
+// emergency contacts, which operations need. Tax file and bank account
+// numbers are never stored: only the date each form was received.
+
+// One per employee, created on first save.
+model EmployeeProfile {
+  guardId             String    @id
+  companyId           String
+  startDate           DateTime? // date-only
+  endDate             DateTime? // date-only
+  positionTitle       String?
+  // Free text: the employer checks the applicable award. No classifications are built in.
+  awardClassification String?
+  standardHours       Decimal? // ordinary hours per week
+  probationEndDate    DateTime? // date-only
+  reportingManagerId  String? // AdminUser id
+  workLocationIds     String[]  @default([]) // Site ids
+  dateOfBirth         DateTime? // date-only
+  address             String?
+  personalEmail       String?
+  // { [PAPERWORK key]: { at: "yyyy-MM-dd", by: name } } (lib/hr.ts PAPERWORK)
+  paperwork           Json      @default("{}")
+  rightToWork         String? // CITIZEN | PERMANENT_RESIDENT | VISA
+  visaType            String?
+  visaExpiry          DateTime? // date-only
+  visaLastAlertDays   Int? // smallest reminder threshold already sent
+  updatedAt           DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([visaExpiry])
+}
+
+model EmergencyContact {
+  id           String   @id @default(cuid())
+  companyId    String
+  guardId      String
+  name         String
+  relationship String?
+  phone        String
+  email        String?
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@index([guardId])
+  @@index([companyId])
+}
+
+// A file on the employee's record. The bytes live in EmployeeDocumentFile so
+// lists never load them.
+model EmployeeDocument {
+  id                      String    @id @default(cuid())
+  companyId               String
+  guardId                 String
+  category                String // CONTRACT | POLICY | ID | VISA | CERTIFICATE | POLICE_CHECK | WARNING | OTHER
+  title                   String
+  fileName                String
+  mime                    String // decided from the file's first bytes
+  size                    Int
+  expiryDate              DateTime? // date-only
+  lastAlertDays           Int?
+  visibleToEmployee       Boolean   @default(false)
+  requiresAcknowledgement Boolean   @default(false)
+  acknowledgedAt          DateTime?
+  acknowledgedName        String? // name typed by the employee
+  uploadedBy              String // admin display name
+  uploadedById            String?
+  createdAt               DateTime  @default(now())
+
+  guard Guard                 @relation(fields: [guardId], references: [id], onDelete: Cascade)
+  file  EmployeeDocumentFile?
+  notes HrNote[]
+
+  @@index([companyId, expiryDate])
+  @@index([guardId])
+}
+
+model EmployeeDocumentFile {
+  documentId String @id
+  data       Bytes
+
+  document EmployeeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+// Performance and conduct: notes, commendations and warnings.
+model HrNote {
+  id          String    @id @default(cuid())
+  companyId   String
+  guardId     String
+  kind        String // NOTE | COMMENDATION | WARNING
+  level       String? // warnings: VERBAL | WRITTEN | FINAL
+  date        DateTime // date-only
+  title       String
+  body        String?
+  documentId  String?
+  createdBy   String
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  guard    Guard             @relation(fields: [guardId], references: [id], onDelete: Cascade)
+  document EmployeeDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([guardId, date])
+  @@index([companyId])
+}
+
+// One item of an employee's onboarding or offboarding checklist, copied from
+// the company's template (lib/hr.ts DEFAULT_CHECKLISTS) when it is started.
+model HrChecklistItem {
+  id          String    @id @default(cuid())
+  companyId   String
+  guardId     String
+  kind        String // ONBOARDING | OFFBOARDING
+  key         String
+  label       String
+  position    Int       @default(0)
+  dueAt       DateTime? // date-only
+  completedAt DateTime?
+  completedBy String?
+  note        String?
+  createdAt   DateTime  @default(now())
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@unique([guardId, kind, key])
+  @@index([companyId, kind, completedAt])
+}
+
+// Opening balance of leave the company tracks. Balances shown are an
+// estimate (lib/hr.ts leaveBalance); payroll remains the source of truth.
+model LeaveBalance {
+  id           String   @id @default(cuid())
+  companyId    String
+  guardId      String
+  type         String // ANNUAL | PERSONAL
+  openingHours Decimal
+  asAt         DateTime // date-only: the balance on this date
+  updatedBy    String?
+  updatedAt    DateTime @updatedAt
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@unique([guardId, type])
+  @@index([companyId])
+}
+// ---- end HR
 
 model Site {
   // State or territory, for public holidays (VIC, NSW, QLD, SA, WA, TAS, ACT, NT).

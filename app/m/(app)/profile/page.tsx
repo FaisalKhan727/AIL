@@ -5,10 +5,11 @@ import { signOut, useSession } from "next-auth/react";
 import { clearOfflineCache } from "@/components/guard-app/offline";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarClock, ChevronRight, LogOut, Palmtree } from "lucide-react";
+import { BadgeCheck, CalendarClock, ChevronRight, FileText, LogOut, Palmtree, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { formatPhoneAU } from "@/lib/utils";
+import { MyHrSection } from "@/components/guard-app/my-hr";
 
 interface Me {
   guard: { id: string; firstName: string; lastName: string; phone: string; email: string | null };
@@ -56,7 +57,30 @@ export default function GuardProfile() {
         <p className="mt-3 text-xs text-muted-foreground">Wrong details? Ask the office to update them.</p>
       </section>
 
+      <MyHrSection />
+
       <ul className="divide-y rounded-lg border bg-card">
+        <li>
+          <Link href="/m/documents" className="flex min-h-[52px] items-center gap-3 p-3.5 text-sm">
+            <FileText className="h-5 w-5 text-muted-foreground" />
+            <span className="flex-1"><span className="block font-medium">My documents</span><span className="block text-xs text-muted-foreground">Contracts and policies from the office</span></span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/m/emergency-contacts" className="flex min-h-[52px] items-center gap-3 p-3.5 text-sm">
+            <PhoneCall className="h-5 w-5 text-muted-foreground" />
+            <span className="flex-1"><span className="block font-medium">Emergency contacts</span><span className="block text-xs text-muted-foreground">Who to call if something happens to you</span></span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/m/licences" className="flex min-h-[52px] items-center gap-3 p-3.5 text-sm">
+            <BadgeCheck className="h-5 w-5 text-muted-foreground" />
+            <span className="flex-1"><span className="block font-medium">Licences</span><span className="block text-xs text-muted-foreground">Upload a new or renewed licence photo</span></span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </li>
         <li>
           <Link href="/m/availability" className="flex min-h-[52px] items-center gap-3 p-3.5 text-sm">
             <CalendarClock className="h-5 w-5 text-muted-foreground" />

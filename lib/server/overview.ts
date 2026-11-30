@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { moduleOn } from "@/lib/server/modules";
 import { licenceStatus } from "@/lib/licences";
+import { hrActionCounts } from "@/lib/server/hr";
 import { endOfDayInTz, endOfWeekSun, startOfDayInTz, startOfWeekMon } from "@/lib/date";
 import { getPaySettings } from "@/lib/server/payroll";
 import { shiftEconomics, unassignedSummary } from "@/lib/server/profitability";
@@ -86,6 +87,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
   const expiring30 = licences.filter((l) => l.expiryDate && l.expiryDate > now && l.expiryDate.getTime() - now.getTime() <= 30 * 24 * H).length;
   const expiring14 = licences.filter((l) => l.expiryDate && l.expiryDate > now && l.expiryDate.getTime() - now.getTime() <= 14 * 24 * H).length;
   const unverified = licences.filter((l) => l.verification === "UNVERIFIED").length;
+  const hr = await hrActionCounts(companyId, now);
 
   // Prioritised action centre
   const actions: Action[] = [];
@@ -100,6 +102,8 @@ export async function overview(companyId: string, now: Date = new Date()) {
   add({ key: "labourhire", severity: "high", title: `${unlicensedSubs.length} ${unlicensedSubs.length === 1 ? "subcontractor has" : "subcontractors have"} no current labour hire licence`, detail: unlicensedSubs.slice(0, 3).map((s) => s.name).join(", ") + ". Using an unlicensed provider is an offence in states with a scheme.", href: "/subcontractors", cta: "Check" }, unlicensedSubs.length > 0);
   add({ key: "timesheets", severity: "normal", title: `${timesheets} ${timesheets === 1 ? "timesheet" : "timesheets"} to approve`, detail: disputed ? `${disputed} disputed.` : "Approve them before the pay run.", href: "/timesheets", cta: "Approve" }, timesheets > 0);
   add({ key: "expiring", severity: "normal", title: `${expiring14} ${expiring14 === 1 ? "licence expires" : "licences expire"} within 14 days`, detail: "Employees are reminded automatically; follow up with them.", href: "/compliance", cta: "Review" }, expiring14 > 0);
+  add({ key: "hrdocs", severity: hr.expired ? "high" : "normal", title: `${hr.expired + hr.expiring} employee ${hr.expired + hr.expiring === 1 ? "document or visa needs" : "documents or visas need"} attention`, detail: `${hr.expired ? `${hr.expired} expired, ` : ""}${hr.expiring} expiring within 30 days. Employees and alert phones are reminded automatically.`, href: "/guards?documents=expiring", cta: "Review" }, hr.expired + hr.expiring > 0);
+  add({ key: "onboarding", severity: "normal", title: `${hr.overdueOnboarding} ${hr.overdueOnboarding === 1 ? "employee has" : "employees have"} overdue onboarding items`, detail: "Paperwork or setup steps past their due date.", href: "/guards?onboarding=incomplete", cta: "Review" }, hr.overdueOnboarding > 0);
   add({ key: "training", severity: "normal", title: `${overdueTraining} overdue mandatory ${overdueTraining === 1 ? "course" : "courses"}`, detail: "Assigned training past its due date.", href: "/training", cta: "Review" }, overdueTraining > 0);
   add({ key: "invoices", severity: "normal", title: `${overdueInvoices.length} overdue ${overdueInvoices.length === 1 ? "invoice" : "invoices"}`, detail: "Sent and past their due date.", href: "/invoicing", cta: "Chase" }, overdueInvoices.length > 0);
   add({
@@ -131,7 +135,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
       weeklyOtHours: settings.rules.weeklyOtHours,
       sites: sites.slice(0, 6),
     },
-    compliance: { expired, expiring30, unverified, overdueTraining },
+    compliance: { expired, expiring30, unverified, overdueTraining, hrExpired: hr.expired, hrExpiring: hr.expiring },
     timesheets: { pending: timesheets, disputed },
     actions,
   };

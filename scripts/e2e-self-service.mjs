@@ -296,7 +296,7 @@ async function main() {
   await adminPage.getByRole("dialog").getByRole("button", { name: "Approve leave" }).click();
   await adminPage.getByText("Leave approved").first().waitFor();
   check("admin approves leave from the Requests page", (await prisma.leaveRequest.count({ where: { guardId: ava.id, status: "APPROVED" } })) === 1);
-  await adminPage.goto(`${BASE}/guards/${ben.id}`);
+  await adminPage.goto(`${BASE}/guards/${ben.id}?tab=availability`);
   await adminPage.getByText("Availability", { exact: true }).first().waitFor();
   check("admin Requests page and employee availability render", true);
 
