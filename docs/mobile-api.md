@@ -19,10 +19,11 @@ app can do with a bearer token. The machine-readable version is
 6. [Shifts and attendance](#shifts-and-attendance)
 7. [Open shifts, swaps, availability, leave, adjustments](#open-shifts-swaps-availability-leave-adjustments)
 8. [Tasks, incidents, licences, training](#tasks-incidents-licences-training)
-9. [Messaging](#messaging)
-10. [Real-time updates (SSE)](#real-time-updates-sse)
-11. [Push notifications](#push-notifications)
-12. [Rate limits](#rate-limits)
+9. [Patrols and checkpoints](#patrols-and-checkpoints)
+10. [Messaging](#messaging)
+11. [Real-time updates (SSE)](#real-time-updates-sse)
+12. [Push notifications](#push-notifications)
+13. [Rate limits](#rate-limits)
 
 ## Authentication
 
@@ -134,6 +135,7 @@ app (show it as is), and sometimes `details`:
 Two write paths are safe to retry blindly, which is what an offline queue needs:
 
 - **Attendance**: `POST /api/m/attendance/sync` takes ops with a client-generated `id`. An op already applied comes back as `duplicate`, never applied twice.
+- **Patrol scans**: every scan takes a client-generated `opId`; `POST /api/m/patrol/sync` replays scans saved offline. A scan already recorded (same `opId`, or the same checkpoint on the same job) comes back as a duplicate. See [Patrols and checkpoints](#patrols-and-checkpoints).
 - **Messages**: `POST /api/messaging/conversations/{id}/messages` takes a client-generated `clientId` (8-64 of `A-Z a-z 0-9 - _`; a UUID is ideal). Resending the same `clientId` returns the original message with `200` and `"duplicate": true` instead of `201`. `clientId` is unique per sender.
 
 Generate the id when the user taps the button, store it with the queued item,
@@ -241,10 +243,80 @@ whole batch means it couldn't be read: drop it.
 | --- | --- |
 | `GET /api/m/work` | Alarm dispatches, tonight's patrol jobs, training enrolments, sites. |
 | `POST /api/m/alarms/{id}` | `{ "action": "en-route" \| "on-scene" }` |
-| `GET /api/m/patrol/{id}`, `POST /api/m/patrol/{id}` | Patrol run: `start` (with vehicle check), `scan` a stop, `miss` a stop (with note), `complete`. |
+| `GET /api/m/patrol/{id}`, `POST /api/m/patrol/{id}` | Patrol job: `start` (with vehicle check), `scan` a checkpoint, `miss` a checkpoint (with note), `complete`. See [Patrols and checkpoints](#patrols-and-checkpoints). |
 | `POST /api/m/incidents` | `{ siteId, type, severity, zone?, narrative, persons?, photo?: { name, dataUrl } }` → `201 { id, ref }` |
 | `GET /api/m/licences`, `POST /api/m/licences`, `DELETE /api/m/licences/{id}` | Credentials; uploads start unverified. Document as `{ name, dataUrl }` (JPEG/PNG/WebP/PDF, 2 MB). |
 | `GET /api/m/training/{id}`, `POST /api/m/training/{id}` | Course content; submit `{ answers: number[] }`. |
+
+## Patrols and checkpoints
+
+A patrol covers one or more sites. Each site has sub-sites (zones such as
+"Building A" or "Car park level 2") and checkpoints. A checkpoint is checked
+by one of four methods:
+
+| Method | Proof | Request fields |
+| --- | --- | --- |
+| `QR` | The label's QR code encodes `https://<origin>/c/{token}`; the 24-character token is the proof. | `qrToken` |
+| `NFC` | The tag's serial number (UID), registered to the checkpoint. | `nfcUid`, any common form (`04:a2:3b:4c:5d:6e:80`, `04A23B4C5D6E80`); stored as upper-case hex. |
+| `GPS` | The phone is within the checkpoint's radius (its own location, else its sub-site's, else the site's geofence), allowing for reported accuracy up to 100 m. | `checkpointId`, `lat`, `lng`, `accuracy` |
+| `MANUAL` | A tap. For a checkpoint set up as manual that's all; overriding a QR, NFC or GPS checkpoint needs a reason in `note` and is flagged `MANUAL`. | `checkpointId`, `note` |
+
+Every label also works for NFC checkpoints, so a phone without NFC can always
+scan the QR code. Tokens and UIDs are looked up within the caller's company
+only; another company's token is "not found".
+
+**Reading tags in the native apps.** Read the tag's UID (Android
+`Tag.getId()`; iOS Core NFC `NFCMiFareTag.identifier` / `NFCISO15693Tag.identifier`)
+and send it hex-encoded as `nfcUid`. The web app uses Web NFC
+(`NDEFReader.scan()`, `serialNumber`), which only Chrome on Android has;
+iPhone browsers have no NFC access, so web users on iPhone scan the QR label.
+
+### Endpoints
+
+| Method and path | Body | Response |
+| --- | --- | --- |
+| `GET /api/m/patrol/{id}` | | The job: `status`, `tour`, `windowStart`/`windowEnd`, `enforceOrder`, `stops` (checkpoints in this job's order, each with `method`, `siteName`, `zoneName`, `requirePhoto`, `requireNote`, `status` `PENDING`/`SCANNED`/`MISSED`, `flags`), `zones` (sub-site instructions; `accessNotes` such as gate codes only while the job is `ACTIVE`), `sites`. |
+| `POST /api/m/patrol/{id}` | `{ "action": "start", "check"?: {...} }` | The job. Vehicle patrols need the vehicle check. |
+| `POST /api/m/patrol/{id}` | `{ "action": "scan", "method", "qrToken" \| "nfcUid" \| "checkpointId", "lat"?, "lng"?, "accuracy"?, "note"?, "photo"?, "opId"? }` | The job plus `scan: { duplicate, flags, checkpoint, at }`. |
+| `POST /api/m/patrol/{id}` | `{ "action": "miss", "stopId", "note" }` | The job. Records the checkpoint as missed with a reason. |
+| `POST /api/m/patrol/{id}` | `{ "action": "complete" }` | The job. Checkpoints with nothing recorded become misses (flag `AUTO_MISSED`) and managers are texted. |
+| `POST /api/m/patrol/scan` | Same scan fields, `jobId` optional | `{ ok, duplicate, jobId, scanId, checkpoint, flags, at }`. Without `jobId`, the scan goes to the guard's job under way that has the checkpoint on its route. This is what the `/c/{token}` link uses. |
+| `POST /api/m/patrol/sync` | `[{ ...scan, "opId", "at", "jobId"? }]` (up to 100) | `{ results: [{ id, status: "applied" \| "duplicate" \| "rejected" \| "retry", message?, checkpoint?, flags? }] }` |
+| `GET /api/m/patrol/tags` | `?siteId=` optional | Supervisors only: `{ sites }`, or `{ checkpoints: [{ id, name, method, zoneName, hasTag }] }`. |
+| `POST /api/m/patrol/tags` | `{ "checkpointId", "uid" }` (`uid: null` clears) | Supervisors only: `{ ok, hasTag }`. `409` when the tag is already on another checkpoint. |
+
+`photo` is a data URL (`data:image/jpeg;base64,...`), JPEG, PNG or WebP, at
+most 2 MB after decoding; the type is taken from the bytes, not the prefix.
+Downscale on the phone first (the web app sends 1600 px JPEGs).
+
+A scan is accepted only for an `ACTIVE` job assigned to the caller whose
+route has the checkpoint. Refusals use the usual error shape with
+`details.code`:
+
+| Status | `details.code` | Meaning |
+| --- | --- | --- |
+| 404 | `not_found` | No such checkpoint or job in your company. |
+| 403 | `not_assigned` | The job is someone else's. |
+| 409 | `job_not_active` | Start the job first (`details.jobId` is the job to start), or it has finished. |
+| 409 | `not_on_route`, `inactive` | The checkpoint isn't on this job, or was switched off. |
+| 422 | `needs_location`, `off_site` | GPS check-in without a fix, or too far away. |
+| 422 | `needs_reason` | A manual override needs `note`. |
+| 422 | `needs_photo`, `needs_note` | The checkpoint needs a photo or note: ask for it and send the scan again (same `opId`). `details.checkpoint` has `requirePhoto` and `requireNote`. |
+| 400 | `needs_token`, `bad_photo` | No token or a malformed UID; a photo that isn't an image or is too big. |
+
+Accepted scans can carry flags for the office: `OUT_OF_ORDER` (the route
+enforces order and an earlier checkpoint has nothing recorded),
+`TOO_FAST` (impossible travel since the previous scan: faster than 4 m/s on
+foot or 35 m/s in a vehicle over more than 100 m), `SHORT_DWELL` (left the
+previous checkpoint before its minimum stay), `MANUAL`, `OFF_SITE` (a tag or
+label scanned more than radius + 150 m from where the checkpoint is),
+`OFFLINE` (sent later). Flags never block a scan.
+
+**Offline.** Queue the scan with an `opId` generated at the tap and the
+phone time in `at`; send the queue to `/api/m/patrol/sync` when back online
+and drop each entry whose status isn't `retry`. Phone times in the future,
+before the job started or more than 24 hours old are replaced by the
+server's time.
 
 ## Messaging
 

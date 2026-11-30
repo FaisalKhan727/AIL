@@ -9,7 +9,7 @@ import { auDate } from "@/components/ops/kit";
 
 interface Job {
   date: string; guardName: string | null; companyName: string;
-  run: { code: string; name: string; client: { name: string } | null; vehicle: { code: string; rego: string } | null; stops: { id: string; name: string; address: string | null; instructions: string | null }[] };
+  run: { code: string; name: string; client: { name: string } | null; vehicle: { code: string; rego: string } | null; stops: { id: string; name: string; address: string | null; instructions: string | null; siteName?: string | null; zoneName?: string | null; method?: string }[] };
 }
 
 // A paper runsheet for the vehicle: black on white, sized for A4.
@@ -37,14 +37,14 @@ export default function RunsheetPage() {
         <table className="mt-5 w-full border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-black text-left text-[11px] uppercase tracking-wider">
-              <th className="w-8 py-1.5">#</th><th className="py-1.5">Stop</th><th className="py-1.5">Instructions</th><th className="w-20 py-1.5">Time</th><th className="w-16 py-1.5">Initial</th>
+              <th className="w-8 py-1.5">#</th><th className="py-1.5">Checkpoint</th><th className="py-1.5">Instructions</th><th className="w-20 py-1.5">Time</th><th className="w-16 py-1.5">Initial</th>
             </tr>
           </thead>
           <tbody>
             {job.run.stops.map((s, i) => (
               <tr key={s.id} className="border-b border-neutral-300 align-top">
                 <td className="py-2.5">{i + 1}</td>
-                <td className="py-2.5"><strong>{s.name}</strong>{s.address && <div className="text-neutral-600">{s.address}</div>}</td>
+                <td className="py-2.5"><strong>{s.name}</strong>{(s.siteName || s.address) && <div className="text-neutral-600">{[s.siteName, s.zoneName].filter(Boolean).join(" · ") || s.address}</div>}</td>
                 <td className="py-2.5 text-neutral-700">{s.instructions}</td>
                 <td className="py-2.5"><span className="block h-5 border-b border-neutral-400" /></td>
                 <td className="py-2.5"><span className="block h-5 border-b border-neutral-400" /></td>
@@ -56,7 +56,7 @@ export default function RunsheetPage() {
           <div><div className="h-10 border-b border-black" />Officer signature</div>
           <div><div className="h-10 border-b border-black" />Supervisor sign-off</div>
         </div>
-        <p className="mt-6 text-[11px] text-neutral-500">Scan each stop in the Vigilo guard app as you attend it. Record a reason for any stop you cannot reach.</p>
+        <p className="mt-6 text-[11px] text-neutral-500">Scan each checkpoint in the Vigilo staff app as you attend it (NFC tag, QR label or GPS). Record a reason for any checkpoint you cannot reach.</p>
       </div>
     </>
   );

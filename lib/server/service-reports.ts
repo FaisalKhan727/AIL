@@ -14,6 +14,7 @@ import { localDate } from "@/lib/profitability";
 import { periodBounds } from "@/lib/server/payroll";
 import { companyTz } from "@/lib/server/inspections";
 import { newPublicToken } from "@/lib/server/documents";
+import { patrolReport } from "@/lib/patrol/report";
 import {
   DEFAULT_GRACE_MINS, alarmSummary, countBy, guardingSummary, patrolSummary, responseMins, summarise,
 } from "@/lib/service-reports";
@@ -59,7 +60,7 @@ export async function buildServiceReport(companyId: string, clientId: string, fr
     // Patrol jobs are dated by night (date-only); runs not yet due aren't counted.
     prisma.patrolJob.findMany({
       where: { companyId, run: { clientId }, date: { gte: dFrom, lte: dTo < new Date(`${today}T00:00:00.000Z`) ? dTo : new Date(`${today}T00:00:00.000Z`) }, status: { not: "SCHEDULED" } },
-      select: { id: true, date: true, status: true, stopCount: true, run: { select: { code: true, name: true } }, scans: { select: { status: true } } },
+      select: { id: true, date: true, status: true, stopCount: true, windowStart: true, startedAt: true, run: { select: { code: true, name: true } }, scans: { select: { status: true, stopId: true, stopName: true, at: true, flags: true } } },
       orderBy: { date: "asc" },
     }),
     prisma.inspection.findMany({
@@ -73,6 +74,8 @@ export async function buildServiceReport(companyId: string, clientId: string, fr
   const alarmStats = alarmSummary(alarms, client.slaAlarmMins);
   const patrolJobs = jobs.map((j) => ({ id: j.id, status: j.status, stopCount: j.stopCount, scanned: j.scans.filter((s) => s.status === "SCANNED").length }));
   const patrols = patrolSummary(patrolJobs, client.slaPatrolPct);
+  // Checkpoint detail (lib/patrol/report.ts): which checkpoints were missed, late tours, pace.
+  const checkpoints = patrolReport(jobs, now);
 
   return {
     version: 1,
@@ -103,6 +106,9 @@ export async function buildServiceReport(companyId: string, clientId: string, fr
     },
     patrols: {
       ...patrols,
+      lateTours: checkpoints.lateTours,
+      avgGapMins: checkpoints.avgGapMins,
+      missedCheckpoints: checkpoints.missedCheckpoints.slice(0, 10).map((m) => ({ name: m.name, count: m.count })),
       rows: jobs.map((j, i) => ({ id: j.id, date: j.date.toISOString().slice(0, 10), run: `${j.run.code} ${j.run.name}`, status: j.status, stopCount: j.stopCount, scanned: patrolJobs[i].scanned })),
     },
     inspections: {

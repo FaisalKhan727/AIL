@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { moduleOff } from "@/lib/server/modules";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
-import { refsOk, runInclude, runSchema } from "@/lib/server/patrol";
+import { auditAdmin } from "@/lib/server/audit";
+import { generateScheduledJobs, refsOk, runColumns, runInclude, runSchema, writeRunLinks } from "@/lib/server/patrol";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -20,15 +21,17 @@ export async function POST(req: Request) {
   if (off) return off;
   const parsed = runSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
-  const { stops, ...d } = parsed.data;
-  if (!(await refsOk(auth.companyId, d))) return jsonError("client or vehicle not found", 400);
-  const run = await prisma.patrolRun.create({
-    data: {
-      ...d,
-      companyId: auth.companyId,
-      stops: { create: stops.map((s, i) => ({ position: i, name: s.name, address: s.address ?? null, instructions: s.instructions ?? null })) },
-    },
-    include: runInclude,
+  const d = parsed.data;
+  const bad = await refsOk(auth.companyId, d);
+  if (bad) return jsonError(bad, 400);
+  if (await prisma.patrolRun.findFirst({ where: { companyId: auth.companyId, code: d.code } })) return jsonError(`Patrol ${d.code} already exists. Use another number.`, 409);
+  const run = await prisma.$transaction(async (tx) => {
+    const r = await tx.patrolRun.create({ data: { ...runColumns(d), companyId: auth.companyId } });
+    await writeRunLinks(tx, r.id, d);
+    return r;
   });
-  return NextResponse.json(run, { status: 201 });
+  await auditAdmin(auth, "patrol.run_created", { targetType: "PatrolRun", targetId: run.id, summary: `Created patrol ${run.code} ${run.name}`, meta: { sites: d.siteIds?.length ?? 0, checkpoints: d.route?.length ?? 0, toursPerDay: run.toursPerDay } });
+  if (run.active && run.toursPerDay > 0) await generateScheduledJobs(auth.companyId, { runId: run.id });
+  const fresh = await prisma.patrolRun.findUniqueOrThrow({ where: { id: run.id }, include: runInclude });
+  return NextResponse.json(fresh, { status: 201 });
 }

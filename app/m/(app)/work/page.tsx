@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, ClipboardCheck, FilePlus2, MapPin } from "lucide-react";
+import { ChevronRight, ClipboardCheck, FilePlus2, MapPin, Nfc } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { fmtTime } from "@/lib/date";
@@ -67,7 +67,7 @@ export default function GuardWork() {
               <Link href={`/m/work/patrol/${p.id}`} className="flex items-center gap-3 rounded-lg border bg-card p-3.5">
                 <span className="flex-1">
                   <span className="block font-semibold"><span className="font-mono">{p.code}</span> {p.name}</span>
-                  <span className="num block text-xs text-muted-foreground">{auDate(p.date)} · {p.done}/{p.stopCount} stops</span>
+                  <span className="num block text-xs text-muted-foreground">{auDate(p.date)} · {p.done}/{p.stopCount} checkpoints</span>
                 </span>
                 <StatusPill status={p.status} />
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -80,6 +80,11 @@ export default function GuardWork() {
       {data.isSupervisor && (
         <Button asChild variant="outline" className="h-12 w-full text-base">
           <Link href="/m/inspections"><ClipboardCheck className="h-4 w-4" /> Site inspections</Link>
+        </Button>
+      )}
+      {data.isSupervisor && data.security !== false && (
+        <Button asChild variant="outline" className="h-12 w-full text-base">
+          <Link href="/m/work/patrol/tags"><Nfc className="h-4 w-4" /> Register NFC tags</Link>
         </Button>
       )}
 

@@ -21,6 +21,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/patrols",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/webhooks",
       "schedule": "* * * * *"
     },

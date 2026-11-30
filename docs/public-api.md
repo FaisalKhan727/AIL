@@ -55,6 +55,7 @@ expiry date and can be revoked at any time; a revoked or expired key gets
 | `sites:read` | `GET /sites`, `GET /sites/{id}` |
 | `clients:read` | `GET /clients`, `GET /clients/{id}` |
 | `invoices:read` | `GET /invoices`, `GET /invoices/{id}` |
+| `patrols:read` | `GET /patrols`, `GET /patrol-jobs`, `GET /patrol-jobs/{id}` |
 | `webhooks:manage` | `GET/POST /webhooks`, `PATCH/DELETE /webhooks/{id}` |
 
 A call without the scope it needs gets `403` with code `forbidden`.
@@ -191,6 +192,28 @@ decimals. Pay calculation (penalties, allowances) stays in Vigilo's pay runs.
   "periodStart": "…", "periodEnd": "…", "issuedAt": "…", "dueAt": "…", "paidAt": null,
   "subtotal": 4120.5, "gst": 412.05, "total": 4532.55, "currency": "AUD", "createdAt": "…" }
 ```
+
+### Patrols — `patrols:read`
+
+`GET /api/v1/patrols?clientId=` — patrols with their schedule, sites and
+checkpoint route. `GET /api/v1/patrol-jobs?from=&to=&status=&clientId=` ·
+`GET /api/v1/patrol-jobs/{id}` — patrol jobs (one tour of a patrol on a date)
+with every checkpoint scan. `404` with code `not_found` when the company has
+switched security operations off. Checkpoint QR tokens and NFC tag ids are
+never returned.
+
+```json
+{ "id": "…", "object": "patrol_job", "patrolId": "…", "patrolCode": "P01", "patrolName": "Westgate night patrol",
+  "clientId": "…", "date": "2026-12-04", "tour": 1, "employeeId": "…", "status": "PARTIAL",
+  "windowStart": "…", "windowEnd": "…", "startedAt": "…", "completedAt": "…", "invoiceId": null,
+  "checkpoints": 6, "scanned": 5, "missed": 1,
+  "scans": [{ "checkpointId": "…", "checkpointName": "Loading dock", "siteName": "Westgate DC", "zoneName": "Building A",
+              "status": "SCANNED", "method": "NFC", "at": "…", "latitude": -37.81, "longitude": 144.96,
+              "accuracyMetres": 8, "flags": [], "note": null }] }
+```
+
+`flags` on a scan: `OUT_OF_ORDER`, `TOO_FAST`, `SHORT_DWELL`, `MANUAL`,
+`OFF_SITE`, `OFFLINE`, `AUTO_MISSED` (not scanned by the end of the tour).
 
 ## Webhooks
 
