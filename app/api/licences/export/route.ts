@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api";
 import { STATUS_LABEL } from "@/lib/licences";
 import { licenceInclude, serialiseLicence } from "@/lib/server/licences";
+import { auditAdmin } from "@/lib/server/audit";
 
 // Compliance register as CSV — what an auditor or a client tender asks for.
 export async function GET() {
@@ -35,6 +36,7 @@ export async function GET() {
       };
     }),
   );
+  await auditAdmin(auth, "export.downloaded", { targetType: "LICENCE", summary: `Exported the licence register (${rows.length} credentials)`, meta: { export: "licences", rows: rows.length } });
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

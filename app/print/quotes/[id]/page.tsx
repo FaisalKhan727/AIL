@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { currentAdmin } from "@/lib/api";
+import { adminNeedsEnrolment } from "@/lib/server/mfa";
 import { prisma } from "@/lib/prisma";
 import { getDocSettings, quoteDoc, quoteInclude, serialiseQuote } from "@/lib/server/documents";
 import { A4_CSS, DocumentView } from "@/components/invoicing/document";
@@ -15,6 +16,7 @@ export default async function PrintQuote({ params, searchParams }: { params: { i
   if (!session?.user?.companyId || session.user.role === "GUARD" || session.user.role === "SUBCONTRACTOR") redirect("/login");
   const admin = await currentAdmin(session);
   if (!admin) redirect("/login?expired=1");
+  if (await adminNeedsEnrolment(admin.companyId, admin.id)) redirect("/mfa-setup");
   const q = await prisma.quote.findFirst({ where: { id: params.id, companyId: admin.companyId }, include: quoteInclude });
   if (!q) notFound();
   const settings = await getDocSettings(admin.companyId);

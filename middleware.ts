@@ -35,7 +35,13 @@ function isClientDocument(pathname: string): boolean {
 // Messaging and the native-app API are used with a cookie (console, /m) or a
 // bearer token (native apps); every route handler checks who is calling.
 function isSelfAuthenticatedApi(pathname: string): boolean {
-  return pathname.startsWith("/api/messaging/") || pathname.startsWith("/api/mobile/");
+  return pathname.startsWith("/api/messaging/") || pathname.startsWith("/api/mobile/") || isPublicApi(pathname);
+}
+
+// The public integrations API authenticates every call with an API key
+// (lib/server/api-v1.ts), never the session cookie.
+function isPublicApi(pathname: string): boolean {
+  return pathname === "/api/v1" || pathname.startsWith("/api/v1/");
 }
 
 export default function middleware(req: NextRequest, event: NextFetchEvent) {

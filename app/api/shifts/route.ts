@@ -8,6 +8,7 @@ import { APP_TZ } from "@/lib/date";
 import { conflictGate } from "@/lib/server/conflicts";
 import { logChanges } from "@/lib/server/shift-history";
 import { actorName } from "@/lib/server/crud";
+import { emitShifts } from "@/lib/server/platform-events";
 
 const DAY_MS = 86_400_000;
 const DOW_INDEX: Record<string, number> = {
@@ -189,6 +190,7 @@ export async function POST(req: Request) {
     summary: `${s.guardId ? guards.find((g) => g.id === s.guardId)?.firstName ?? "Shift" : "Open shift"} at ${siteOk.name}`,
     after: { guardId: s.guardId, start: s.startAt, end: s.endAt },
   })));
+  await emitShifts(auth.companyId, "shift.created", createdShifts.map((s) => s.id));
   return NextResponse.json(
     { count: createdShifts.length, shifts: createdShifts, warnings: gate.warnings },
     { status: 201 },

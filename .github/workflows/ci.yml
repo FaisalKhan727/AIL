@@ -35,5 +35,11 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npx tsc --noEmit
       - run: npx next lint
-      - run: npx vitest run
+      - name: Unit tests
+        run: npx vitest run
+      - name: Route-level tenancy and platform tests
+        # Each run migrates its own throwaway schema and drops it afterwards.
+        run: npx vitest run -c vitest.integration.config.ts
+        env:
+          DATABASE_URL_TEST: postgresql://vigilo:vigilo@localhost:5432/vigilo
       - run: npx next build

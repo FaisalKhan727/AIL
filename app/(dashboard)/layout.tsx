@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { prisma } from "@/lib/prisma";
 import { currentAdmin } from "@/lib/api";
 import { companyLogoUrl } from "@/lib/server/branding";
+import { adminNeedsEnrolment } from "@/lib/server/mfa";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -14,6 +15,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (session.user.role === "SUBCONTRACTOR") redirect("/portal");
   if (session.user.role === "CLIENT") redirect("/client");
   if (!(await currentAdmin(session))) redirect("/login?expired=1");
+  // The company requires two-step sign-in and this admin hasn't set it up.
+  if (await adminNeedsEnrolment(session.user.companyId, session.user.id)) redirect("/mfa-setup");
 
   const setting = await prisma.setting.findUnique({
     where: { companyId_key: { companyId: session.user.companyId, key: "company_name" } },

@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { normalisePhone, requestOtp } from "@/lib/guard-otp";
-import { clientIp, hit } from "@/lib/rate-limit";
+import { hitIp } from "@/lib/rate-limit";
 
 const schema = z.object({ phone: z.string().min(6).max(20) });
 
 // Public: text a sign-in code (same codes and limits as the web staff app's /api/m/otp).
 // The answer is the same whether or not the number belongs to a guard.
 export async function POST(req: Request) {
-  const limit = hit(`otp-send:ip:${clientIp(req.headers)}`, 10, 3_600_000);
+  const limit = await hitIp("otp-send", req.headers, 10, 3_600_000);
   if (!limit.ok) {
     return NextResponse.json({ error: "Too many codes requested. Try again later." }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
   }

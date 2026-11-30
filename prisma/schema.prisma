@@ -98,6 +98,126 @@ model AdminUser {
   @@index([companyId])
 }
 
+// ---- Platform: MFA, audit, API keys, webhooks, rate limits
+// Kept apart from the models above so they can be read (and merged) as one
+// block. None of these has a foreign key to Company: audit rows must outlive
+// whatever they describe, and the rest are cleaned up by companyId.
+
+// A TOTP second factor (RFC 6238) for an admin or client portal user.
+// Created unconfirmed (enabledAt null) when enrolment starts; confirmed with
+// a code. The secret is encrypted at rest (lib/crypto.ts).
+model MfaFactor {
+  id            String    @id @default(cuid())
+  companyId     String
+  userType      String // ADMIN | CLIENT
+  userId        String
+  secretEnc     String
+  enabledAt     DateTime?
+  // Highest TOTP time step accepted so far: a code is never accepted twice.
+  lastUsedStep  Int?
+  // sha256 of each unused recovery code; a code is removed when used.
+  recoveryCodes String[]  @default([])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userType, userId])
+  @@index([companyId])
+}
+
+// Company-wide, append-only audit trail (lib/server/audit.ts). There is no
+// API to edit or delete events. ShiftChange stays the per-shift history.
+model AuditEvent {
+  id         String   @id @default(cuid())
+  companyId  String
+  at         DateTime @default(now())
+  actorType  String // ADMIN | GUARD | CLIENT | SUBCONTRACTOR | SYSTEM | API_KEY
+  actorId    String?
+  actorName  String?
+  action     String // dot-namespaced, e.g. admin.login, settings.updated
+  targetType String?
+  targetId   String?
+  summary    String
+  ip         String?
+  userAgent  String?
+  meta       Json?
+
+  @@index([companyId, at])
+  @@index([companyId, action, at])
+  @@index([companyId, actorId, at])
+}
+
+// Public API v1 credentials. The key is vg_live_<prefix>_<secret>; only the
+// sha256 of the whole key is stored, and the key is shown once.
+model ApiKey {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String
+  prefix        String    @unique
+  hash          String    @unique
+  scopes        String[]
+  createdBy     String
+  createdByName String?
+  createdAt     DateTime  @default(now())
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  expiresAt     DateTime?
+
+  @@index([companyId])
+}
+
+// Outbound webhooks (lib/server/webhooks.ts). The signing secret is stored
+// encrypted because it is needed to sign each delivery.
+model WebhookEndpoint {
+  id          String            @id @default(cuid())
+  companyId   String
+  url         String
+  description String?
+  secretEnc   String
+  events      String[]
+  active      Boolean           @default(true)
+  createdBy   String?
+  createdAt   DateTime          @default(now())
+  deliveries  WebhookDelivery[]
+
+  @@index([companyId])
+}
+
+model WebhookDelivery {
+  id            String          @id @default(cuid())
+  companyId     String
+  endpointId    String
+  event         String
+  // Stable id of the event, the same on every retry (receivers dedupe on it).
+  eventId       String
+  payload       Json
+  status        String          @default("PENDING") // PENDING | SUCCEEDED | FAILED
+  attempts      Int             @default(0)
+  nextAttemptAt DateTime        @default(now())
+  // A worker holds the delivery until then, so two workers never send it twice.
+  lockedUntil   DateTime?
+  lastStatus    Int?
+  lastError     String?
+  createdAt     DateTime        @default(now())
+  deliveredAt   DateTime?
+  endpoint      WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+  @@index([companyId, createdAt])
+}
+
+// Fixed-window counters for lib/rate-limit.ts, shared by every server instance.
+model RateLimit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
+
+// ---- end Platform
+
 model Guard {
   id                 String         @id @default(cuid())
   firstName          String

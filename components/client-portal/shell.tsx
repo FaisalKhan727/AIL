@@ -28,6 +28,7 @@ const NAV = [
   { href: "/client/invoices", label: "Invoices and quotes" },
   { href: "/client/reports", label: "Service reports" },
   { href: "/client/requests", label: "Requests" },
+  { href: "/client/security", label: "Security" },
 ];
 
 export function ClientShell({ children }: { children: React.ReactNode }) {

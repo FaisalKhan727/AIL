@@ -17,7 +17,7 @@ const jsonSchema = z.object({
  */
 export async function POST(req: Request) {
   return withParticipant(async (p) => {
-    const limit = hit(`msg-upload:${p.key}`, 30, 600_000);
+    const limit = await hit(`msg-upload:${p.key}`, 30, 600_000);
     if (!limit.ok) return NextResponse.json({ error: "Too many uploads. Wait a few minutes." }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
     const length = Number(req.headers.get("content-length") || 0);
     if (length > ATTACHMENT_MAX_BYTES * 1.4 + 10_000) return NextResponse.json({ error: "Files can be up to 5 MB." }, { status: 413 });

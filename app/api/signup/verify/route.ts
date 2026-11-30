@@ -17,7 +17,7 @@ const schema = z.union([
 
 export async function POST(req: Request) {
   const ip = clientIp(headers());
-  if (!hit(`signup-verify:ip:${ip}`, 30, HOUR).ok) return jsonError("Too many attempts. Try again later.", 429);
+  if (!(await hit(`signup-verify:ip:${ip}`, 30, HOUR)).ok) return jsonError("Too many attempts. Try again later.", 429);
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("validation", 400);
   if ("token" in parsed.data) {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, email: r.email });
   }
   const email = parsed.data.resend;
-  if (hit(`signup-resend:${email}`, 3, HOUR).ok) {
+  if ((await hit(`signup-resend:${email}`, 3, HOUR)).ok) {
     const admin = await prisma.adminUser.findUnique({ where: { email }, select: { id: true, emailVerifiedAt: true } });
     if (admin && !admin.emailVerifiedAt) await sendVerification(admin.id);
   }

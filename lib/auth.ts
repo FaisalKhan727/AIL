@@ -3,7 +3,8 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { consumeOtp, normalisePhone } from "@/lib/guard-otp";
-import { clear, clientIp, hit } from "@/lib/rate-limit";
+import { clear, hit, hitIp } from "@/lib/rate-limit";
+import { completeMfa, loginFailed, passwordAccepted } from "@/lib/server/sign-in";
 
 const FIFTEEN_MIN = 15 * 60_000;
 
@@ -18,15 +19,23 @@ const ONE_DAY_SECONDS = 60 * 60 * 24;
  * form. Refused when disabled or when their client is no longer active.
  * Rate limiting has already been applied by the caller.
  */
-async function authorizeClientUser(email: string, password: string) {
+async function authorizeClientUser(email: string, password: string, headers: SignInHeaders) {
   const cu = await prisma.clientUser.findUnique({ where: { email } });
-  if (!cu || cu.disabledAt) return null;
-  if (!(await bcrypt.compare(password, cu.passwordHash))) return null;
+  if (!cu) return null;
+  if (cu.disabledAt) return refuse(email, "disabled", headers);
+  if (!(await bcrypt.compare(password, cu.passwordHash))) return refuse(email, "wrong password", headers);
   const client = await prisma.client.findFirst({ where: { id: cu.clientId, companyId: cu.companyId, active: true }, select: { id: true } });
-  if (!client) return null;
-  clear(`login:email:${email}`);
+  if (!client) return refuse(email, "client inactive", headers);
+  await clear(`login:email:${email}`);
   await prisma.clientUser.update({ where: { id: cu.id }, data: { lastLoginAt: new Date() } });
-  return { id: cu.id, email: cu.email, name: cu.name, role: "CLIENT", companyId: cu.companyId, clientId: cu.clientId, tv: cu.tokenVersion };
+  return passwordAccepted({ id: cu.id, email: cu.email, name: cu.name, role: "CLIENT", companyId: cu.companyId, clientId: cu.clientId, tv: cu.tokenVersion }, headers);
+}
+
+// ---- Sign-in audit and second factor (lib/server/sign-in.ts)
+type SignInHeaders = Record<string, string | string[] | undefined> | undefined;
+async function refuse(email: string, reason: string, headers: SignInHeaders): Promise<null> {
+  await loginFailed(email, reason, headers);
+  return null;
 }
 
 export const authOptions: NextAuthOptions = {
@@ -45,41 +54,45 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        // Second step for users with two-step sign-in (lib/server/mfa.ts).
+        mfaToken: { label: "MFA ticket", type: "text" },
+        code: { label: "Code", type: "text" },
       },
       async authorize(credentials, req) {
+        const headers = req?.headers as SignInHeaders;
+        if (credentials?.mfaToken) return completeMfa(credentials.mfaToken, credentials.code ?? "", headers);
         if (!credentials?.email || !credentials?.password) return null;
         const email = credentials.email.toLowerCase();
         // Slow down password guessing: 10 tries per account and 30 per IP
         // address every 15 minutes. NextAuth shows a failed sign-in either way.
-        const ip = clientIp(req?.headers);
-        if (!hit(`login:ip:${ip}`, 30, FIFTEEN_MIN).ok || !hit(`login:email:${email}`, 10, FIFTEEN_MIN).ok) return null;
+        if (!(await hitIp("login", headers, 30, FIFTEEN_MIN)).ok || !(await hit(`login:email:${email}`, 10, FIFTEEN_MIN)).ok) return refuse(email, "too many attempts", headers);
         const user = await prisma.adminUser.findUnique({ where: { email } });
         if (!user) {
           // Subcontractor portal users sign in on the same form.
           const sub = await prisma.subcontractorUser.findUnique({ where: { email } });
-          if (!sub) return authorizeClientUser(email, credentials.password);
-          if (sub.disabledAt) return null;
-          if (!(await bcrypt.compare(credentials.password, sub.passwordHash))) return null;
+          if (!sub) return authorizeClientUser(email, credentials.password, headers);
+          if (sub.disabledAt) return refuse(email, "disabled", headers);
+          if (!(await bcrypt.compare(credentials.password, sub.passwordHash))) return refuse(email, "wrong password", headers);
           const company = await prisma.subcontractor.findFirst({ where: { id: sub.subcontractorId, companyId: sub.companyId, status: { not: "SUSPENDED" } } });
-          if (!company) return null;
-          clear(`login:email:${email}`);
+          if (!company) return refuse(email, "subcontractor suspended", headers);
+          await clear(`login:email:${email}`);
           await prisma.subcontractorUser.update({ where: { id: sub.id }, data: { lastLoginAt: new Date() } });
-          return { id: sub.id, email: sub.email, name: sub.name, role: "SUBCONTRACTOR", companyId: sub.companyId, subcontractorId: sub.subcontractorId, tv: sub.tokenVersion };
+          return passwordAccepted({ id: sub.id, email: sub.email, name: sub.name, role: "SUBCONTRACTOR", companyId: sub.companyId, subcontractorId: sub.subcontractorId, tv: sub.tokenVersion }, headers);
         }
-        if (user.disabledAt) return null;
+        if (user.disabledAt) return refuse(email, "disabled", headers);
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
-        if (!ok) return null;
+        if (!ok) return refuse(email, "wrong password", headers);
         // SaaS: self-serve owners confirm their email first (app/signup). The login page explains this error.
         if (!user.emailVerifiedAt) throw new Error("EMAIL_UNVERIFIED");
-        clear(`login:email:${email}`);
-        return {
+        await clear(`login:email:${email}`);
+        return passwordAccepted({
           id: user.id,
           email: user.email,
           name: user.name,
           role: user.role,
           companyId: user.companyId,
           tv: user.tokenVersion,
-        };
+        }, headers);
       },
     }),
     // Guards sign in to the mobile app (/m) with their mobile number and a
@@ -97,7 +110,7 @@ export const authOptions: NextAuthOptions = {
         const code = (credentials?.code ?? "").trim();
         if (!phone || !code) return null;
         // Each code also locks after 5 wrong tries (lib/guard-otp.ts).
-        if (!hit(`otp-verify:ip:${clientIp(req?.headers)}`, 20, FIFTEEN_MIN).ok) return null;
+        if (!(await hitIp("otp-verify", req?.headers as SignInHeaders, 20, FIFTEEN_MIN)).ok || !(await hit(`otp-verify:phone:${phone}`, 10, FIFTEEN_MIN)).ok) return null;
         if (!(await consumeOtp(phone, code))) return null;
         const guard = await prisma.guard.findFirst({
           where: { phone, active: true },

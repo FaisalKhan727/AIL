@@ -25,15 +25,29 @@ function LoginInner() {
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Second step for two-step sign-in: the ticket the password step returned.
+  const [mfaToken, setMfaToken] = React.useState<string | null>(null);
+  const [code, setCode] = React.useState("");
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const res = await signIn("credentials", { email, password, redirect: false, callbackUrl });
+    const res = mfaToken
+      ? await signIn("credentials", { mfaToken, code, redirect: false, callbackUrl })
+      : await signIn("credentials", { email, password, redirect: false, callbackUrl });
     setLoading(false);
-    if (res?.error) {
-      setError(res.error === "EMAIL_UNVERIFIED" ? "Confirm your email first: open the link we sent when you signed up." : "Invalid email or password.");
+    const err = res?.error ? decodeURIComponent(res.error) : null;
+    if (err?.startsWith("MFA_REQUIRED:")) {
+      setMfaToken(err.slice("MFA_REQUIRED:".length));
+      setPassword("");
+      return;
+    }
+    if (err) {
+      if (err === "MFA_EXPIRED") { setMfaToken(null); setCode(""); setError("That took too long. Sign in again."); }
+      else if (err === "MFA_RATE_LIMITED") setError("Too many wrong codes. Wait 15 minutes and try again.");
+      else if (err === "EMAIL_UNVERIFIED") setError("Confirm your email first: open the link we sent when you signed up.");
+      else setError(mfaToken ? "That code isn't right. Try the newest code, or a recovery code." : "Invalid email or password.");
       return;
     }
     router.push(callbackUrl);
@@ -70,6 +84,20 @@ function LoginInner() {
           <h2 className="text-title">Sign in</h2>
           <p className="mt-1 text-sm text-muted-foreground">Operations console, subcontractor and client portals.</p>
           {search.get("verified") && <p className="mt-4 rounded-md border bg-card px-3 py-2 text-sm">Email confirmed. Sign in to set up your company.</p>}
+          {mfaToken ? (
+          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="code">Code from your authenticator app</Label>
+              <Input id="code" autoComplete="one-time-code" inputMode="text" autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />
+              <p className="text-xs text-muted-foreground">Lost your phone? Enter one of your recovery codes instead.</p>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <Button type="submit" className="w-full" disabled={loading || !code.trim()}>
+              {loading ? "Checking…" : "Verify"}
+            </Button>
+            <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => { setMfaToken(null); setCode(""); setError(null); }}>Use a different account</button>
+          </form>
+          ) : (
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -84,6 +112,7 @@ function LoginInner() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+          )}
           <p className="mt-6 text-sm text-muted-foreground">
             New to Vigilo? <Link href="/signup" className="text-cyan hover:underline">Start a free trial</Link>
           </p>

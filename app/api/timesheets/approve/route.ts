@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { emitTimesheetsApproved } from "@/lib/server/platform-events";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
 import { timesheetFlags } from "@/lib/payroll";
@@ -38,5 +39,6 @@ export async function POST(req: Request) {
       })
     : { count: 0 };
   await logChanges(auth.companyId, who, ok.map((r) => ({ action: "timesheet.approve", shiftId: r.id, rosterId: r.rosterId, summary: parsed.data.includeFlagged ? "Timesheet approved in bulk (flags reviewed)" : "Timesheet approved in bulk" })));
+  await emitTimesheetsApproved(auth.companyId, ok.map((r) => r.id));
   return NextResponse.json({ approved: res.count, skipped });
 }

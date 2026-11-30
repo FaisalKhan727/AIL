@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { auditAdmin } from "@/lib/server/audit";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { employeeLimit } from "@/lib/server/subscription";
 import { adoptLegacyLicence } from "@/lib/server/licences";
@@ -95,6 +96,7 @@ export async function POST(req: Request) {
   }
   await installLibrary(auth.companyId);
   const enrolled = await enrolMandatory(auth.companyId, { guardIds: createdIds });
+  await auditAdmin(auth, "import.employees", { targetType: "GUARD", summary: `Imported employees: ${createdIds.length} added, ${plan.filter((p) => p.action === "UPDATE").length} updated, ${failed.length} failed`, meta: { created: createdIds.length, failed: failed.length, skipped: counts.skip } });
   return NextResponse.json({
     created: createdIds.length,
     updated: plan.filter((p) => p.action === "UPDATE").length - failed.filter((f) => existing.has(rows.find((r) => r.line === f.line)?.data?.phone ?? "")).length,

@@ -7,6 +7,7 @@ import { employeeLimit } from "@/lib/server/subscription";
 import { guardCreateSchema } from "@/lib/validators";
 import { guardCompliance } from "@/lib/licences";
 import { adoptLegacyLicence } from "@/lib/server/licences";
+import { auditAdmin } from "@/lib/server/audit";
 
 export async function GET(req: Request) {
   const auth = await requireAdmin();
@@ -80,6 +81,7 @@ export async function POST(req: Request) {
     // New staff get the mandatory training straight away.
     await installLibrary(auth.companyId);
     await enrolMandatory(auth.companyId, { guardIds: [guard.id] });
+    await auditAdmin(auth, "guard.created", { targetType: "GUARD", targetId: guard.id, summary: `Added employee ${guard.firstName} ${guard.lastName}` });
     return NextResponse.json(guard, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";

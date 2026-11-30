@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const ip = clientIp(headers());
   // 20 attempts and 5 new companies per IP address per hour.
   const tooMany = (retryAfter: number) => NextResponse.json({ error: "Too many sign-ups from your network. Try again later." }, { status: 429, headers: { "retry-after": String(retryAfter) } });
-  const attempts = hit(`signup:ip:${ip}`, 20, HOUR);
+  const attempts = await hit(`signup:ip:${ip}`, 20, HOUR);
   if (!attempts.ok) return tooMany(attempts.retryAfter);
   const raw = await req.json().catch(() => null);
   // Bots that fill the hidden field get the normal answer and nothing is created.
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   if (await emailTaken(parsed.data.email)) {
     return jsonError("That email already has a Vigilo sign-in. Sign in instead, or use a different email.", 409, { field: "email" });
   }
-  const creations = hit(`signup-create:ip:${ip}`, 5, HOUR);
+  const creations = await hit(`signup-create:ip:${ip}`, 5, HOUR);
   if (!creations.ok) return tooMany(creations.retryAfter);
   try {
     const r = await createSignup(parsed.data);

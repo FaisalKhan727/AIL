@@ -3,6 +3,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { auditAdmin } from "@/lib/server/audit";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -12,7 +13,8 @@ export async function GET() {
     select: { id: true, email: true, name: true, role: true, createdAt: true, disabledAt: true },
     orderBy: { createdAt: "asc" },
   });
-  return NextResponse.json(admins);
+  const mfa = new Set((await prisma.mfaFactor.findMany({ where: { companyId: auth.companyId, userType: "ADMIN", enabledAt: { not: null } }, select: { userId: true } })).map((f) => f.userId));
+  return NextResponse.json(admins.map((a) => ({ ...a, mfaEnabled: mfa.has(a.id) })));
 }
 
 const createSchema = z.object({
@@ -45,6 +47,7 @@ export async function POST(req: Request) {
       },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
     });
+    await auditAdmin(auth, "admin.created", { targetType: "ADMIN", targetId: created.id, summary: `Added ${created.name} (${created.email}) as ${created.role === "OWNER" ? "an owner" : "a manager"}`, meta: { role: created.role } });
     return NextResponse.json(created, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { auditAdmin } from "@/lib/server/audit";
 
 const schema = z.object({ action: z.enum(["disable", "enable", "reset"]) });
 
@@ -26,5 +27,6 @@ export async function PATCH(req: Request, { params }: { params: { id: string; us
       ...(a === "disable" ? { disabledAt: new Date() } : a === "enable" ? { disabledAt: null } : { passwordHash: await bcrypt.hash(password!, 10) }),
     },
   });
+  await auditAdmin(auth, a === "disable" ? "portal.access_revoked" : a === "enable" ? "portal.access_restored" : "portal.password_reset", { targetType: "CLIENT_USER", targetId: user.id, summary: `${a === "disable" ? "Disabled" : a === "enable" ? "Re-enabled" : "Reset the password for"} client portal user ${user.name} (${user.email})` });
   return NextResponse.json({ ok: true, password });
 }

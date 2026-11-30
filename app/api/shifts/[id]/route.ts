@@ -5,6 +5,7 @@ import { shiftUpdateSchema } from "@/lib/validators";
 import { conflictGate } from "@/lib/server/conflicts";
 import { logChanges } from "@/lib/server/shift-history";
 import { actorName } from "@/lib/server/crud";
+import { emitShiftDeleted, emitShifts } from "@/lib/server/platform-events";
 
 async function ensureShiftInCompany(id: string, companyId: string) {
   return prisma.shift.findFirst({
@@ -80,6 +81,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     before: { guardId: cur.guardId, siteId: cur.siteId, start: cur.startAt, end: cur.endAt },
     after: { guardId: shift.guardId, siteId: shift.siteId, start: shift.startAt, end: shift.endAt },
   }]);
+  await emitShifts(auth.companyId, "shift.updated", [shift.id]);
   return NextResponse.json({ ...shift, warnings: gate.warnings });
 }
 
@@ -91,5 +93,6 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (cur.payRunId || cur.invoiceId || cur.clockInAt || cur.tsStatus === "APPROVED") return jsonError("This shift has been worked, so it's kept for the timesheet and pay records. Cancel it instead if it shouldn't count.", 409);
   await prisma.shift.delete({ where: { id: params.id } });
   await logChanges(auth.companyId, actorName(auth), [{ rosterId: cur.rosterId, action: "DELETE", summary: "Shift deleted", before: { guardId: cur.guardId, siteId: cur.siteId, start: cur.startAt, end: cur.endAt } }]);
+  await emitShiftDeleted(auth.companyId, cur);
   return NextResponse.json({ ok: true });
 }

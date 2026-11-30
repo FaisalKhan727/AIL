@@ -21,7 +21,7 @@ const schema = z.object({
 export async function POST(req: Request) {
   const auth = await requireGuard();
   if ("error" in auth) return auth.error;
-  if (!hit(`qr:${auth.guardId}`, 20, 60_000).ok) return jsonError("Too many scans. Wait a minute and try again.", 429);
+  if (!(await hit(`qr:${auth.guardId}`, 20, 60_000)).ok) return jsonError("Too many scans. Wait a minute and try again.", 429);
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("That QR code isn't a Vigilo clock-in code.", 400);
   const { siteId, code } = parsed.data;

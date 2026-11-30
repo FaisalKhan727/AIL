@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { emitTimesheetsApproved } from "@/lib/server/platform-events";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
 import { getPaySettings, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
@@ -70,6 +71,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       where: { id: s.id },
       data: { tsStatus: "APPROVED", tsApprovedAt: new Date(), tsApprovedBy: who, status: "WORKED", ...(d.note ? { tsNote: d.note } : {}) },
     });
+    await emitTimesheetsApproved(auth.companyId, [s.id]);
   } else if (d.action === "dispute") {
     if (!d.note || d.note.length < 3) return jsonError("Say what's wrong so it can be fixed.", 400);
     await prisma.shift.update({ where: { id: s.id }, data: { tsStatus: "DISPUTED", tsNote: d.note, tsApprovedAt: null, tsApprovedBy: null } });

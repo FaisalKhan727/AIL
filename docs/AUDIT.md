@@ -81,12 +81,12 @@ and the less-than-8-hours-between-shifts penalty.
 
 | Severity | Finding | Phase |
 |---|---|---|
-| Medium | In-memory rate limiter; per-IP key can be spoofed. Move counters to Postgres or Redis. | 6 |
+| Medium | In-memory rate limiter; per-IP key can be spoofed. Move counters to Postgres or Redis. | 6 — done: Postgres counters, trusted-proxy IP only, per-account keys (lib/rate-limit.ts) |
 | Medium | `Shift` and `SmsLog` have no `companyId`; tenancy relies on joins. Add the column and composite keys. | 2 |
 | Medium | Xero refresh-token rotation has no lock. | 5 |
 | Medium | Unbounded list endpoints (employees, licences, analytics) and short polling intervals; needs cursor pagination and SSE. | 2 / 6 |
 | Low | Uploaded documents stored in Postgres and MIME trusted from the client. | 3 |
-| Low | No MFA, no audit log table, no route-level tenancy tests in CI. | 6 |
+| Low | No MFA, no audit log table, no route-level tenancy tests in CI. | 6 — done: TOTP MFA + require_mfa, append-only AuditEvent, tests/integration in CI |
 | Low | Several "today" calculations use UTC (patrols, invoicing defaults). | 5 |
 
 ## Roadmap
@@ -220,4 +220,4 @@ and the less-than-8-hours-between-shifts penalty.
 - Real-time messaging needs a long-running server; on serverless hosting it falls back to 15-second polling.
 - Push needs Firebase credentials (FCM_PROJECT_ID, FCM_SERVICE_ACCOUNT_JSON); email needs Resend. No manager sign-in for native apps yet.
 - Map tiles: OpenStreetMap's public servers aren't meant for commercial volume; set NEXT_PUBLIC_MAP_TILE_URL to a paid provider for production.
-- Rate limits are per server instance (Phase 6: move to Postgres/Redis).
+- Rate limits are per server instance (fixed in Phase 6: shared Postgres counters).

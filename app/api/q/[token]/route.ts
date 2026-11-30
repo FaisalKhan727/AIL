@@ -3,7 +3,7 @@ import { z } from "zod";
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import { jsonError } from "@/lib/api";
-import { clientIp, hit } from "@/lib/rate-limit";
+import { clientIp, hit, hitIp } from "@/lib/rate-limit";
 import { quoteDisplayStatus } from "@/lib/billing";
 import { getDocSettings } from "@/lib/server/documents";
 
@@ -17,7 +17,7 @@ const schema = z.discriminatedUnion("action", [
 
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const ip = clientIp(req.headers);
-  const limit = hit(`quote-answer:${ip}`, 10, 15 * 60_000);
+  const limit = (await hitIp("quote-answer", req.headers, 10, 15 * 60_000)).ok ? await hit(`quote-answer:token:${params.token.slice(0, 100)}`, 10, 15 * 60_000) : { ok: false, retryAfter: 900 };
   if (!limit.ok) return NextResponse.json({ error: "Too many attempts. Try again shortly." }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(params.token)) return jsonError("not found", 404);
   const parsed = schema.safeParse(await req.json().catch(() => null));

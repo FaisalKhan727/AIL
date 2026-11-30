@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
+import { SecurityCard } from "@/components/platform/security-card";
 
 interface SettingsResp {
   settings: Record<string, string>;
@@ -291,6 +292,8 @@ export default function SettingsPage() {
             <Button onClick={save}>Save settings</Button>
           </CardContent>
         </Card>
+
+        <SecurityCard isOwner={isOwner} selfId={session?.user?.id} />
 
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Admin users</CardTitle><CardDescription>Owners can add admins, change roles, reset passwords and disable access. Each change signs that person out.</CardDescription></CardHeader>

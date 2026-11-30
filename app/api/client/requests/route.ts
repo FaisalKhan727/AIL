@@ -34,7 +34,7 @@ const schema = z.object({
 export async function POST(req: Request) {
   const auth = await requireClient();
   if ("error" in auth) return auth.error;
-  if (!hit(`client-request:${auth.userId}`, 10, 60 * 60_000).ok) return jsonError("You've sent a lot of requests in a short time. Try again later, or call us.", 429);
+  if (!(await hit(`client-request:${auth.userId}`, 10, 60 * 60_000)).ok) return jsonError("You've sent a lot of requests in a short time. Try again later, or call us.", 429);
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "Check the form and try again.", 400);
   return guarded(async () => {
