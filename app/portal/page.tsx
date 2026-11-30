@@ -27,7 +27,7 @@ export default function Portal() {
   const [tab, setTab] = React.useState<"shifts" | "timesheets">("shifts");
   return (
     <>
-      <header className="sticky top-0 z-30 border-b bg-card">
+      <header className="no-print sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <VigiloMark className="h-5 w-5" />
           <div className="min-w-0 flex-1 leading-tight">

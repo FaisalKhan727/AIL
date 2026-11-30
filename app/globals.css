@@ -282,7 +282,10 @@ button, [role="button"] { touch-action: manipulation; }
   body { background: #fff !important; }
   .no-print { display: none !important; }
   .schedule-grid { max-height: none !important; overflow: visible !important; border: 0 !important; }
-  .no-print, aside, header, nav[aria-label="Primary"] { display: none !important; }
+  /* App shell headers carry .no-print; a bare `header` selector here would also
+     hide <header> elements inside printable content (invoice/quote heading,
+     panel titles). */
+  aside, nav[aria-label="Primary"] { display: none !important; }
   main { padding: 0 !important; margin: 0 !important; }
   .print-sheet { box-shadow: none !important; margin: 0 !important; max-width: none !important; }
 }

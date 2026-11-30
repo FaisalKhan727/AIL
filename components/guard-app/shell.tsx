@@ -21,7 +21,7 @@ export function GuardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (
     <>
-      <header className="sticky top-0 z-30 border-b bg-card pt-safe">
+      <header className="no-print sticky top-0 z-30 border-b bg-card pt-safe">
         <div className="flex h-12 items-center gap-2 px-4">
           <VigiloMark className="h-5 w-5" />
           <VigiloWordmark className="text-[15px]" />

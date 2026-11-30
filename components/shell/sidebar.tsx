@@ -149,7 +149,7 @@ export function TopBar() {
   }, [menu]);
 
   return (
-    <header className={cn("sticky top-0 z-30 hidden h-14 items-center gap-3 border-b bg-card px-6 transition-[padding] duration-150 md:flex")}>
+    <header className={cn("no-print sticky top-0 z-30 hidden h-14 items-center gap-3 border-b bg-card px-6 transition-[padding] duration-150 md:flex")}>
       <button
         onClick={openPalette}
         className="flex h-8 w-full max-w-md min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-input"
@@ -213,7 +213,7 @@ function ThemeButton() {
 export function MobileBar({ companyName }: { companyName: string }) {
   const { openPalette } = useShell();
   return (
-    <header className="sticky top-0 z-30 border-b bg-card pt-safe md:hidden">
+    <header className="no-print sticky top-0 z-30 border-b bg-card pt-safe md:hidden">
       <div className="flex h-12 items-center justify-between px-4">
         <div className="flex min-w-0 items-center gap-2">
           <VigiloMark className="h-5 w-5 shrink-0" />

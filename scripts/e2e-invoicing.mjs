@@ -187,6 +187,17 @@ async function main() {
   check("logo and accent colour applied", (await page.locator("article img").count()) === 1 && (await page.locator("article h1").evaluate((e) => getComputedStyle(e).color)) === "rgb(15, 118, 110)");
   check("GST and total inc GST", (await page.locator("[data-testid=doc-total]").textContent()) === "$1,509.20" && text.includes("GST (10%)$137.20"));
   await page.screenshot({ path: path.join(SHOTS, "e2e-invoice-print.png"), fullPage: true });
+  // The global print stylesheet hides the console's chrome; the document's own
+  // heading block (logo, supplier, title, number) must survive it.
+  await page.emulateMedia({ media: "print" });
+  const printed = {
+    number: await page.locator("[data-testid=doc-number]").isVisible(),
+    title: await page.locator("article h1").isVisible(),
+    logo: await page.locator("article img").isVisible(),
+    supplier: await page.locator("article").getByText(`${TAG} Security Pty Ltd`, { exact: true }).first().isVisible(),
+  };
+  check("printed invoice keeps the logo, supplier, title and number", Object.values(printed).every(Boolean), JSON.stringify(printed));
+  await page.emulateMedia({ media: null });
 
   // 7. The client's link works without signing in.
   const anon = await browser.newContext();
