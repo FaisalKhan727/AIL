@@ -7,7 +7,7 @@
 // including penalty bill rates (lib/billing.ts). lib/server/profitability.ts
 // loads the records and calls these helpers.
 
-import { formatInTimeZone } from "date-fns-tz";
+import { wallDate } from "@/lib/tz-fast";
 import { weekKey, type PayLine } from "@/lib/payroll";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -170,7 +170,7 @@ export function groupRows<K extends string>(rows: ShiftRow[], key: (r: ShiftRow)
 // ---------------------------------------------------------------------------
 
 /** Local calendar date of an instant in a time zone (DST-safe). */
-export const localDate = (d: Date, tz: string) => formatInTimeZone(d, tz, "yyyy-MM-dd");
+export const localDate = (d: Date, tz: string) => wallDate(d, tz);
 
 export type Period = "WEEK" | "MONTH";
 

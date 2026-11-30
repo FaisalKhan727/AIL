@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getSmsAdapter } from "./index";
 import { buildRosterMessage, type ShiftLineInput } from "./templates";
 import { APP_TZ } from "@/lib/date";
+import { enqueueMany } from "@/lib/jobs";
 
 interface DispatchResult {
   guardId: string;
@@ -32,6 +33,29 @@ async function ensureRosterPublished(rosterId: string) {
 interface DispatchOptions {
   /** When true, only send SMS to PENDING shifts that have not been sent yet. */
   onlyUnpublished?: boolean;
+  /** Only this guard (the queued per-guard job). */
+  guardId?: string;
+}
+
+/**
+ * Queue the roster texts: one "sms.roster" job per guard with shifts to send
+ * (lib/jobs.ts), so publishing a roster for thousands of people returns at
+ * once. Each job re-reads the guard's shifts when it runs, so a duplicate or
+ * late job sends nothing that was already sent.
+ */
+export async function queueRosterSms(rosterId: string, companyId: string, opts: Omit<DispatchOptions, "guardId"> = {}): Promise<number> {
+  const rows = await prisma.shift.findMany({
+    where: { rosterId, status: "PENDING", guardId: { not: null }, guard: { active: true }, ...(opts.onlyUnpublished ? { publishedAt: null } : {}) },
+    select: { guardId: true },
+    distinct: ["guardId"],
+  });
+  const only = Boolean(opts.onlyUnpublished);
+  return enqueueMany(rows.map((r) => ({
+    kind: "sms.roster",
+    companyId,
+    payload: { rosterId, guardId: r.guardId, onlyUnpublished: only },
+    dedupeKey: `sms.roster:${rosterId}:${r.guardId}:${only ? "new" : "all"}`,
+  })));
 }
 
 /**
@@ -50,7 +74,7 @@ export async function dispatchRosterSms(
 
   const roster = await prisma.roster.findUnique({
     where: { id: rosterId },
-    include: { shifts: { include: { guard: true, site: true }, orderBy: { startAt: "asc" } } },
+    include: { shifts: { ...(opts.guardId ? { where: { guardId: opts.guardId } } : {}), include: { guard: true, site: true }, orderBy: { startAt: "asc" } } },
   });
   if (!roster) throw new Error("roster not found");
 

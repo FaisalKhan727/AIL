@@ -12,6 +12,7 @@ import { trySms } from "@/lib/server/ops";
 import { getPaySettings } from "@/lib/server/payroll";
 import { suggestForShifts } from "@/lib/server/recommend";
 import { shiftLabel } from "@/lib/scheduling/self-service";
+import { log } from "@/lib/log";
 
 export type CoverMode = "manual" | "offer";
 
@@ -89,7 +90,7 @@ export async function onShiftDeclined(companyId: string, shiftId: string, reason
     }
     for (const p of cfg.managerPhones) await trySms(p, `Vigilo: ${name} declined ${when}. ${note}`);
   } catch (e) {
-    console.error("[cover] onShiftDeclined", e);
+    log.error("cover.onshiftdeclined", { err: e });
   }
 }
 

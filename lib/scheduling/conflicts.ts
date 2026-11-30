@@ -7,7 +7,7 @@
 // pending leave, licence expiring). The licence gate keeps its existing
 // company setting: when compliance blocking is off, licence problems warn.
 
-import { toZonedTime } from "date-fns-tz";
+import { wallParts } from "@/lib/tz-fast";
 import { guardCompliance, licenceType, type LicenceLike } from "@/lib/licences";
 
 export type Severity = "block" | "warn";
@@ -41,18 +41,18 @@ export interface CheckRules {
 
 const H = 3_600_000;
 const pad = (n: number) => String(n).padStart(2, "0");
-const localDate = (d: Date, tz: string) => { const z = toZonedTime(d, tz); return `${z.getFullYear()}-${pad(z.getMonth() + 1)}-${pad(z.getDate())}`; };
-const localMins = (d: Date, tz: string) => { const z = toZonedTime(d, tz); return z.getHours() * 60 + z.getMinutes(); };
+const localDate = (d: Date, tz: string) => wallParts(d, tz).date;
+const localMins = (d: Date, tz: string) => { const z = wallParts(d, tz); return z.hours * 60 + z.minutes; };
 const hm = (s: string) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
 const fmtH = (n: number) => `${Math.round(n * 10) / 10} h`;
 const paidHours = (s: { start: Date; end: Date; breakMins?: number }) => Math.max(0, (s.end.getTime() - s.start.getTime()) / H - (s.breakMins ?? 0) / 60);
 
 /** Monday 00:00 local of the week containing d, as a yyyy-MM-dd key. */
 function weekKey(d: Date, tz: string) {
-  const z = toZonedTime(d, tz);
-  const back = (z.getDay() + 6) % 7;
-  const m = new Date(z.getFullYear(), z.getMonth(), z.getDate() - back);
-  return `${m.getFullYear()}-${pad(m.getMonth() + 1)}-${pad(m.getDate())}`;
+  const z = wallParts(d, tz);
+  const back = (z.dow + 6) % 7;
+  const m = new Date(Date.UTC(z.year, z.month - 1, z.day - back));
+  return `${m.getUTCFullYear()}-${pad(m.getUTCMonth() + 1)}-${pad(m.getUTCDate())}`;
 }
 
 export function checkShift(
@@ -107,7 +107,7 @@ export function checkShift(
   // Availability (local times). Unavailable entries win; if the day has
   // "available" windows, the shift should sit inside one of them.
   const startDay = localDate(shift.start, rules.tz);
-  const dow = toZonedTime(shift.start, rules.tz).getDay();
+  const dow = wallParts(shift.start, rules.tz).dow;
   const sMin = localMins(shift.start, rules.tz);
   const eMin = sMin + Math.round(len * 60);
   const forDay = emp.availability.filter((a) => (a.date ? a.date === startDay : a.dayOfWeek === dow));
@@ -141,7 +141,7 @@ export function checkShift(
   return dedupe(out);
 }
 
-function fmtTime(d: Date, tz: string) { const z = toZonedTime(d, tz); return `${pad(z.getHours())}:${pad(z.getMinutes())}`; }
+function fmtTime(d: Date, tz: string) { const z = wallParts(d, tz); return `${pad(z.hours)}:${pad(z.minutes)}`; }
 function dedupe(c: Conflict[]) { const seen = new Set<string>(); return c.filter((x) => (seen.has(x.message) ? false : (seen.add(x.message), true))); }
 
 export const hasBlock = (c: Conflict[]) => c.some((x) => x.severity === "block");

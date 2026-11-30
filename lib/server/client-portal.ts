@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { APP_TZ } from "@/lib/date";
 import { SHOW_NAMES_KEY } from "@/lib/client-portal";
 import type { ClientAuth } from "@/lib/api";
+import { log } from "@/lib/log";
 
 export interface PortalScope {
   companyId: string;
@@ -70,7 +71,7 @@ export async function guarded(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (e) {
-    console.error("[client-portal]", e);
+    log.error("client-portal", { err: e });
     return NextResponse.json({ error: "Something went wrong. Try again, or contact us if it keeps happening." }, { status: 500 });
   }
 }

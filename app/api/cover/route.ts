@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api";
 import { coverSettings } from "@/lib/server/replacement";
 import { rankEach } from "@/lib/server/recommend";
+import { withLogging } from "@/lib/log";
 
 const DAY = 86_400_000;
 
@@ -11,7 +12,7 @@ const DAY = 86_400_000;
  * person, and ones released for cover that nobody has taken yet, each with
  * the best replacements ranked and any offers already out.
  */
-export async function GET() {
+async function get(_req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const companyId = auth.companyId;
@@ -19,7 +20,7 @@ export async function GET() {
   const until = new Date(now.getTime() + 30 * DAY);
   const shifts = await prisma.shift.findMany({
     where: {
-      roster: { companyId }, startAt: { gt: now, lte: until }, status: { not: "CANCELLED" },
+      companyId, startAt: { gt: now, lte: until }, status: { not: "CANCELLED" },
       OR: [{ status: "REJECTED", guardId: { not: null } }, { guardId: null, claimedAt: null, coverRequestedAt: { not: null } }],
     },
     select: {
@@ -58,3 +59,6 @@ export async function GET() {
   }
   return NextResponse.json({ mode: cfg.mode, offerCount: cfg.offerCount, shifts: out });
 }
+
+// Request id on the response and in the logs; unexpected errors logged and reported (lib/log.ts).
+export const GET = withLogging("/api/cover", get);

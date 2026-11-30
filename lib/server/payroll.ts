@@ -1,10 +1,11 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { byIds, shiftRows, sqlIn } from "@/lib/server/shift-rows";
+import { wallDate } from "@/lib/tz-fast";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
 import { APP_TZ } from "@/lib/date";
 import { rulesOn, ruleVersions } from "@/lib/server/rule-sets";
 import { groupByVersion } from "@/lib/payroll-versions";
-import { formatInTimeZone } from "date-fns-tz";
 import { AU_STATES, calculatePay, stateFromTz, type AuState, normaliseRules, paidMinutes, shiftGapMins, timesheetFlags, type AllowanceClaim, type PayFrequency, type PayRules } from "@/lib/payroll";
 
 export interface PaySettings {
@@ -65,6 +66,45 @@ export const timesheetInclude = {
 } satisfies Prisma.ShiftInclude;
 type TsRow = Prisma.ShiftGetPayload<{ include: typeof timesheetInclude }>;
 
+/**
+ * Shifts matching `where` (SQL on alias s) shaped like a findMany with
+ * timesheetInclude, in start order, read as plain rows with the related
+ * records loaded separately: a large company's pay period is tens of
+ * thousands of shifts, too many for one nested query (lib/server/shift-rows.ts).
+ */
+export async function loadTimesheetRows(where: Prisma.Sql): Promise<TsRow[]> {
+  const rows = await shiftRows(Object.values(Prisma.ShiftScalarFieldEnum), where);
+  const ids = rows.map((r) => r.id);
+  const [guards, sites, runs, breaks, adjustments] = await Promise.all([
+    byIds(rows.map((r) => r.guardId), (c) => prisma.guard.findMany({ where: { id: { in: c } }, select: timesheetInclude.guard.select })),
+    byIds(rows.map((r) => r.siteId), (c) => prisma.site.findMany({ where: { id: { in: c } }, select: timesheetInclude.site.select })),
+    byIds(rows.map((r) => r.payRunId), (c) => prisma.payRun.findMany({ where: { id: { in: c } }, select: timesheetInclude.payRun.select })),
+    inChunks(ids, (c) => prisma.shiftBreak.findMany({ where: { shiftId: { in: c } }, orderBy: [{ startAt: "asc" }, { id: "asc" }], select: { ...timesheetInclude.breaks.select, shiftId: true } })),
+    inChunks(ids, (c) => prisma.adjustmentRequest.findMany({ where: { shiftId: { in: c }, status: "PENDING" }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { ...timesheetInclude.adjustments.select, shiftId: true } })),
+  ]);
+  const breaksBy = groupBy(breaks, (b) => b.shiftId);
+  const adjBy = groupBy(adjustments, (a) => a.shiftId);
+  return rows.map((r) => ({
+    ...r,
+    guard: r.guardId ? guards.get(r.guardId) ?? null : null,
+    site: sites.get(r.siteId)!,
+    payRun: r.payRunId ? runs.get(r.payRunId) ?? null : null,
+    breaks: (breaksBy.get(r.id) ?? []).map(({ shiftId: _s, ...b }) => b),
+    adjustments: (adjBy.get(r.id) ?? []).slice(0, 1).map(({ shiftId: _s, ...a }) => a),
+  }));
+}
+
+async function inChunks<T>(ids: string[], load: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += 10_000) out.push(...(await load(ids.slice(i, i + 10_000))));
+  return out;
+}
+function groupBy<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const r of rows) { const k = key(r); const l = m.get(k); if (l) l.push(r); else m.set(k, [r]); }
+  return m;
+}
+
 /** Effective times on a timesheet: what was worked if known, else the roster. */
 export function actualTimes(s: { startAt: Date; endAt: Date; workedStart: Date | null; workedEnd: Date | null; clockOutAt: Date | null }) {
   return { start: s.workedStart ?? s.startAt, end: s.workedEnd ?? s.endAt };
@@ -81,21 +121,24 @@ export function parseClaims(raw: unknown): AllowanceClaim[] {
 /** Shifts that count as worked when looking for the previous shift. */
 const WORKED = { in: ["CONFIRMED", "WORKED"] };
 
-/** When each guard's last worked shift before `before` ended. */
+/** When each guard's last worked shift before `before` ended (within two days). One query for everyone. */
 export async function priorShiftEnds(guardIds: string[], before: Map<string, Date>): Promise<Map<string, Date>> {
   const out = new Map<string, Date>();
-  await Promise.all(guardIds.map(async (guardId) => {
-    const first = before.get(guardId);
-    if (!first) return;
-    const prev = await prisma.shift.findFirst({
-      where: { guardId, status: WORKED, startAt: { lt: first, gte: new Date(first.getTime() - 2 * 86_400_000) } },
-      orderBy: { startAt: "desc" },
-      select: { startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true },
-    });
-    if (prev) out.set(guardId, actualTimes(prev).end);
-  }));
+  const ids = guardIds.filter((g) => before.has(g));
+  for (const chunk of chunks(ids, 5000)) {
+    // The latest start before each guard's own cut-off, as findFirst(orderBy startAt desc) per guard did.
+    const rows = await prisma.$queryRaw<{ guardId: string; startAt: Date; endAt: Date; workedStart: Date | null; workedEnd: Date | null; clockOutAt: Date | null }[]>`
+      SELECT DISTINCT ON (s."guardId") s."guardId", s."startAt", s."endAt", s."workedStart", s."workedEnd", s."clockOutAt"
+      FROM unnest(${chunk}::text[], ${chunk.map((g) => before.get(g)!.toISOString())}::timestamp(3)[]) AS f(gid, cutoff)
+      JOIN "Shift" s ON s."guardId" = f.gid AND s.status IN ('CONFIRMED', 'WORKED')
+        AND s."startAt" < f.cutoff AND s."startAt" >= f.cutoff - interval '2 days'
+      ORDER BY s."guardId", s."startAt" DESC`;
+    for (const r of rows) out.set(r.guardId, actualTimes(r).end);
+  }
   return out;
 }
+
+const chunks = <T,>(xs: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out; };
 
 /** Attendance flags from the staff app, alongside timesheetFlags (lib/payroll.ts). */
 export function attendanceFlags(s: { offSite: boolean; recordedOffline: boolean; clockInDistanceM: number | null; clockOutDistanceM: number | null }): { code: string; label: string }[] {
@@ -162,12 +205,18 @@ export type PayRunWithLines = Prisma.PayRunGetPayload<{ include: { lines: true }
 export async function buildLines(companyId: string, shiftIds: string[]) {
   const settings = await getPaySettings(companyId);
   const holidays = await holidaySet(companyId);
-  const shifts = await prisma.shift.findMany({
-    where: { id: { in: shiftIds } },
-    include: { guard: true, site: { select: { allowances: true, state: true } } },
-  });
+  // Plain rows, then their employees and locations (lib/server/shift-rows.ts).
+  const rows = await shiftRows(
+    ["id", "guardId", "siteId", "startAt", "endAt", "workedStart", "workedEnd", "clockOutAt", "breakMins", "allowanceClaims", "shortBreakWaived"] as const,
+    sqlIn(Prisma.sql`s.id`, shiftIds),
+  );
+  const [guardBy, siteBy] = await Promise.all([
+    byIds(rows.map((r) => r.guardId), (c) => prisma.guard.findMany({ where: { id: { in: c } }, select: { id: true, firstName: true, lastName: true, payRate: true, employmentType: true, permanentNight: true, allowances: true } })),
+    byIds(rows.map((r) => r.siteId), (c) => prisma.site.findMany({ where: { id: { in: c } }, select: { id: true, allowances: true, state: true } })),
+  ]);
+  const shifts = rows.map((r) => ({ ...r, guard: r.guardId ? guardBy.get(r.guardId) ?? null : null, site: siteBy.get(r.siteId)! }));
   const byGuard = new Map<string, typeof shifts>();
-  for (const s of shifts) if (s.guardId) byGuard.set(s.guardId, [...(byGuard.get(s.guardId) ?? []), s]);
+  for (const s of shifts) if (s.guardId) { const l = byGuard.get(s.guardId); if (l) l.push(s); else byGuard.set(s.guardId, [s]); }
 
   const firstStart = new Map<string, Date>();
   for (const [guardId, list] of byGuard) firstStart.set(guardId, new Date(Math.min(...list.map((s) => actualTimes(s).start.getTime()))));
@@ -182,7 +231,7 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
     if (!rate) { missingRate.push(`${g.firstName} ${g.lastName}`); continue; }
     // Each shift is paid under the approved rule version in force on its
     // (local) start date; a period that spans a change is split.
-    const pay = groupByVersion(versions, list, (s) => formatInTimeZone(actualTimes(s).start, settings.tz, "yyyy-MM-dd")).flatMap((grp) => calculatePay(
+    const pay = groupByVersion(versions, list, (s) => wallDate(actualTimes(s).start, settings.tz)).flatMap((grp) => calculatePay(
       grp.items.map((s) => ({
         id: s.id,
         ...actualTimes(s),

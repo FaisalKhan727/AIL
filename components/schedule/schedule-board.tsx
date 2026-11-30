@@ -54,11 +54,14 @@ const OPEN = "__open__";
 function addDays(ymd: string, n: number) { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function dayDiff(a: string, b: string) { return Math.round((new Date(`${a}T12:00:00Z`).getTime() - new Date(`${b}T12:00:00Z`).getTime()) / 86_400_000); }
 
+/** Rosters this big (a whole large company's week) refresh every 2 minutes instead of every 30 seconds. */
+const LARGE_ROSTER = 5000;
+
 export function ScheduleBoard({ rosterId }: { rosterId: string }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const key = ["schedule", rosterId];
-  const { data, isLoading, isError, refetch, isFetching } = useQuery<Sched>({ queryKey: key, queryFn: () => api(`/api/schedule/${rosterId}`), refetchInterval: 30_000, refetchIntervalInBackground: false });
+  const { data, isLoading, isError, refetch, isFetching } = useQuery<Sched>({ queryKey: key, queryFn: () => api(`/api/schedule/${rosterId}`), refetchInterval: (q) => ((q.state.data?.shifts.length ?? 0) > LARGE_ROSTER ? 120_000 : 30_000), refetchIntervalInBackground: false });
   const reload = React.useCallback(async () => { await qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ["roster", rosterId] }); }, [qc, rosterId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [view, setView] = usePref<View>("schedule.view", "week");

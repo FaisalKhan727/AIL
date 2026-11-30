@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { openShiftsForRoster, suggestForShifts } from "@/lib/server/recommend";
+import { withLogging } from "@/lib/log";
 
 const schema = z.object({ shiftIds: z.array(z.string().min(1)).max(1000).optional() }).nullish();
 
@@ -10,7 +11,7 @@ const schema = z.object({ shiftIds: z.array(z.string().min(1)).max(1000).optiona
  * Suggested people for the roster's open shifts. Nothing is saved: the
  * manager reviews the suggestions and applies the ones they want.
  */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+async function post(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -28,3 +29,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     ms: Date.now() - started,
   });
 }
+
+// Request id on the response and in the logs; unexpected errors logged and reported (lib/log.ts).
+export const POST = withLogging("/api/rosters/[id]/recommend", post);

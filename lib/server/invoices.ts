@@ -43,7 +43,7 @@ export async function billableShifts(companyId: string, clientId: string | null,
   const { from, to } = periodBounds(start, end, tz);
   const shifts = await prisma.shift.findMany({
     where: {
-      roster: { companyId },
+      companyId,
       tsStatus: "APPROVED",
       invoiceId: null,
       guardId: { not: null },

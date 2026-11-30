@@ -10,7 +10,7 @@ export async function liveMap(companyId: string, now: Date = new Date()) {
   const [sites, onShift, alarms, jobs] = await Promise.all([
     prisma.site.findMany({ where: { companyId, active: true }, select: { id: true, name: true, address: true, latitude: true, longitude: true, geofenceM: true } }),
     prisma.shift.findMany({
-      where: { roster: { companyId }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { lte: now }, endAt: { gt: now } },
+      where: { companyId, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { lte: now }, endAt: { gt: now } },
       select: { id: true, siteId: true, guardId: true, clockInAt: true, clockOutAt: true, clockInLat: true, clockInLng: true, clockInMethod: true, clockInDistanceM: true, offSite: true, guard: { select: { firstName: true, lastName: true } } },
     }),
     security ? prisma.alarm.findMany({ where: { companyId, status: { not: "RESOLVED" } }, select: { id: true, ref: true, siteId: true, type: true, priority: true, status: true } }) : Promise.resolve([]),

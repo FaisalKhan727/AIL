@@ -2,7 +2,9 @@
 // or hasn't clocked in, shifts with nobody assigned, and coverage per site.
 // Everything is derived from rostered shifts and real clock events.
 
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { byIds, shiftRows, sqlTime } from "@/lib/server/shift-rows";
 
 const MIN = 60_000;
 export const LATE_AFTER_MINS = 5; // grace before a guard counts as late
@@ -17,20 +19,15 @@ export type LiveIssue =
 export async function livePicture(companyId: string, now: Date = new Date()) {
   const from = new Date(now.getTime() - 16 * 60 * MIN);
   const to = new Date(now.getTime() + 24 * 60 * MIN);
-  const shifts = await prisma.shift.findMany({
-    where: {
-      roster: { companyId },
-      status: { notIn: ["CANCELLED", "REJECTED"] },
-      startAt: { lt: to },
-      endAt: { gt: from },
-    },
-    select: {
-      id: true, rosterId: true, guardId: true, siteId: true, startAt: true, endAt: true, status: true, clockInAt: true, clockOutAt: true, role: true,
-      guard: { select: { firstName: true, lastName: true, phone: true } },
-      site: { select: { name: true } },
-    },
-    orderBy: { startAt: "asc" },
-  });
+  const rows = await shiftRows(
+    ["id", "rosterId", "guardId", "siteId", "startAt", "endAt", "status", "clockInAt", "clockOutAt", "role"] as const,
+    Prisma.sql`s."companyId" = ${companyId} AND s.status NOT IN ('CANCELLED', 'REJECTED') AND s."startAt" < ${sqlTime(to)} AND s."endAt" > ${sqlTime(from)}`,
+  );
+  const [guardBy, siteBy] = await Promise.all([
+    byIds(rows.map((s) => s.guardId), (ids) => prisma.guard.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true, phone: true } })),
+    byIds(rows.map((s) => s.siteId), (ids) => prisma.site.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })),
+  ]);
+  const shifts = rows.map((s) => ({ ...s, guard: s.guardId ? guardBy.get(s.guardId) ?? null : null, site: siteBy.get(s.siteId) ?? { name: "" } }));
 
   const t = now.getTime();
   const mins = (d: Date) => Math.round((t - d.getTime()) / MIN);

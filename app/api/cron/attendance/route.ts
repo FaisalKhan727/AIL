@@ -1,21 +1,16 @@
-import { timingSafeEqual } from "crypto";
-import { NextResponse } from "next/server";
+import { cronRoute } from "@/lib/cron";
 import { prisma } from "@/lib/prisma";
 import { trySms } from "@/lib/server/ops";
 import { alertText, attendanceProblems, type AlertKind } from "@/lib/attendance-alerts";
+
+export const dynamic = "force-dynamic";
 
 // Every few minutes: find late or missed clock-ins, missing clock-outs, early
 // finishes and off-site clock-ins on published shifts, and text the company's
 // attendance contacts (and the employee, for a missed clock-in). Each problem
 // is recorded once per shift (AttendanceAlert is unique on shift + kind), so a
 // problem is never texted twice and the Live page can show what was sent.
-export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return NextResponse.json({ error: "CRON_SECRET not set" }, { status: 503 });
-  const given = Buffer.from(req.headers.get("authorization") ?? "");
-  const want = Buffer.from(`Bearer ${secret}`);
-  if (given.length !== want.length || !timingSafeEqual(given, want)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-
+async function run() {
   const now = new Date();
   const settings = await prisma.setting.findMany({ where: { key: { in: ["attendance_alerts", "late_grace_mins", "attendance_alert_phones", "timezone"] } } });
   const byCo = new Map<string, Record<string, string>>();
@@ -67,5 +62,7 @@ export async function GET(req: Request) {
       await prisma.attendanceAlert.update({ where: { id: claimed.id }, data: { sentTo: to.join(", ") || "no contacts set" } });
     }
   }
-  return NextResponse.json({ checked: shifts.length, recorded, sent });
+  return { checked: shifts.length, recorded, sent };
 }
+
+export const GET = cronRoute("attendance", run);

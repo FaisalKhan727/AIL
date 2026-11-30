@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { shiftRows, sqlTime } from "@/lib/server/shift-rows";
 import { requireAdmin } from "@/lib/api";
 import { shiftHours } from "@/lib/hours";
 import { guardCompliance } from "@/lib/licences";
@@ -24,9 +26,18 @@ export async function GET(req: Request) {
     prisma.incident.findMany({ where: { companyId, occurredAt: { gte: since } }, select: { type: true, severity: true, siteId: true, guardId: true, occurredAt: true, status: true } }),
     prisma.alarm.findMany({ where: { companyId, triggeredAt: { gte: since } } }),
     prisma.patrolJob.findMany({ where: { companyId, date: { gte: since, lte: now }, status: { in: ["COMPLETED", "PARTIAL", "MISSED"] } }, include: { scans: { select: { status: true } }, run: { select: { code: true } } } }),
-    prisma.shift.findMany({ where: { roster: { companyId }, startAt: { gte: since, lte: now }, status: { in: ["CONFIRMED", "WORKED"] } }, select: { guardId: true, siteId: true, status: true, startAt: true, endAt: true, workedStart: true, workedEnd: true } }),
+    // Plain rows (lib/server/shift-rows.ts): a large company's month is 200k shifts.
+    shiftRows(["guardId", "siteId", "status", "startAt", "endAt", "workedStart", "workedEnd"] as const, Prisma.sql`s."companyId" = ${companyId} AND s."startAt" >= ${sqlTime(since)} AND s."startAt" <= ${sqlTime(now)} AND s.status IN ('CONFIRMED', 'WORKED')`),
     prisma.enrollment.findMany({ where: { companyId }, select: { status: true } }),
-    prisma.guard.findMany({ where: { companyId, active: true }, include: { licences: { select: { type: true, expiryDate: true, verification: true } } } }),
+    // Active employees and their licences, joined here rather than nested per employee.
+    Promise.all([
+      prisma.guard.findMany({ where: { companyId, active: true }, select: { id: true } }),
+      prisma.licence.findMany({ where: { companyId, guard: { active: true } }, select: { guardId: true, type: true, expiryDate: true, verification: true } }),
+    ]).then(([gs, ls]) => {
+      const by = new Map<string, typeof ls>();
+      for (const l of ls) { const x = by.get(l.guardId); if (x) x.push(l); else by.set(l.guardId, [l]); }
+      return gs.map((x) => ({ ...x, licences: by.get(x.id) ?? [] }));
+    }),
     lookups(companyId),
   ]);
 

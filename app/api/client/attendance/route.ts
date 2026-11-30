@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     if (Date.parse(to) - Date.parse(from) > 92 * 86_400_000) from = addDayKey(to, -92);
     const shifts = await prisma.shift.findMany({
       where: {
-        roster: { companyId: auth.companyId },
+        companyId: auth.companyId,
         siteId: { in: scope.siteIds },
         status: { notIn: NOT_DELIVERABLE },
         startAt: { gte: localMidnight(from, scope.tz), lt: localMidnight(addDayKey(to, 1), scope.tz) },

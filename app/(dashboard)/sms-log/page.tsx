@@ -35,7 +35,7 @@ export default function SmsLogPage() {
       p.set("limit", "200");
       return api(`/api/sms-log?${p.toString()}`);
     },
-    refetchInterval: 5000,
+    refetchInterval: 15_000,
   });
 
   const filtered = q

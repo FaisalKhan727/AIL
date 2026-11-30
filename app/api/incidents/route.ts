@@ -5,22 +5,29 @@ import { jsonError, requireAdmin } from "@/lib/api";
 import { INCIDENT_TYPES, PRIORITIES } from "@/lib/ops";
 import { actorName, nextRef, zOptId, zOptStr } from "@/lib/server/crud";
 import { lookups } from "@/lib/server/ops";
+import { pageArgs, pageOf, pageParams } from "@/lib/pagination";
 
-export async function GET() {
+// The latest 500 by default; ?limit=&cursor= pages back through older ones
+// (`nextCursor` in the response).
+export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  let page;
+  try { page = pageParams(new URL(req.url), { defaultLimit: 100, max: 500, unpaged: 500 }); } catch { return jsonError("Invalid cursor", 400); }
   const [rows, look, alarms] = await Promise.all([
     prisma.incident.findMany({
       where: { companyId: auth.companyId },
       include: { updates: { orderBy: { at: "asc" } }, photo: { select: { mime: true } }, alarm: { select: { ref: true } } },
-      orderBy: { occurredAt: "desc" },
-      take: 500,
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      ...pageArgs(page),
     }),
     lookups(auth.companyId),
     prisma.alarm.findMany({ where: { companyId: auth.companyId }, orderBy: { triggeredAt: "desc" }, take: 30, select: { id: true, ref: true, type: true, siteId: true } }),
   ]);
+  const { items, nextCursor } = pageOf(rows, page);
   return NextResponse.json({
-    incidents: rows.map((i) => ({ ...i, photo: undefined, hasPhoto: Boolean(i.photo), siteName: look.siteName(i.siteId), guardName: look.guardName(i.guardId) })),
+    ...(page.paged ? { nextCursor } : {}),
+    incidents: items.map((i) => ({ ...i, photo: undefined, hasPhoto: Boolean(i.photo), siteName: look.siteName(i.siteId), guardName: look.guardName(i.guardId) })),
     sites: look.sites.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name })),
     guards: look.guards.filter((g) => g.active).map((g) => ({ id: g.id, name: g.name })),
     alarms: alarms.map((a) => ({ id: a.id, ref: a.ref, label: `${a.type} — ${look.siteName(a.siteId)}` })),

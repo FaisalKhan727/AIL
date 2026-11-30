@@ -2,7 +2,9 @@
 // table, not per shift) and runs them. Used by shift create, edit, move,
 // copy, claim and publish, and by the schedule grid for its badges.
 
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { byIds, shiftRows, sqlIn, sqlTime } from "@/lib/server/shift-rows";
 import { checkShift, type Conflict, type EmployeeContext, type PlacedShift } from "@/lib/scheduling/conflicts";
 import { getPaySettings } from "@/lib/server/payroll";
 import { actualTimes } from "@/lib/server/payroll";
@@ -25,13 +27,32 @@ export async function checkShifts(companyId: string, shifts: PlacedShift[], opts
 
   // Shifts in the same batch also conflict with each other (e.g. a pasted
   // week), so each one sees the batch's other shifts for the same person.
+  // Indexed by person and id once, so a whole roster stays linear.
+  const batchBy = new Map<string, number[]>();
+  const idCount = new Map<string, number>();
+  shifts.forEach((o, j) => {
+    if (o.guardId) { const l = batchBy.get(o.guardId); if (l) l.push(j); else batchBy.set(o.guardId, [j]); }
+    if (o.id) idCount.set(o.id, (idCount.get(o.id) ?? 0) + 1);
+  });
+  const existingIds = new Map<string, Set<string>>();
+  const idsOf = (emp: EmployeeContext) => {
+    let set = existingIds.get(emp.id);
+    if (!set) { set = new Set(emp.shifts.map((x) => x.id)); existingIds.set(emp.id, set); }
+    return set;
+  };
   return shifts.map((s, i) => {
     const emp = s.guardId ? ctx.get(s.guardId) ?? null : null;
-    const batchPeers = opts.independent ? [] : shifts
-      .map((o, j) => ({ o, j }))
-      .filter(({ o, j }) => j !== i && o.guardId && o.guardId === s.guardId && !(o.id && emp?.shifts.some((x) => x.id === o.id)))
-      .map(({ o, j }) => ({ id: o.id ?? `batch-${j}`, start: o.start, end: o.end, breakMins: o.breakMins ?? 0, siteName: siteBy.get(o.siteId)?.name ?? "another site" }));
-    const withPeers = emp ? { ...emp, shifts: [...(opts.independent ? emp.shifts : emp.shifts.filter((x) => !shifts.some((o) => o.id && o.id === x.id && o !== s))), ...batchPeers] } : null;
+    let withPeers: EmployeeContext | null = null;
+    if (emp && opts.independent) withPeers = { ...emp, shifts: [...emp.shifts] };
+    else if (emp) {
+      const have = idsOf(emp);
+      const batchPeers = (batchBy.get(s.guardId!) ?? [])
+        .filter((j) => j !== i && !(shifts[j].id && have.has(shifts[j].id!)))
+        .map((j) => { const o = shifts[j]; return { id: o.id ?? `batch-${j}`, start: o.start, end: o.end, breakMins: o.breakMins ?? 0, siteName: siteBy.get(o.siteId)?.name ?? "another site" }; });
+      // Saved copies of other shifts in the batch are left out (the batch has their new times).
+      const inBatchElsewhere = (id: string) => (idCount.get(id) ?? 0) - (s.id === id ? 1 : 0) > 0;
+      withPeers = { ...emp, shifts: [...emp.shifts.filter((x) => !inBatchElsewhere(x.id)), ...batchPeers] };
+    }
     const site = siteBy.get(s.siteId) ?? { name: "this site", requiredLicences: [] };
     return checkShift(s, withPeers, site, checkRules);
   });
@@ -67,9 +88,14 @@ export async function loadCheckContext(companyId: string, guardIds: string[], si
 
   const [guards, existing, licences, availability, leave, sites] = await Promise.all([
     prisma.guard.findMany({ where: { companyId, id: { in: guardIds } }, select: { id: true, firstName: true, lastName: true, active: true, maxWeeklyHours: true } }),
-    prisma.shift.findMany({
-      where: { companyId, guardId: { in: guardIds }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { lt: to }, endAt: { gt: from } },
-      select: { id: true, guardId: true, startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true, breakMins: true, site: { select: { name: true } } },
+    // Plain rows and the location names separately (lib/server/shift-rows.ts): a
+    // whole company's fortnight can be 100k shifts.
+    shiftRows(
+      ["id", "guardId", "siteId", "startAt", "endAt", "workedStart", "workedEnd", "clockOutAt", "breakMins"] as const,
+      Prisma.sql`s."companyId" = ${companyId} AND ${sqlIn(Prisma.sql`s."guardId"`, guardIds)} AND s.status NOT IN ('CANCELLED', 'REJECTED') AND s."startAt" < ${sqlTime(to)} AND s."endAt" > ${sqlTime(from)}`,
+    ).then(async (rows) => {
+      const names = await byIds(rows.map((r) => r.siteId), (ids) => prisma.site.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }));
+      return rows.map((r) => ({ ...r, site: { name: names.get(r.siteId)?.name ?? "" } }));
     }),
     prisma.licence.findMany({ where: { companyId, guardId: { in: guardIds } }, select: { guardId: true, type: true, expiryDate: true, verification: true } }),
     prisma.availability.findMany({ where: { companyId, guardId: { in: guardIds } } }),

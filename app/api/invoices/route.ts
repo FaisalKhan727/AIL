@@ -4,12 +4,20 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { zDate, zNum, zOptStr, zStr } from "@/lib/server/crud";
 import { InvoiceError, createInvoice, invoiceInclude, serialiseInvoice } from "@/lib/server/invoices";
+import { pageArgs, pageHeaders, pageOf, pageParams } from "@/lib/pagination";
 
-export async function GET() {
+// Newest first. Without limit/cursor: up to UNPAGED_MAX; with them, a page
+// and the next page's cursor in X-Next-Cursor.
+const UNPAGED_MAX = 2000;
+
+export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  const rows = await prisma.invoice.findMany({ where: { companyId: auth.companyId }, include: invoiceInclude, orderBy: { number: "desc" } });
-  return NextResponse.json(rows.map(serialiseInvoice));
+  let page;
+  try { page = pageParams(new URL(req.url), { defaultLimit: 100, max: 500, unpaged: UNPAGED_MAX }); } catch { return jsonError("Invalid cursor", 400); }
+  const rows = await prisma.invoice.findMany({ where: { companyId: auth.companyId }, include: invoiceInclude, orderBy: [{ number: "desc" }, { id: "asc" }], ...pageArgs(page) });
+  const { items, nextCursor } = pageOf(rows, page);
+  return NextResponse.json(items.map(serialiseInvoice), { headers: pageHeaders(nextCursor) });
 }
 
 const schema = z.object({

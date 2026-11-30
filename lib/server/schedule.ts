@@ -3,8 +3,11 @@
 // who is on leave or unavailable on each day. Costs come from the same award
 // engine as payroll, on rostered times.
 
-import { formatInTimeZone, toZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
+import { wallDate } from "@/lib/tz-fast";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { shiftRows } from "@/lib/server/shift-rows";
 import { calculatePay } from "@/lib/payroll";
 import { checkShifts } from "@/lib/server/conflicts";
 import { getPaySettings, holidaySet } from "@/lib/server/payroll";
@@ -27,11 +30,10 @@ export async function scheduleFor(companyId: string, rosterId: string) {
   }
 
   const [shifts, guards, sites, availability, leave, subs] = await Promise.all([
-    prisma.shift.findMany({
-      where: { rosterId: roster.id, status: { not: "CANCELLED" } },
-      select: { id: true, guardId: true, siteId: true, startAt: true, endAt: true, breakMins: true, role: true, notes: true, status: true, publishedAt: true, claimedAt: true, templateId: true, updatedAt: true, clockInAt: true, subcontractorId: true, payRunId: true, invoiceId: true, tsStatus: true },
-      orderBy: { startAt: "asc" },
-    }),
+    shiftRows(
+      ["id", "guardId", "siteId", "startAt", "endAt", "breakMins", "role", "notes", "status", "publishedAt", "claimedAt", "templateId", "updatedAt", "clockInAt", "subcontractorId", "payRunId", "invoiceId", "tsStatus"] as const,
+      Prisma.sql`s."rosterId" = ${roster.id} AND s.status <> 'CANCELLED'`,
+    ),
     prisma.guard.findMany({ where: { companyId, active: true }, select: { id: true, firstName: true, lastName: true, employmentType: true, payRate: true, permanentNight: true, allowances: true, maxWeeklyHours: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
     prisma.site.findMany({ where: { companyId }, select: { id: true, name: true, active: true, billRate: true, allowances: true, state: true }, orderBy: { name: "asc" } }),
     prisma.availability.findMany({ where: { companyId } }),
@@ -45,8 +47,10 @@ export async function scheduleFor(companyId: string, rosterId: string) {
   // Labour cost per shift from the award engine, plus super on ordinary-time earnings.
   const siteBy = new Map(sites.map((s) => [s.id, s]));
   const cost = new Map<string, number>();
+  const byGuard = new Map<string, typeof shifts>();
+  for (const s of shifts) if (s.guardId) { const l = byGuard.get(s.guardId); if (l) l.push(s); else byGuard.set(s.guardId, [s]); }
   for (const g of guards) {
-    const mine = shifts.filter((s) => s.guardId === g.id);
+    const mine = byGuard.get(g.id) ?? [];
     const rate = g.payRate ? Number(g.payRate) : 0;
     if (!mine.length || !rate) continue;
     const lines = calculatePay(
@@ -58,7 +62,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
   }
 
   const hours = (s: { startAt: Date; endAt: Date; breakMins: number }) => Math.max(0, (s.endAt.getTime() - s.startAt.getTime()) / H - s.breakMins / 60);
-  const dayOf = (d: Date) => formatInTimeZone(d, tz, "yyyy-MM-dd");
+  const dayOf = (d: Date) => wallDate(d, tz);
   const out = shifts.map((s, i) => {
     const site = siteBy.get(s.siteId);
     const h = hours(s);
@@ -84,6 +88,8 @@ export async function scheduleFor(companyId: string, rosterId: string) {
   const totalCost = r2(out.reduce((n, s) => n + (s.cost ?? 0), 0));
   const revenue = r2(out.filter((s) => s.guardId).reduce((n, s) => n + (s.revenue ?? 0), 0));
 
+  const usedSites = new Set(shifts.map((x) => x.siteId));
+
   // Who can't work which day: approved leave, pending leave, unavailability.
   const away: Record<string, Record<string, "LEAVE" | "LEAVE_PENDING" | "UNAVAILABLE" | "PARTIAL">> = {};
   const mark = (g: string, d: string, v: "LEAVE" | "LEAVE_PENDING" | "UNAVAILABLE" | "PARTIAL") => {
@@ -95,7 +101,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
   for (const a of availability) {
     if (a.kind !== "UNAVAILABLE") continue;
     for (const d of days) {
-      const dow = toZonedTime(new Date(`${d}T12:00:00Z`), "UTC").getUTCDay();
+      const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
       if (a.date ? a.date.toISOString().slice(0, 10) === d : a.dayOfWeek === dow) mark(a.guardId, d, a.startTime ? "PARTIAL" : "UNAVAILABLE");
     }
   }
@@ -105,7 +111,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
     tz,
     days,
     employees: guards.map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`, employmentType: g.employmentType, payRate: g.payRate ? Number(g.payRate) : null, maxWeeklyHours: g.maxWeeklyHours })),
-    sites: sites.filter((s) => s.active || shifts.some((x) => x.siteId === s.id)).map((s, i) => ({ id: s.id, name: s.name, colour: i % 8, billRate: s.billRate ? Number(s.billRate) : null })),
+    sites: sites.filter((s) => s.active || usedSites.has(s.id)).map((s, i) => ({ id: s.id, name: s.name, colour: i % 8, billRate: s.billRate ? Number(s.billRate) : null })),
     shifts: out,
     subcontractors: subs,
     perEmployee,

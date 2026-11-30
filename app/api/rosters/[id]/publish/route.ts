@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
-import { dispatchRosterSms } from "@/lib/sms/dispatch";
+import { queueRosterSms } from "@/lib/sms/dispatch";
 import { checkShifts } from "@/lib/server/conflicts";
 import { logChanges } from "@/lib/server/shift-history";
 import { actorName } from "@/lib/server/crud";
+import { withLogging } from "@/lib/log";
 
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+async function post(_req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
 
@@ -70,16 +71,20 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
   });
   await logChanges(auth.companyId, actorName(auth), [{ rosterId: roster.id, action: "PUBLISH", summary: `Published ${dispatchable.length} shift${dispatchable.length === 1 ? "" : "s"}` }]);
 
-  // "Publish all" sends only to shifts that have not been sent yet.
-  const dispatched = await dispatchRosterSms(params.id, { onlyUnpublished: true });
-  const sent = dispatched.filter((d) => d.ok).length;
-  const failed = dispatched.filter((d) => !d.ok);
+  // "Publish all" sends only to shifts that have not been sent yet. The
+  // texts are queued (one job per employee) and go out in the background;
+  // each shift is marked sent once its text has gone, and failures are
+  // retried and show in the SMS log.
+  const queued = await queueRosterSms(params.id, auth.companyId, { onlyUnpublished: true });
 
   return NextResponse.json({
     ok: true,
-    sent,
-    failedCount: failed.length,
-    failed,
-    dispatched,
+    sent: queued,
+    queued,
+    failedCount: 0,
+    failed: [],
   });
 }
+
+// Request id on the response and in the logs; unexpected errors logged and reported (lib/log.ts).
+export const POST = withLogging("/api/rosters/[id]/publish", post);

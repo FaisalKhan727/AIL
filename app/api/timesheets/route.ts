@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { todayIn } from "@/lib/date";
-import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { periodFor } from "@/lib/payroll";
-import { actualTimes, getPaySettings, periodBounds, priorShiftEnds, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
+import { Prisma } from "@prisma/client";
+import { actualTimes, getPaySettings, loadTimesheetRows, periodBounds, priorShiftEnds, serialiseTimesheet } from "@/lib/server/payroll";
+import { sqlTime } from "@/lib/server/shift-rows";
+import { withLogging } from "@/lib/log";
 
 // Timesheets for one pay period: every assigned shift in the period that has
 // started, with worked times, flags and approval state.
-export async function GET(req: Request) {
+async function get(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const settings = await getPaySettings(auth.companyId);
@@ -20,16 +22,9 @@ export async function GET(req: Request) {
   const { from, to } = periodBounds(start, end, settings.tz);
   const now = new Date();
 
-  const shifts = await prisma.shift.findMany({
-    where: {
-      roster: { companyId: auth.companyId },
-      guardId: { not: null },
-      status: { in: ["CONFIRMED", "WORKED"] },
-      startAt: { gte: from, lt: to, lte: now },
-    },
-    include: timesheetInclude,
-    orderBy: [{ startAt: "asc" }],
-  });
+  // Every assigned, confirmed or worked shift in the period that has started.
+  const until = to < now ? to : new Date(now.getTime() + 1);
+  const shifts = await loadTimesheetRows(Prisma.sql`s."companyId" = ${auth.companyId} AND s."guardId" IS NOT NULL AND s.status IN ('CONFIRMED', 'WORKED') AND s."startAt" >= ${sqlTime(from)} AND s."startAt" < ${sqlTime(until)}`);
   // Time off before each shift, for the short-break check: the guard's
   // previous shift in this list, or the last one before the period.
   const firstStart = new Map<string, Date>();
@@ -52,3 +47,6 @@ export async function GET(req: Request) {
     timesheets,
   });
 }
+
+// Request id on the response and in the logs; unexpected errors logged and reported (lib/log.ts).
+export const GET = withLogging("/api/timesheets", get);

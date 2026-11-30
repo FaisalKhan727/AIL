@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireParticipant, type Principal } from "@/lib/messaging/principal";
 import { changesFor, currentSeq, syncMemberships } from "@/lib/messaging/server";
 import { parseCursor } from "@/lib/messaging/rules";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -101,7 +102,7 @@ export async function GET(req: Request) {
         }
         send(`event: reconnect\ndata: ${JSON.stringify({ cursor })}\n\n`);
       } catch (e) {
-        console.error("[messaging] stream:", e instanceof Error ? e.message : e);
+        log.warn("messaging.stream", { err: e });
       } finally {
         req.signal.removeEventListener("abort", end);
         end();

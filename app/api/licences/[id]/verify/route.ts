@@ -5,6 +5,7 @@ import { jsonError, requireAdmin } from "@/lib/api";
 import { licenceType } from "@/lib/licences";
 import { getSmsAdapter } from "@/lib/sms";
 import { licenceInclude, logEvent, serialiseLicence, syncLegacyGuardFields } from "@/lib/server/licences";
+import { log } from "@/lib/log";
 
 const schema = z
   .object({
@@ -57,7 +58,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       );
       smsSent = true;
     } catch (e) {
-      console.error("[licence verify] SMS failed:", e instanceof Error ? e.message : e);
+      log.warn("licence_verify.sms_failed", { err: e });
     }
   }
 

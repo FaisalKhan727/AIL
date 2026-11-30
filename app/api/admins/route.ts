@@ -3,6 +3,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { log } from "@/lib/log";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "create failed";
     if (msg.includes("Unique")) return jsonError("An admin with that email already exists.", 409);
-    console.error("[admins] create failed", e);
+    log.error("admins.create_failed", { err: e });
     return jsonError("The admin couldn't be created.", 500);
   }
 }

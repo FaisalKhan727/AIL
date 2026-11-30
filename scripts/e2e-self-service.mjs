@@ -43,6 +43,20 @@ const dow = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
 
 async function json(res) { try { return await res.json(); } catch { return null; } }
 
+// Texts such as shift offers are sent by background jobs (lib/jobs.ts). The
+// server normally runs them straight away; this waits for the company's
+// queue to empty, nudging the job endpoint in case inline running is off.
+async function drainJobs(timeoutMs = 15_000) {
+  const env = (() => { try { return fs.readFileSync(new URL("../.env", import.meta.url), "utf8"); } catch { return ""; } })();
+  const secret = process.env.CRON_SECRET || /^CRON_SECRET="?([^"\n]*)"?/m.exec(env)?.[1];
+  for (let t = Date.now(), nudged = false; Date.now() - t < timeoutMs;) {
+    const pending = await prisma.job.count({ where: { companyId: COMPANY, status: { in: ["QUEUED", "RUNNING"] }, runAt: { lte: new Date() } } });
+    if (!pending) return;
+    if (!nudged && secret) { nudged = true; await fetch(`${BASE}/api/cron/jobs`, { method: "POST", headers: { authorization: `Bearer ${secret}` } }).catch(() => {}); }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
 async function csrf(ctx) { return (await json(await ctx.request.get(`${BASE}/api/auth/csrf`))).csrfToken; }
 
 async function signInAdmin(ctx) {
@@ -178,6 +192,7 @@ async function main() {
   check("candidates returns our three employees with warnings and week hours", ours.length === 3 && ours.every((c) => Array.isArray(c.warnings) && typeof c.weekHours === "number"));
   const offer = await json(await post(admin, `/api/shifts/${open2.id}/offer`, { guardIds: created.guards }));
   check("offer texts every eligible employee", offer.offered === 3 && Array.isArray(offer.ineligible), JSON.stringify(offer));
+  await drainJobs();
   const texted = await prisma.smsLog.count({ where: { guardId: { in: created.guards }, body: { startsWith: `Open shift: ${site.name}` } } });
   check("offer SMS logged for each", texted === 3);
 

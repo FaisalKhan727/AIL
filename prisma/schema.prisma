@@ -247,6 +247,9 @@ model Shift {
   @@index([companyId, startAt])
   @@index([guardId, startAt])
   @@index([invoiceId])
+  // Scale: "on now" overlap queries (endAt > now) and timesheet queues.
+  @@index([companyId, endAt])
+  @@index([companyId, tsStatus, startAt])
 }
 
 model SmsLog {
@@ -268,6 +271,8 @@ model SmsLog {
   @@index([guardId])
   @@index([direction])
   @@index([receivedAt])
+  @@index([shiftId])
+  @@index([guardId, receivedAt])
 }
 
 // ---- Messaging and mobile
@@ -438,6 +443,45 @@ model Setting {
 
   @@id([companyId, key])
 }
+
+// ---- Operations: jobs
+// Background work kept off the request path (bulk SMS, push fan-out),
+// claimed by workers with SELECT … FOR UPDATE SKIP LOCKED (lib/jobs.ts) and
+// retried with exponential backoff. No foreign keys: a job outlives what it
+// was about, and companyId is null for platform jobs.
+model Job {
+  id          String    @id @default(cuid())
+  companyId   String?
+  kind        String // e.g. sms.send, sms.roster, push.send
+  payload     Json      @default("{}")
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  status      String    @default("QUEUED") // QUEUED | RUNNING | DONE | FAILED
+  lockedAt    DateTime?
+  lockedBy    String?
+  lastError   String?
+  // Jobs with the same key aren't queued twice while one is waiting or running.
+  dedupeKey   String?
+  createdAt   DateTime  @default(now())
+  doneAt      DateTime?
+
+  @@index([status, runAt])
+  @@index([companyId, createdAt])
+  @@index([dedupeKey, status])
+}
+
+// The last run of each scheduled task, for /api/health.
+model CronRun {
+  name       String    @id // attendance, licence-alerts, labour-hire, jobs
+  startedAt  DateTime
+  finishedAt DateTime?
+  ok         Boolean   @default(true)
+  ms         Int?
+  error      String?
+  detail     Json?
+}
+// ---- end operations
 
 // One row per credential a guard holds (security licence, first aid, RSA…).
 // The legacy Guard.licenceNumber / licenceExpiry columns are kept in sync with
@@ -623,6 +667,7 @@ model Incident {
 
   @@unique([companyId, ref])
   @@index([companyId, status])
+  @@index([companyId, occurredAt])
 }
 
 model IncidentUpdate {

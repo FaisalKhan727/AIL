@@ -39,7 +39,8 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
     problem("Twilio is not configured (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER): rosters and guard sign-in codes can't be sent");
 
   if (prod) {
-    if (!env.CRON_SECRET) warnings.push("CRON_SECRET is not set: the daily licence reminder job is disabled");
+    if (!env.CRON_SECRET) warnings.push("CRON_SECRET is not set: scheduled tasks (licence reminders, attendance alerts) and the background job runner are disabled; queued texts only go out from this server process");
+    if (env.SENTRY_DSN && !/^https?:\/\/[^@\s]+@[^/\s]+\/.+/.test(env.SENTRY_DSN)) warnings.push("SENTRY_DSN doesn't look like a Sentry DSN (https://<key>@<host>/<project>): errors won't be reported");
     if (!env.INTEGRATIONS_KEY) warnings.push("INTEGRATIONS_KEY is not set: Xero tokens are encrypted with NEXTAUTH_SECRET, so rotating that secret means reconnecting Xero");
     if (Boolean(env.XERO_CLIENT_ID) !== Boolean(env.XERO_CLIENT_SECRET)) warnings.push("Set both XERO_CLIENT_ID and XERO_CLIENT_SECRET, or neither");
   }

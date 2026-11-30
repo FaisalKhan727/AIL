@@ -23,7 +23,7 @@ export async function GET() {
   const now = new Date();
   const weekStart = startOfWeekMon(now, tz);
   const weekEnd = endOfWeekSun(now, tz);
-  const rosterScope = { roster: { companyId } };
+  const rosterScope = { companyId };
   // Counts for the navigation badges (the Overview page has its own endpoint).
   const security = await moduleOn(companyId, "security");
   const [shiftsThisWeek, pendingCount, rejectedCount, activeGuards, licences, activeAlarms, openIncidents, activePatrols] = await Promise.all([
@@ -41,7 +41,7 @@ export async function GET() {
   ]);
   const [timesheetsToApprove, requestsPending] = await Promise.all([
     prisma.shift.count({
-      where: { roster: { companyId }, guardId: { not: null }, status: { in: ["CONFIRMED", "WORKED"] }, tsStatus: { not: "APPROVED" }, payRunId: null, startAt: { lte: now } },
+      where: { companyId, guardId: { not: null }, status: { in: ["CONFIRMED", "WORKED"] }, tsStatus: { not: "APPROVED" }, payRunId: null, startAt: { lte: now } },
     }),
     requestsPendingCount(companyId),
   ]);

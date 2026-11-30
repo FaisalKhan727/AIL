@@ -10,34 +10,49 @@ import {
   serialiseLicence,
   syncLegacyGuardFields,
 } from "@/lib/server/licences";
-import { guardCompliance } from "@/lib/licences";
+import { guardCompliance, licenceStatus } from "@/lib/licences";
+import { pageArgs, pageOf, pageParams } from "@/lib/pagination";
 
-export async function GET() {
+// Without limit/cursor: every licence (the compliance page filters them in
+// the browser), up to UNPAGED_MAX. With them: a page of licences in the same
+// order plus `nextCursor`; stats and per-employee levels always cover
+// everyone.
+const UNPAGED_MAX = 50_000;
+
+export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  let page;
+  try { page = pageParams(new URL(req.url), { defaultLimit: 200, max: 1000, unpaged: UNPAGED_MAX }); } catch { return jsonError("Invalid cursor", 400); }
 
-  const [rows, guards] = await Promise.all([
+  const where = { companyId: auth.companyId };
+  const [rows, guards, all] = await Promise.all([
     prisma.licence.findMany({
-      where: { companyId: auth.companyId },
+      where,
       include: licenceInclude,
-      orderBy: [{ expiryDate: "asc" }, { createdAt: "desc" }],
+      orderBy: [{ expiryDate: "asc" }, { createdAt: "desc" }, { id: "asc" }],
+      ...pageArgs(page),
     }),
     prisma.guard.findMany({
       where: { companyId: auth.companyId, active: true },
       select: { id: true, firstName: true, lastName: true },
       orderBy: { lastName: "asc" },
     }),
+    // What the stats need, for everyone (only when a page was asked for).
+    page.paged ? prisma.licence.findMany({ where, select: { guardId: true, type: true, expiryDate: true, verification: true, guard: { select: { active: true } } } }) : null,
   ]);
+  const { items, nextCursor } = pageOf(rows, page);
 
   const now = new Date();
-  const licences = rows.map((l) => serialiseLicence(l, now));
+  const licences = items.map((l) => serialiseLicence(l, now));
   // Stats describe the working roster, so licences of deactivated guards are
   // listed but not counted.
-  const active = licences.filter((l) => l.guardActive);
+  const statusRows = all ? all.map((l) => ({ guardActive: l.guard.active, status: licenceStatus(l, now) })) : licences;
+  const active = statusRows.filter((l) => l.guardActive);
   const count = (s: string) => active.filter((l) => l.status === s).length;
 
-  const byGuard = new Map<string, typeof rows>();
-  for (const l of rows) byGuard.set(l.guardId, [...(byGuard.get(l.guardId) ?? []), l]);
+  const byGuard = new Map<string, { type: string; expiryDate: Date | null; verification: string }[]>();
+  for (const l of all ?? rows) { const x = byGuard.get(l.guardId); if (x) x.push(l); else byGuard.set(l.guardId, [l]); }
   const guardLevels = guards.map((g) => ({
     id: g.id,
     name: `${g.firstName} ${g.lastName}`,
@@ -47,6 +62,7 @@ export async function GET() {
 
   return NextResponse.json({
     licences,
+    ...(page.paged ? { nextCursor } : {}),
     guards: guardLevels,
     stats: {
       total: active.length,

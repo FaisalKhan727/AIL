@@ -23,7 +23,7 @@ export async function GET() {
     const [shifts, openIncidents, alarms, openRequests] = await Promise.all([
       prisma.shift.findMany({
         where: {
-          roster: { companyId: auth.companyId },
+          companyId: auth.companyId,
           siteId: { in: ids },
           status: { notIn: NOT_DELIVERABLE },
           startAt: { lt: weekEnd },

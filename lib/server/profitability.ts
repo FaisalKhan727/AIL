@@ -14,7 +14,9 @@
 // anything else is "estimated" at the rostered times. Everything is loaded
 // in a handful of batched queries, so a month of ~10k shifts is fine.
 
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { byIds, shiftRows, sqlTime } from "@/lib/server/shift-rows";
 import { calculatePay, weekKey } from "@/lib/payroll";
 import { priceShift } from "@/lib/billing";
 import { groupByVersion } from "@/lib/payroll-versions";
@@ -57,16 +59,16 @@ export async function shiftEconomics(companyId: string, start: string, end: stri
   // Weekly overtime depends on earlier hours in the same Monday–Sunday week.
   const ctxFrom = periodBounds(weekKey(start), start, tz).from;
 
-  const shifts = await prisma.shift.findMany({
-    where: { roster: { companyId }, status: { notIn: NOT_WORKED }, startAt: { gte: ctxFrom, lt: to } },
-    select: {
-      id: true, guardId: true, siteId: true, startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true, breakMins: true,
-      allowanceClaims: true, shortBreakWaived: true, tsStatus: true, invoiceId: true,
-      guard: { select: { firstName: true, lastName: true, employmentType: true, payRate: true, permanentNight: true, allowances: true } },
-      site: { select: { name: true, clientId: true, state: true, allowances: true, client: { select: { name: true } }, ...rateSelect } },
-    },
-    orderBy: { startAt: "asc" },
-  });
+  // Plain rows, then the employees and locations they refer to (lib/server/shift-rows.ts).
+  const shiftData = await shiftRows(
+    ["id", "guardId", "siteId", "startAt", "endAt", "workedStart", "workedEnd", "clockOutAt", "breakMins", "allowanceClaims", "shortBreakWaived", "tsStatus", "invoiceId"] as const,
+    Prisma.sql`s."companyId" = ${companyId} AND s.status <> ALL(${NOT_WORKED}::text[]) AND s."startAt" >= ${sqlTime(ctxFrom)} AND s."startAt" < ${sqlTime(to)}`,
+  );
+  const [guardBy, siteBy] = await Promise.all([
+    byIds(shiftData.map((s) => s.guardId), (ids) => prisma.guard.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true, employmentType: true, payRate: true, permanentNight: true, allowances: true } })),
+    byIds(shiftData.map((s) => s.siteId), (ids) => prisma.site.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, clientId: true, state: true, allowances: true, client: { select: { name: true } }, ...rateSelect } })),
+  ]);
+  const shifts = shiftData.map((s) => ({ ...s, guard: s.guardId ? guardBy.get(s.guardId) ?? null : null, site: siteBy.get(s.siteId)! }));
 
   // Times used for each shift (see the header).
   const timesOf = (s: (typeof shifts)[number]) => (s.tsStatus === "APPROVED" ? actualTimes(s) : { start: s.startAt, end: s.endAt });
@@ -207,7 +209,7 @@ export async function actuals(companyId: string, start: string, end: string, kno
   const missing = Array.from(new Set([...invLines, ...payLines].map((l) => l.shiftId).filter((id): id is string => !!id && !knownShiftSite.has(id))));
   const shiftSite = new Map(knownShiftSite);
   if (missing.length) {
-    for (const x of await prisma.shift.findMany({ where: { id: { in: missing }, roster: { companyId } }, select: { id: true, siteId: true } })) shiftSite.set(x.id, x.siteId);
+    for (const x of await prisma.shift.findMany({ where: { id: { in: missing }, companyId }, select: { id: true, siteId: true } })) shiftSite.set(x.id, x.siteId);
   }
   const sites = await prisma.site.findMany({ where: { companyId }, select: { id: true, name: true, clientId: true } });
   const siteClient = new Map(sites.map((x) => [x.id, x.clientId]));

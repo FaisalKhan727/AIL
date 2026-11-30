@@ -14,3 +14,16 @@ export async function api<T = unknown>(url: string, init?: RequestInit): Promise
   }
   return res.json() as Promise<T>;
 }
+
+/** One page of a paginated array endpoint (lib/pagination.ts): the rows, the next page's cursor and the total, when sent. */
+export async function apiPage<T = unknown>(url: string, cursor?: string | null): Promise<{ items: T[]; nextCursor: string | null; total: number | null }> {
+  const u = cursor ? `${url}${url.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : url;
+  const res = await fetch(u, { headers: { "content-type": "application/json" } });
+  if (!res.ok) {
+    let payload: unknown = null;
+    try { payload = await res.json(); } catch { /* ignore */ }
+    throw new Error(typeof payload === "object" && payload && typeof (payload as { error?: unknown }).error === "string" ? (payload as { error: string }).error : `Request failed (${res.status})`);
+  }
+  const total = res.headers.get("x-total-count");
+  return { items: (await res.json()) as T[], nextCursor: res.headers.get("x-next-cursor"), total: total === null ? null : Number(total) };
+}

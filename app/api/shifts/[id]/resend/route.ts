@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { resendShiftSms } from "@/lib/sms/dispatch";
+import { log } from "@/lib/log";
 
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
@@ -14,7 +15,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     const r = await resendShiftSms(params.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e: unknown) {
-    console.error("[resend]", e);
+    log.error("resend", { err: e });
     return jsonError("The texts couldn't be sent. Check the SMS settings and try again.", 500);
   }
 }
