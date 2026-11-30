@@ -315,6 +315,29 @@ function inNight(localMinutes: number, startM: number, endM: number): boolean {
  * local hour and half hour in every Australian time zone), merge neighbours
  * with the same local date and class, then classify each.
  */
+/**
+ * Holiday keys: "yyyy-mm-dd" (everywhere), "yyyy-mm-dd@VIC" (one state), each
+ * optionally followed by ">HH:mm" for a part-day holiday starting then.
+ * Returns the minute of the day the holiday starts (0 = all day) or null.
+ */
+const holidayIndex = new WeakMap<Set<string>, Map<string, number>>();
+function holidayFrom(holidays: Set<string>, date: string, state: string | null | undefined): number | null {
+  let idx = holidayIndex.get(holidays);
+  if (!idx) {
+    idx = new Map();
+    for (const k of Array.from(holidays)) {
+      const [key, from] = k.split(">");
+      const m = from ? hhmm(from) : 0;
+      idx.set(key, Math.min(idx.get(key) ?? m, m));
+    }
+    holidayIndex.set(holidays, idx);
+  }
+  const a = idx.get(date);
+  const b = state ? idx.get(`${date}@${state}`) : undefined;
+  if (a === undefined && b === undefined) return null;
+  return Math.min(a ?? 1440, b ?? 1440);
+}
+
 function pieces(shift: TimesheetShift, rules: PayRules, holidays: Set<string>, tz: string): Piece[] {
   const out: Piece[] = [];
   const startMs = shift.start.getTime();
@@ -330,7 +353,8 @@ function pieces(shift: TimesheetShift, rules: PayRules, holidays: Set<string>, t
     const date = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`;
     const dow = local.getDay();
     const lm = local.getHours() * 60 + local.getMinutes();
-    const base: Piece["base"] = holidays.has(date) || (shift.state ? holidays.has(`${date}@${shift.state}`) : false)
+    const hFrom = holidayFrom(holidays, date, shift.state);
+    const base: Piece["base"] = hFrom !== null && lm >= hFrom
       ? "PUBLIC_HOLIDAY"
       : dow === 0
         ? "SUNDAY"

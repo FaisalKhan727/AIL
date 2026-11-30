@@ -37,8 +37,9 @@ export async function getPaySettings(companyId: string): Promise<PaySettings> {
 
 export async function holidaySet(companyId: string): Promise<Set<string>> {
   // "yyyy-mm-dd" for holidays everywhere, "yyyy-mm-dd@VIC" for state-only ones.
-  const rows = await prisma.publicHoliday.findMany({ where: { companyId }, select: { date: true, state: true } });
-  return new Set(rows.map((h) => (h.state === "ALL" ? h.date.toISOString().slice(0, 10) : `${h.date.toISOString().slice(0, 10)}@${h.state}`)));
+  // A trailing ">HH:mm" marks a part-day holiday (e.g. Christmas Eve from 7pm).
+  const rows = await prisma.publicHoliday.findMany({ where: { companyId }, select: { date: true, state: true, fromTime: true } });
+  return new Set(rows.map((h) => `${h.date.toISOString().slice(0, 10)}${h.state === "ALL" ? "" : `@${h.state}`}${h.fromTime ? `>${h.fromTime}` : ""}`));
 }
 
 /** UTC instants bounding the local calendar dates [start, end] in tz. */

@@ -3,53 +3,66 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { AU_STATES } from "@/lib/payroll";
-
-// Victorian public holidays from business.vic.gov.au (2026 and 2027 lists).
-// 2027 AFL Grand Final Friday is not announced yet, so it's left out; add it
-// when the state gazettes it. Other states are entered from their official
-// lists (we don't ship dates we haven't checked against the source).
-const VIC_HOLIDAYS: [string, string][] = [
-  ["2026-01-01", "New Year's Day"], ["2026-01-26", "Australia Day"], ["2026-03-09", "Labour Day"],
-  ["2026-04-03", "Good Friday"], ["2026-04-04", "Easter Saturday"], ["2026-04-05", "Easter Sunday"], ["2026-04-06", "Easter Monday"],
-  ["2026-04-25", "ANZAC Day"], ["2026-06-08", "King's Birthday"], ["2026-09-25", "Friday before the AFL Grand Final"],
-  ["2026-11-03", "Melbourne Cup"], ["2026-12-25", "Christmas Day"], ["2026-12-26", "Boxing Day"], ["2026-12-28", "Boxing Day (additional day)"],
-  ["2027-01-01", "New Year's Day"], ["2027-01-26", "Australia Day"], ["2027-03-08", "Labour Day"],
-  ["2027-03-26", "Good Friday"], ["2027-03-27", "Easter Saturday"], ["2027-03-28", "Easter Sunday"], ["2027-03-29", "Easter Monday"],
-  ["2027-04-25", "ANZAC Day"], ["2027-06-14", "King's Birthday"], ["2027-11-02", "Melbourne Cup"],
-  ["2027-12-25", "Christmas Day"], ["2027-12-27", "Christmas Day (additional day)"], ["2027-12-26", "Boxing Day"], ["2027-12-28", "Boxing Day (additional day)"],
-];
+import { AU_HOLIDAYS } from "@/lib/holidays-au";
+import { getPaySettings } from "@/lib/server/payroll";
 
 export async function GET() {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  const rows = await prisma.publicHoliday.findMany({ where: { companyId: auth.companyId }, orderBy: { date: "asc" } });
-  return NextResponse.json(rows.map((h) => ({ id: h.id, date: h.date.toISOString().slice(0, 10), name: h.name, state: h.state })));
+  const [rows, sites, settings] = await Promise.all([
+    prisma.publicHoliday.findMany({ where: { companyId: auth.companyId }, orderBy: [{ date: "asc" }, { state: "asc" }] }),
+    prisma.site.findMany({ where: { companyId: auth.companyId, active: true }, select: { state: true } }),
+    getPaySettings(auth.companyId),
+  ]);
+  // States the company works in: its locations' states, or its home state.
+  const used = Array.from(new Set(sites.map((s) => s.state ?? settings.homeState)));
+  return NextResponse.json({
+    holidays: rows.map((h) => ({ id: h.id, date: h.date.toISOString().slice(0, 10), name: h.name, state: h.state, fromTime: h.fromTime })),
+    statesInUse: used.length ? used : [settings.homeState],
+    homeState: settings.homeState,
+  });
 }
 
+const stateEnum = z.enum(AU_STATES);
 const schema = z.union([
-  z.object({ preset: z.literal("VIC") }),
-  z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), name: z.string().trim().min(2).max(80), state: z.enum(["ALL", ...AU_STATES]).default("ALL") }),
+  z.object({ preset: z.union([stateEnum, z.literal("IN_USE")]) }),
+  z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    name: z.string().trim().min(2).max(80),
+    state: z.enum(["ALL", ...AU_STATES]).default("ALL"),
+    fromTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 19:00").nullish(),
+  }),
 ]);
 
+/** Add a state's official holidays (or every state the company works in), or one holiday. */
 export async function POST(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return jsonError("Give a date and a name.", 400);
-  // The VIC list is tagged VIC so it only applies to Victorian locations, or to
-  // every location when none has a state set (single-state companies).
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "Give a date and a name.", 400);
   const d = parsed.data;
-  const list: [string, string, string][] = "preset" in d ? VIC_HOLIDAYS.map(([a, b]) => [a, b, "VIC"]) : [[d.date, d.name, d.state]];
-  let added = 0;
-  for (const [date, name, state] of list) {
-    const r = await prisma.publicHoliday.upsert({
-      where: { companyId_date_state: { companyId: auth.companyId, date: new Date(`${date}T00:00:00.000Z`), state } },
-      update: {},
-      create: { companyId: auth.companyId, date: new Date(`${date}T00:00:00.000Z`), name, state },
-    });
-    if (r) added++;
+  let list: { date: string; name: string; state: string; fromTime: string | null }[];
+  if ("preset" in d) {
+    let states: string[] = [d.preset];
+    if (d.preset === "IN_USE") {
+      const { homeState } = await getPaySettings(auth.companyId);
+      const sites = await prisma.site.findMany({ where: { companyId: auth.companyId, active: true }, select: { state: true } });
+      states = Array.from(new Set(sites.map((s) => s.state ?? homeState)));
+      if (!states.length) states = [homeState];
+    }
+    list = states.flatMap((st) => AU_HOLIDAYS[st as (typeof AU_STATES)[number]].map((h) => ({ date: h.date, name: h.name, state: st, fromTime: h.from ?? null })));
+  } else {
+    list = [{ date: d.date, name: d.name, state: d.state, fromTime: d.fromTime ?? null }];
   }
-  return NextResponse.json({ ok: true, added }, { status: 201 });
+  const existing = new Set((await prisma.publicHoliday.findMany({ where: { companyId: auth.companyId }, select: { date: true, state: true } })).map((h) => `${h.date.toISOString().slice(0, 10)}|${h.state}`));
+  const fresh = list.filter((h) => !existing.has(`${h.date}|${h.state}`));
+  if (fresh.length) {
+    await prisma.publicHoliday.createMany({
+      data: fresh.map((h) => ({ companyId: auth.companyId, date: new Date(`${h.date}T00:00:00.000Z`), name: h.name, state: h.state, fromTime: h.fromTime })),
+      skipDuplicates: true,
+    });
+  }
+  return NextResponse.json({ ok: true, added: fresh.length, skipped: list.length - fresh.length }, { status: 201 });
 }
 
 export async function DELETE(req: Request) {

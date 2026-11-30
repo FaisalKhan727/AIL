@@ -866,6 +866,9 @@ model PublicHoliday {
   // (VIC, NSW, QLD, SA, WA, TAS, ACT, NT): it then applies only to shifts at
   // locations in that state.
   state     String   @default("ALL")
+  // Part-day holidays (e.g. Christmas Eve 7pm to midnight in SA and NT): the
+  // local time the holiday starts. Null = the whole day.
+  fromTime  String?
 
   @@unique([companyId, date, state])
 }

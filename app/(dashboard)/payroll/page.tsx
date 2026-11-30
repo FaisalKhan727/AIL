@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
+import { NOTES as HOLIDAY_NOTES } from "@/lib/holidays-au";
 import { money } from "@/lib/ops";
 import { ALLOWANCE_UNITS, AU_STATES, CATEGORY_LABEL, periodFor, RATE_CATEGORIES, shiftPeriod, UNIT_LABEL, type AllowanceRule, type PayRules, type RateTable } from "@/lib/payroll";
 import { DataTable, Panel, Pill, Tabs, useAct, type Col } from "@/components/ops/kit";
@@ -22,7 +23,8 @@ interface RunRow {
   shiftCount: number; people: unknown[]; totals: { hours: number; gross: number; super: number }; exportedTo: string | null; exportedAt: string | null;
 }
 interface Settings { rules: PayRules; frequency: "WEEKLY" | "FORTNIGHTLY"; anchor: string; tz: string; defaults: PayRules }
-interface Holiday { id: string; date: string; name: string; state: string }
+interface Holiday { id: string; date: string; name: string; state: string; fromTime: string | null }
+interface HolidayResp { holidays: Holiday[]; statesInUse: string[]; homeState: string }
 interface Versions { currentId: string | null; owners: number; versions: { id: string; name: string; effectiveFrom: string; status: string; source: string | null; notes: string | null; createdBy: string; approvedBy: string | null; approvedAt: string | null; rules: PayRules }[] }
 
 const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
@@ -322,33 +324,61 @@ function AllowancesPanel({ list, defaults, owner, onChange }: { list: AllowanceR
 function Holidays() {
   const qc = useQueryClient();
   const act = useAct();
-  const { data: list = [] } = useQuery<Holiday[]>({ queryKey: ["holidays"], queryFn: () => api(`/api/payroll/holidays`) });
+  const { data } = useQuery<HolidayResp>({ queryKey: ["holidays"], queryFn: () => api(`/api/payroll/holidays`) });
+  const list = data?.holidays ?? [];
+  const [preset, setPreset] = React.useState<string>("IN_USE");
+  const [fromTime, setFromTime] = React.useState("");
+  const [only, setOnly] = React.useState("");
   const [date, setDate] = React.useState("");
   const [name, setName] = React.useState("");
   const [state, setState] = React.useState("ALL");
   const refresh = () => qc.invalidateQueries({ queryKey: ["holidays"] });
   const year = new Date().getFullYear().toString();
-  const shown = list.filter((h) => h.date >= `${year}-01-01`);
+  const shown = list.filter((h) => h.date >= `${year}-01-01` && (!only || h.state === only || h.state === "ALL"));
+  const addPreset = async () => {
+    let r: { added: number; skipped: number } | null = null;
+    if (await act(async () => { r = await api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ preset }) }); }, "Holidays added")) refresh();
+    return r;
+  };
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="space-y-2">
+      <div className="flex items-center gap-2 text-[13px]">
+        <Label htmlFor="hfilter" className="text-muted-foreground">Show</Label>
+        <select id="hfilter" className="h-8 rounded-md border bg-background px-2 text-[13px]" value={only} onChange={(e) => setOnly(e.target.value)}>
+          <option value="">All states</option>
+          {AU_STATES.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        <span className="text-muted-foreground">{shown.length} holiday{shown.length === 1 ? "" : "s"}</span>
+      </div>
       <DataTable
         cols={[
           { h: "Date", c: (h) => <span className="num">{dmy(h.date)}</span> },
           { h: "Day", c: (h) => new Date(`${h.date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "long", timeZone: "UTC" }) },
-          { h: "Holiday", c: (h) => h.name },
+          { h: "Holiday", c: (h) => <>{h.name}{h.fromTime && <span className="ml-1.5 text-[12px] text-muted-foreground">from {h.fromTime}</span>}</> },
           { h: "Applies to", c: (h) => (h.state === "ALL" ? <span className="text-muted-foreground">All locations</span> : <Pill tone="grey">{h.state}</Pill>) },
           { h: "", className: "text-right", c: (h) => <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label={`Remove ${h.name}`} onClick={async () => { if (await act(() => api(`/api/payroll/holidays?id=${h.id}`, { method: "DELETE" }), "Holiday removed")) refresh(); }}><Trash2 className="h-3.5 w-3.5" /></Button> },
         ]}
         rows={shown}
         empty="No public holidays set. Hours on a public holiday are paid at the normal day rate until you add them."
       />
+      </div>
       <div className="space-y-4">
-        <Panel title="Add Victorian holidays">
-          <p className="text-sm text-muted-foreground">Adds the 2026 and 2027 Victorian public holidays, applied to locations in Victoria (and to locations with no state, when your home state in Settings is VIC). The 2027 Grand Final Friday isn&apos;t announced yet; add it when it is.</p>
-          <Button className="mt-3 w-full" variant="outline" onClick={async () => { if (await act(() => api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ preset: "VIC" }) }), "Victorian holidays added")) refresh(); }}>Add VIC 2026–27</Button>
+        <Panel title="Official holidays">
+          <p className="text-sm text-muted-foreground">Adds the 2026 and 2027 statewide public holidays from each state government&apos;s published list, including part-day holidays (Christmas Eve and New Year&apos;s Eve evenings in SA and NT, Christmas Eve evening in QLD). Regional show days and local holidays aren&apos;t included.</p>
+          <div className="mt-3 space-y-1">
+            <Label htmlFor="hp">Add for</Label>
+            <select id="hp" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={preset} onChange={(e) => setPreset(e.target.value)}>
+              <option value="IN_USE">States you work in ({data?.statesInUse.join(", ") ?? "…"})</option>
+              {AU_STATES.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+            {preset !== "IN_USE" && HOLIDAY_NOTES[preset as keyof typeof HOLIDAY_NOTES] && <p className="text-xs text-muted-foreground">{HOLIDAY_NOTES[preset as keyof typeof HOLIDAY_NOTES]}</p>}
+          </div>
+          <Button className="mt-3 w-full" variant="outline" onClick={addPreset}>Add 2026–27 holidays</Button>
+          <p className="mt-2 text-xs text-muted-foreground">Already-added dates are skipped. Each holiday only applies to locations in its state.</p>
         </Panel>
         <Panel title="Add a holiday">
-          <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ date, name, state }) }), "Holiday added")) { setDate(""); setName(""); refresh(); } }}>
+          <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ date, name, state, fromTime: fromTime || null }) }), "Holiday added")) { setDate(""); setName(""); setFromTime(""); refresh(); } }}>
             <div className="space-y-1"><Label htmlFor="hd">Date</Label><Input id="hd" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="hn">Name</Label><Input id="hn" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Local show day" /></div>
             <div className="space-y-1">
@@ -358,6 +388,11 @@ function Holidays() {
                 {AU_STATES.map((s) => <option key={s} value={s}>Locations in {s}</option>)}
               </select>
               <p className="text-xs text-muted-foreground">For other states, copy the dates from the state government&apos;s official public holiday list.</p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="hf">Starts at (part-day only)</Label>
+              <Input id="hf" type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Leave blank for the whole day.</p>
             </div>
             <Button type="submit" className="w-full">Add holiday</Button>
           </form>
