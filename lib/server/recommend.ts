@@ -8,6 +8,27 @@ const DAY = 86_400_000;
 
 export async function suggestForShifts(companyId: string, shifts: OpenShift[], opts: { alternatives?: number; exclude?: string[] } = {}) {
   if (!shifts.length) return { suggestions: [], unfilled: [] };
+  const { people, siteBy, checkRules } = await loadPeople(companyId, shifts, opts.exclude);
+  return recommend(shifts, people, siteBy, checkRules, { alternatives: opts.alternatives });
+}
+
+/**
+ * Rank each shift on its own (alternatives for one shift, not a plan for
+ * all of them), loading everyone's context once. Used for the cover list.
+ */
+export async function rankEach(companyId: string, items: { shift: OpenShift; exclude: string[] }[], alternatives = 4) {
+  if (!items.length) return new Map<string, ReturnType<typeof recommend>>();
+  const { people, siteBy, checkRules } = await loadPeople(companyId, items.map((i) => i.shift));
+  return new Map(items.map((i) => {
+    const ex = new Set(i.exclude);
+    // The shift itself may still be on the excluded person's roster; drop it from everyone's context.
+    const pool = people.filter((p) => !ex.has(p.ctx.id)).map((p) => ({ ...p, ctx: { ...p.ctx, shifts: p.ctx.shifts.filter((x) => x.id !== i.shift.id) } }));
+    return [i.shift.id, recommend([i.shift], pool, siteBy, checkRules, { alternatives })];
+  }));
+}
+
+async function loadPeople(companyId: string, shifts: OpenShift[], exclude?: string[]) {
+  const opts = { exclude };
   const guards = await prisma.guard.findMany({
     where: { companyId, active: true, ...(opts.exclude?.length ? { NOT: { id: { in: opts.exclude } } } : {}) },
     select: { id: true, payRate: true },
@@ -31,7 +52,7 @@ export async function suggestForShifts(companyId: string, shifts: OpenShift[], o
     const c = ctx.get(g.id);
     return c ? [{ ctx: c, payRate: g.payRate ? Number(g.payRate) : null, siteShifts: siteShifts.get(g.id) ?? {} }] : [];
   });
-  return recommend(shifts, people, siteBy, checkRules, { alternatives: opts.alternatives });
+  return { people, siteBy, checkRules };
 }
 
 /** Open shifts in a roster that the company fills itself (not subcontractor-allocated, not started). */

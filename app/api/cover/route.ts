@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api";
-import { coverSettings, rankCover } from "@/lib/server/replacement";
+import { coverSettings } from "@/lib/server/replacement";
+import { rankEach } from "@/lib/server/recommend";
 
 const DAY = 86_400_000;
 
@@ -35,10 +36,16 @@ export async function GET() {
   const people = await prisma.guard.findMany({ where: { companyId, id: { in: [...replacedIds, ...offerIds] } }, select: { id: true, firstName: true, lastName: true } });
   const nameOf = new Map(people.map((g) => [g.id, `${g.firstName} ${g.lastName}`]));
   const cfg = await coverSettings(companyId);
+  const ranks = await rankEach(companyId, shifts.map((s) => ({
+    shift: { id: s.id, siteId: s.siteId, start: s.startAt, end: s.endAt, breakMins: s.breakMins },
+    exclude: [s.guardId ?? s.replacedGuardId].filter((x): x is string => Boolean(x)),
+  })));
   const out = [];
   for (const s of shifts) {
-    const from = s.guardId ?? s.replacedGuardId;
-    const { ranked, reason } = await rankCover(companyId, s, [from]);
+    const r = ranks.get(s.id)!;
+    const best = r.suggestions[0];
+    const ranked = best ? [{ guardId: best.guardId, name: best.name, score: best.score, reasons: best.reasons, warnings: best.warnings }, ...best.alternatives.map((a) => ({ ...a, reasons: [] as string[], warnings: [] as string[] }))] : [];
+    const reason = r.unfilled[0]?.reason ?? null;
     out.push({
       id: s.id, rosterId: s.rosterId, startAt: s.startAt, endAt: s.endAt, siteName: s.site.name,
       state: s.guardId ? "DECLINED" : "OPEN",
