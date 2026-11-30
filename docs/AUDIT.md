@@ -243,3 +243,49 @@ and the less-than-8-hours-between-shifts penalty.
 - At 10,000 employees: profitability and pay run build need caching or a background job; the schedule grid needs a location/region filter (one roster week is 45,000 shifts, 17.6 MB); the timesheet period response is large; the compliance page doesn't page licences yet.
 - Webhooks don't yet fire for shift moves, copies, publish, claims, swaps and the subcontractor portal; browser-generated exports aren't audited; enabling MFA doesn't end other sessions; no manager sign-in for native apps.
 - Checkout and the customer portal have not been run against live Stripe.
+
+## Phase 7 report: employee record and HR
+
+Asked for: "for the employee section we should be able to see their license
+details, there should be a section of HR."
+
+**Employee record.** The profile is now a tabbed record: Overview (contact,
+emergency contacts, employment summary, compliance, hours this pay period,
+upcoming shifts), Licences (every credential with type, number, state,
+issue/expiry, verification by whom, when and how, the photo/scan viewer,
+full event history, add/edit, VIC register re-check; the legacy licence on
+the employee record when nothing is in the registry), Training, Availability
+and leave, Schedule, Timesheets and pay, HR, Documents, Devices, Activity
+(audit trail for the person, shift changes, SMS log). The Employees list has
+compliance, soonest licence expiry, employment type, expiring document and
+incomplete onboarding columns and filters, and CSV export.
+
+**HR** (`// ---- HR` block in the schema, migration `20261205100000_hr`):
+employment details (dates, position, award classification as free text with a
+note to check the award, standard hours, probation, reporting manager, work
+locations), personal details, emergency contacts as a list (the single legacy
+contact is copied across losslessly; the old columns are kept), onboarding
+paperwork dates (TFN declaration, super choice, bank details, FWIS, CEIS for
+casuals, contract, police check, right to work) with visa expiry. No TFN or
+bank account numbers are stored. Employee documents (PDF/JPEG/PNG/WebP up to
+10 MB, type decided by magic bytes, bytes kept apart from metadata), shared
+with the employee and acknowledged once in the staff app by typed name.
+Onboarding/offboarding checklists from per-company templates, started
+automatically on hire and deactivation, with items Vigilo can see ticked
+automatically. Conduct notes (notes, commendations, warnings with level and
+an attached letter). Leave balances as a clearly labelled estimate (opening
+balance, optional accrual from approved hours at NES rates, casuals none).
+Daily visa and document expiry reminders by SMS through the job queue,
+surfaced on Compliance and in the dashboard action centre.
+
+**Access.** Setting `hr_access`: by default owners and managers; owners can
+restrict HR (HR and Documents tabs, notes, personal details, balances) to
+selected admins, and owners always keep access. Emergency contacts stay
+visible to every admin. Every HR write and every open of an HR document is
+in the audit log (`hr.*`).
+
+**Gaps.** Leave accrual ignores award-specific entitlements, leave loading,
+public holidays inside leave and long service leave; balances are not synced
+from payroll. Documents can't be replaced in place (upload a new version).
+Word documents are not accepted (no safe magic-byte check for .docx).
+Reminder texts to managers go to phone numbers, not to admin accounts.

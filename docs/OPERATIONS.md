@@ -25,6 +25,7 @@ in Postgres.
 | `/api/cron/jobs` | every minute | Runs due background jobs for up to ~45 s, puts back jobs whose worker died, deletes finished jobs after 7 days (failed after 30) |
 | `/api/cron/attendance` | every 5 minutes | Late/missed clock-in and clock-out alerts |
 | `/api/cron/licence-alerts` | daily 22:00 UTC | Licence expiry reminders |
+| `/api/cron/hr-reminders` | daily 22:10 UTC | Visa and employee-document expiry reminders (queued as `sms.send` jobs) |
 | `/api/cron/labour-hire` | weekly | Re-checks subcontractors' labour hire licences |
 
 Each run is recorded in `CronRun` (start, finish, ok, duration, summary) and

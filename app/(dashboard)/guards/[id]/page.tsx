@@ -105,7 +105,7 @@ export default function GuardDetailPage() {
         {rec.data && <ComplianceBadge level={rec.data.compliance.level} />}
       </div>
 
-      <div className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <div className="mb-4 overflow-x-auto">
         <div className="flex min-w-max items-center gap-x-1 border-b" role="tablist" aria-label="Employee record">
           {visibleTabs.map((t) => (
             <button

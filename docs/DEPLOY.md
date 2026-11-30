@@ -29,7 +29,7 @@ docker build -t vigilo .
 docker run -p 3000:3000 --env-file .env.production vigilo
 ```
 
-The container applies pending migrations, then starts the server. Put it behind a proxy that terminates TLS and sets `X-Forwarded-For`. Schedule the tasks in `vercel.json` (`/api/cron/jobs` every minute, `/api/cron/attendance` every 5 minutes, `/api/cron/licence-alerts` daily, `/api/cron/labour-hire` weekly) with header `Authorization: Bearer $CRON_SECRET`, or run `node scripts/worker.mjs` for the job queue. See [OPERATIONS.md](OPERATIONS.md) for topologies, monitoring and runbooks.
+The container applies pending migrations, then starts the server. Put it behind a proxy that terminates TLS and sets `X-Forwarded-For`. Schedule the tasks in `vercel.json` (`/api/cron/jobs` every minute, `/api/cron/attendance` every 5 minutes, `/api/cron/licence-alerts` and `/api/cron/hr-reminders` daily, `/api/cron/labour-hire` weekly) with header `Authorization: Bearer $CRON_SECRET`, or run `node scripts/worker.mjs` for the job queue. See [OPERATIONS.md](OPERATIONS.md) for topologies, monitoring and runbooks.
 
 Then seed once with the production database URL:
 
