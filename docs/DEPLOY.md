@@ -12,6 +12,7 @@ How to put Vigilo into production and what the app now checks for you.
 | `INTEGRATIONS_KEY` | env | `openssl rand -base64 32`. Encrypts Xero tokens. Store a copy in your password manager. |
 | `CRON_SECRET` | env | Any long random string. Turns on the daily licence reminders. |
 | Twilio account SID, auth token, sending number | `TWILIO_*` | Needed for roster texts and guard sign-in codes. Point the number's incoming-message webhook at `https://<domain>/api/sms/webhook`. |
+| Firebase project id and service account key (optional) | `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` | Push notifications to the iOS/Android staff apps (see docs/mobile-api.md). Without them pushes are only logged. Messaging's live stream (`/api/messaging/stream`) needs a long-running server; on serverless hosts the apps fall back to polling. |
 | Xero app (optional) | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET` | Web app at developer.xero.com with redirect URI `https://<domain>/api/integrations/xero/callback`. |
 | First admin passwords | `SEED_AUSWIDE_PASSWORD`, `SEED_ACS_PASSWORD` | Only for the first `npm run db:seed`; 12+ characters. Remove afterwards. |
 

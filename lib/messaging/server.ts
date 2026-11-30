@@ -509,10 +509,12 @@ export async function sendMessage(p: Principal, conversationId: string, input: S
 /** Push to everyone else in the conversation who hasn't muted it (they haven't read a message that was just sent). */
 async function notify(p: Principal, conv: Conv, m: MessageRow) {
   const now = new Date();
-  const recipients = await prisma.conversationMember.findMany({
-    where: { conversationId: conv.id, leftAt: null, NOT: memberWhere(p), lastReadSeq: { lt: m.seq }, OR: [{ mutedUntil: null }, { mutedUntil: { lte: now } }] },
+  const members = await prisma.conversationMember.findMany({
+    where: { conversationId: conv.id, leftAt: null, lastReadSeq: { lt: m.seq }, OR: [{ mutedUntil: null }, { mutedUntil: { lte: now } }] },
     select: { adminUserId: true, guardId: true },
   });
+  // (Filtered here, not with NOT in SQL: NOT on a nullable column also drops the NULL rows.)
+  const recipients = members.filter((r) => keyOfMember(r) !== p.key);
   const list: PushRecipient[] = recipients.map((r) => (r.adminUserId ? { type: "ADMIN", id: r.adminUserId } : { type: "GUARD", id: r.guardId as string }));
   if (!list.length) return;
   const [d] = await describe(p, await prisma.conversation.findMany({ where: { id: conv.id }, include: { members: { where: { leftAt: null }, take: 50 } } }));
