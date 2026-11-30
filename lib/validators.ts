@@ -43,6 +43,8 @@ export const siteCreateSchema = z.object({
   active: z.boolean().optional(),
   allowances: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   state: z.enum(["VIC", "NSW", "QLD", "SA", "WA", "TAS", "ACT", "NT"]).nullish().or(z.literal("").transform(() => null)),
+  // The client the location belongs to (checked against the company by the route).
+  clientId: z.string().min(1).max(64).nullish(),
   // Clock-in geofence. Empty clears the coordinates (no location check).
   latitude: optNum.refine((v) => v == null || (v >= -90 && v <= 90), "Latitude must be between -90 and 90"),
   longitude: optNum.refine((v) => v == null || (v >= -180 && v <= 180), "Longitude must be between -180 and 180"),

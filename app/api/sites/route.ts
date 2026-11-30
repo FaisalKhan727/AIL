@@ -30,6 +30,8 @@ export async function POST(req: Request) {
     const over = await locationLimit(auth.companyId);
     if (over) return over;
   }
+  const cid = (parsed.data as { clientId?: string | null }).clientId;
+  if (cid && !(await prisma.client.findFirst({ where: { id: cid, companyId: auth.companyId }, select: { id: true } }))) return jsonError("That client isn't in your company.", 400);
   const site = await prisma.site.create({ data: { ...parsed.data, companyId: auth.companyId } });
   return NextResponse.json(site, { status: 201 });
 }

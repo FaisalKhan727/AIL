@@ -130,7 +130,7 @@ export function PatrolWizard({ runId }: { runId?: string }) {
   async function createSite() {
     if (!newSite?.name.trim() || !newSite.address.trim()) return;
     let created: { id: string } | null = null;
-    const ok = await act(async () => { created = await api<{ id: string }>("/api/sites", { method: "POST", body: JSON.stringify({ name: newSite.name.trim(), address: newSite.address.trim() }) }); }, "Site created");
+    const ok = await act(async () => { created = await api<{ id: string }>("/api/sites", { method: "POST", body: JSON.stringify({ name: newSite.name.trim(), address: newSite.address.trim(), clientId: d.clientId || undefined }) }); }, "Site created");
     if (ok && created) {
       await qc.invalidateQueries({ queryKey: ["patrol-sites"] });
       setSiteIds((s) => [...s, created!.id]);

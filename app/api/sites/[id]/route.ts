@@ -39,6 +39,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const over = await locationLimit(auth.companyId);
     if (over) return over;
   }
+  const cid = (parsed.data as { clientId?: string | null }).clientId;
+  if (cid && !(await prisma.client.findFirst({ where: { id: cid, companyId: auth.companyId }, select: { id: true } }))) return jsonError("That client isn't in your company.", 400);
   const { qrSecret, ...site } = await prisma.site.update({ where: { id: params.id }, data: parsed.data });
   return NextResponse.json({ ...site, qrEnabled: Boolean(qrSecret) });
 }
