@@ -2,6 +2,7 @@
   "name": "Vigilo Guard",
   "short_name": "Vigilo",
   "description": "Your shifts, clock-in and licences",
+  "id": "/m",
   "start_url": "/m",
   "scope": "/m",
   "display": "standalone",

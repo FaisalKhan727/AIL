@@ -21,7 +21,9 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     },
   });
   if (!site) return jsonError("not found", 404);
-  return NextResponse.json(site);
+  // The QR secret never leaves the server.
+  const { qrSecret, ...rest } = site;
+  return NextResponse.json({ ...rest, qrEnabled: Boolean(qrSecret) });
 }
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -31,8 +33,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const body = await req.json().catch(() => null);
   const parsed = siteUpdateSchema.safeParse(body);
   if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
-  const site = await prisma.site.update({ where: { id: params.id }, data: parsed.data });
-  return NextResponse.json(site);
+  const { qrSecret, ...site } = await prisma.site.update({ where: { id: params.id }, data: parsed.data });
+  return NextResponse.json({ ...site, qrEnabled: Boolean(qrSecret) });
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {

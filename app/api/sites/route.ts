@@ -15,7 +15,8 @@ export async function GET(req: Request) {
     },
     orderBy: [{ active: "desc" }, { name: "asc" }],
   });
-  return NextResponse.json(sites);
+  // The QR secret never leaves the server.
+  return NextResponse.json(sites.map(({ qrSecret, ...s }) => ({ ...s, qrEnabled: Boolean(qrSecret) })));
 }
 
 export async function POST(req: Request) {

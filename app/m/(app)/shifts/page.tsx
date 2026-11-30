@@ -8,7 +8,9 @@ import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
 import { fmtInTz } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import { type GuardShift, hoursBetween, shiftAction, shiftWhen } from "@/components/guard-app/shift-bits";
+import { type GuardShift, hoursBetween, methodLabel, shiftAction, shiftWhen, withPending } from "@/components/guard-app/shift-bits";
+import { FixTimes } from "@/components/guard-app/fix-times";
+import { useQueuedOps } from "@/components/guard-app/offline";
 import { AskSwap, SwapInbox, useSwaps } from "@/components/guard-app/swaps";
 
 interface Resp { upcoming: GuardShift[]; past: GuardShift[] }
@@ -27,7 +29,7 @@ export default function GuardShifts() {
   async function respond(s: GuardShift, action: "confirm" | "decline") {
     setBusyId(s.id);
     try {
-      await shiftAction(s.id, action, action === "decline" ? reason.trim() || undefined : undefined);
+      await shiftAction(s.id, action, { reason: action === "decline" ? reason.trim() || undefined : undefined });
       toast({ title: action === "confirm" ? "Shift confirmed" : "Shift declined", description: `${shiftWhen(s).day} · ${s.site.name}`, variant: "success" });
       setDeclining(null);
       setReason("");
@@ -40,7 +42,8 @@ export default function GuardShifts() {
     }
   }
 
-  const list = tab === "upcoming" ? data?.upcoming : data?.past;
+  const queue = useQueuedOps();
+  const list = (tab === "upcoming" ? data?.upcoming : data?.past)?.map((s) => withPending(s, queue));
 
   return (
     <div className="space-y-4">
@@ -85,11 +88,20 @@ export default function GuardShifts() {
               {s.notes && tab === "upcoming" && <p className="mt-2 rounded-md bg-muted/50 p-2 text-xs">{s.notes}</p>}
 
               {s.clockInAt && (
-                <div className="num mt-2 border-t pt-2 text-xs text-muted-foreground">
-                  In {fmtInTz(s.clockInAt, "HH:mm")}
-                  {s.clockOutAt ? <> · Out {fmtInTz(s.clockOutAt, "HH:mm")} · {hoursBetween(s.clockInAt, s.clockOutAt)} on site</> : " · still on shift"}
+                <div className="num mt-2 border-t pt-2 text-xs text-muted-foreground" data-testid="clock-times">
+                  In {fmtInTz(s.clockInAt, "HH:mm")}{methodLabel(s.clockInMethod) ? ` (${methodLabel(s.clockInMethod)})` : ""}
+                  {s.clockOutAt ? <> · Out {fmtInTz(s.clockOutAt, "HH:mm")}{methodLabel(s.clockOutMethod) ? ` (${methodLabel(s.clockOutMethod)})` : ""} · {hoursBetween(s.clockInAt, s.clockOutAt)} on site</> : " · still on shift"}
+                  {s.breaks.length > 0 && (
+                    <div className="mt-1" data-testid="shift-breaks">
+                      Breaks: {s.breaks.map((b) => `${fmtInTz(b.startAt, "HH:mm")}–${b.endAt ? fmtInTz(b.endAt, "HH:mm") : "now"}`).join(", ")}
+                      {s.clockOutAt && !s.pendingOps?.length ? ` · ${s.breakMins} min unpaid` : ""}
+                    </div>
+                  )}
+                  {s.offSite && <div className="mt-1 text-warning">Recorded outside the site area</div>}
+                  {s.pendingOps?.length ? <div className="mt-1 text-warning">Saved on this phone, will send when you&apos;re back online</div> : null}
                 </div>
               )}
+              {(tab === "past" || s.canRequestAdjustment) && <FixTimes shift={s} />}
 
               {s.canRespond && declining !== s.id && (
                 <div className="mt-3 grid grid-cols-2 gap-2">

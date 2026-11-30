@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SiteFormDialog } from "@/components/sites/site-form-dialog";
+import { KioskCard } from "@/components/sites/kiosk-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
@@ -81,6 +82,7 @@ export default function SiteDetailPage() {
         }
       />
       {data.notes && <Card className="mb-4"><CardContent className="pt-6 text-sm text-muted-foreground">{data.notes}</CardContent></Card>}
+      <KioskCard siteId={data.id} />
       <Card>
         <CardHeader><CardTitle>Recent shifts</CardTitle></CardHeader>
         <CardContent className="p-0">

@@ -2,6 +2,7 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { signOut, useSession } from "next-auth/react";
+import { clearOfflineCache } from "@/components/guard-app/offline";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, ChevronRight, LogOut, Palmtree } from "lucide-react";
@@ -95,7 +96,7 @@ export default function GuardProfile() {
         </p>
       </section>
 
-      <Button variant="outline" className="h-11 w-full text-red-700" onClick={() => signOut({ callbackUrl: "/m/login" })}>
+      <Button variant="outline" className="h-11 w-full text-red-700" onClick={async () => { await clearOfflineCache(); signOut({ callbackUrl: "/m/login" }); }}>
         <LogOut className="h-4 w-4" /> Sign out
       </Button>
     </div>

@@ -10,8 +10,14 @@ function isGuardApp(pathname: string): boolean {
   return pathname === "/m" || pathname.startsWith("/m/") || pathname.startsWith("/api/m/");
 }
 
+// A site tablet's kiosk page shows the rotating QR code without anyone
+// signing in; its random token in the URL is the credential.
+function isKiosk(pathname: string): boolean {
+  return pathname.startsWith("/kiosk/") || pathname.startsWith("/api/kiosk/");
+}
+
 export default function middleware(req: NextRequest, event: NextFetchEvent) {
-  if (isGuardApp(req.nextUrl.pathname)) return NextResponse.next();
+  if (isGuardApp(req.nextUrl.pathname) || isKiosk(req.nextUrl.pathname)) return NextResponse.next();
   return adminAuth(req as NextRequestWithAuth, event);
 }
 
@@ -24,8 +30,8 @@ export const config = {
      *   - /api/sms/* (Twilio webhooks; verified by adapter)
      *   - /api/cron/* (authenticated with CRON_SECRET)
      *   - /api/health (uptime checks; reports only whether the DB is reachable)
-     *   - static files, the PWA manifests and icons, robots.txt
+     *   - static files, the PWA manifests, staff-app service worker and icons, robots.txt
      */
-    "/((?!login|api/auth|api/sms|api/cron|api/health|_next/static|_next/image|favicon.ico|manifest.json|guard.webmanifest|icon-|robots.txt).*)",
+    "/((?!login|api/auth|api/sms|api/cron|api/health|_next/static|_next/image|favicon.ico|manifest.json|guard.webmanifest|m-sw.js|icon-|robots.txt).*)",
   ],
 };
