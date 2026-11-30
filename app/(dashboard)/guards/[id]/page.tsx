@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { GuardFormDialog } from "@/components/guards/guard-form-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { AvailabilityEditor } from "@/components/shared/availability-editor";
 import { api } from "@/lib/fetcher";
 import { fmtDateTime } from "@/lib/date";
 import { formatPhoneAU } from "@/lib/utils";
@@ -156,6 +157,16 @@ export default function GuardDetailPage() {
               ))}
             </TableBody>
           </Table>
+        </CardContent>
+      </Card>
+
+      <Card className="mb-4">
+        <CardHeader>
+          <CardTitle>Availability</CardTitle>
+          <p className="text-xs text-muted-foreground">What {data.firstName} has told you in the staff app. Rostering outside it shows a warning, not a block. You can change it here on their behalf.</p>
+        </CardHeader>
+        <CardContent>
+          <AvailabilityEditor endpoint={`/api/guards/${id}/availability`} />
         </CardContent>
       </Card>
 

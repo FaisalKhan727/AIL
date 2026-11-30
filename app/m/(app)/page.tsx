@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronRight, MapPin, Phone } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CalendarClock, CalendarPlus, ChevronRight, MapPin, Palmtree, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
@@ -47,6 +47,8 @@ export default function GuardHome() {
   const [busy, setBusy] = React.useState(false);
   const elapsed = useElapsed(data?.activeShift?.clockInAt ?? null);
   // An alarm dispatch outranks everything else on this screen.
+  const open = useQuery<{ shifts: { id: string }[] }>({ queryKey: ["m-open-shifts"], queryFn: () => api(`/api/m/open-shifts`), refetchInterval: 60_000 });
+  const swaps = useQuery<{ incoming: { id: string }[] }>({ queryKey: ["m-swaps"], queryFn: () => api(`/api/m/swaps`), refetchInterval: 60_000 });
   const work = useQuery<{ dispatches: { id: string; type: string; site: { name: string } }[] }>({ queryKey: ["m-work"], queryFn: () => api(`/api/m/work`), refetchInterval: 15_000 });
 
   async function clock(shift: GuardShift, action: "clock-in" | "clock-out") {
@@ -165,6 +167,35 @@ export default function GuardHome() {
           <ChevronRight className="h-4 w-4 text-warning" />
         </Link>
       )}
+
+      <Link href="/m/open-shifts" className="flex min-h-[52px] items-center gap-3 rounded-lg border bg-card p-3.5 text-sm" data-testid="pick-up-card">
+        <CalendarPlus className="h-5 w-5 shrink-0 text-cyan" />
+        <span className="flex-1">
+          <span className="block font-medium">Pick up shifts</span>
+          <span className="block text-muted-foreground">
+            {open.data ? (open.data.shifts.length ? `${open.data.shifts.length} open shift${open.data.shifts.length === 1 ? "" : "s"} you could take` : "Nothing open for you right now") : "Checking…"}
+          </span>
+        </span>
+        {open.data && open.data.shifts.length > 0 && <span className="num rounded bg-primary/15 px-2 py-0.5 font-semibold">{open.data.shifts.length}</span>}
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Link>
+
+      {(swaps.data?.incoming.length ?? 0) > 0 && (
+        <Link href="/m/shifts" className="flex min-h-[52px] items-center gap-3 rounded-lg border border-primary/30 bg-primary/[0.05] p-3.5 text-sm">
+          <ArrowLeftRight className="h-5 w-5 shrink-0 text-cyan" />
+          <span className="flex-1"><span className="num font-semibold">{swaps.data?.incoming.length}</span> swap request{swaps.data?.incoming.length === 1 ? "" : "s"} for you</span>
+          <ChevronRight className="h-4 w-4 shrink-0" />
+        </Link>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Link href="/m/availability" className="flex min-h-[52px] items-center gap-2 rounded-lg border bg-card p-3 text-sm font-medium">
+          <CalendarClock className="h-5 w-5 shrink-0 text-muted-foreground" /> Availability
+        </Link>
+        <Link href="/m/leave" className="flex min-h-[52px] items-center gap-2 rounded-lg border bg-card p-3 text-sm font-medium">
+          <Palmtree className="h-5 w-5 shrink-0 text-muted-foreground" /> Leave
+        </Link>
+      </div>
 
       {data.upcoming.filter((s) => s.id !== active?.id && s.id !== next?.id).length > 0 && (
         <section>

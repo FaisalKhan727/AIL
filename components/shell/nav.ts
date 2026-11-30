@@ -11,6 +11,7 @@ import {
   CreditCard,
   FileWarning,
   GraduationCap,
+  Inbox,
   Handshake,
   LayoutDashboard,
   LifeBuoy,
@@ -26,7 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type BadgeKey = "compliance" | "alarms" | "incidents" | "patrols" | "timesheets";
+export type BadgeKey = "compliance" | "alarms" | "incidents" | "patrols" | "timesheets" | "requests";
 
 export interface NavItem {
   href: string;
@@ -47,6 +48,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/rosters", label: "Schedule", icon: CalendarDays, key: "s", keywords: "roster shifts" },
       { href: "/live", label: "Live operations", icon: Activity, key: "l", keywords: "on duty late command centre" },
       { href: "/timesheets", label: "Timesheets", icon: ClipboardList, badge: "timesheets", key: "t", keywords: "hours approve" },
+      { href: "/requests", label: "Requests", icon: Inbox, badge: "requests", key: "q", keywords: "leave swaps open shifts claims approvals" },
     ],
   },
   {

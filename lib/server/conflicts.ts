@@ -10,7 +10,12 @@ import { actualTimes } from "@/lib/server/payroll";
 const DAY = 86_400_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-export async function checkShifts(companyId: string, shifts: PlacedShift[]): Promise<Conflict[][]> {
+/**
+ * `independent`: the shifts are alternatives, not a batch being saved together
+ * (e.g. every open shift one employee could pick up), so they aren't checked
+ * against each other.
+ */
+export async function checkShifts(companyId: string, shifts: PlacedShift[], opts: { independent?: boolean } = {}): Promise<Conflict[][]> {
   if (!shifts.length) return [];
   const { rules, tz } = await getPaySettings(companyId);
   const block = await prisma.setting.findUnique({ where: { companyId_key: { companyId, key: "compliance_block" } } });
@@ -51,11 +56,11 @@ export async function checkShifts(companyId: string, shifts: PlacedShift[]): Pro
   // week), so each one sees the batch's other shifts for the same person.
   return shifts.map((s, i) => {
     const emp = s.guardId ? ctx.get(s.guardId) ?? null : null;
-    const batchPeers = shifts
+    const batchPeers = opts.independent ? [] : shifts
       .map((o, j) => ({ o, j }))
       .filter(({ o, j }) => j !== i && o.guardId && o.guardId === s.guardId && !(o.id && emp?.shifts.some((x) => x.id === o.id)))
       .map(({ o, j }) => ({ id: o.id ?? `batch-${j}`, start: o.start, end: o.end, breakMins: o.breakMins ?? 0, siteName: siteBy.get(o.siteId)?.name ?? "another site" }));
-    const withPeers = emp ? { ...emp, shifts: [...emp.shifts.filter((x) => !shifts.some((o) => o.id && o.id === x.id && o !== s)), ...batchPeers] } : null;
+    const withPeers = emp ? { ...emp, shifts: [...(opts.independent ? emp.shifts : emp.shifts.filter((x) => !shifts.some((o) => o.id && o.id === x.id && o !== s))), ...batchPeers] } : null;
     const site = siteBy.get(s.siteId) ?? { name: "this site", requiredLicences: [] };
     return checkShift(s, withPeers, site, checkRules);
   });

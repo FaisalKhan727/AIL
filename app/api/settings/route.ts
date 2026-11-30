@@ -33,7 +33,7 @@ const updateSchema = z.record(z.string(), z.string().max(4000));
 // Keys this endpoint may write. Pay rules, accounting, alarm contacts and the
 // rest have their own endpoints with their own checks; anything else sent
 // here (the page posts back everything it loaded) is ignored.
-const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed"]);
+const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval"]);
 /** Changing these affects pay and legal compliance, so only an owner can. */
 const OWNER_ONLY = new Set(["timezone", "compliance_block"]);
 
@@ -51,6 +51,7 @@ export async function PATCH(req: Request) {
     if (OWNER_ONLY.has(k) && auth.role !== "OWNER") return jsonError("Only an owner can change the timezone or compliance blocking.", 403);
     if (k === "timezone" && !validTz(v)) return jsonError(`"${v}" isn't a timezone. Use one like Australia/Melbourne.`, 400);
     if (k === "company_name" && !v.trim()) return jsonError("Company name can't be empty.", 400);
+    if (k === "open_shift_approval" && v !== "true" && v !== "false") return jsonError("Open shift approval must be on or off.", 400);
   }
   for (const [key, value] of entries) {
     await prisma.setting.upsert({

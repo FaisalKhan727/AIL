@@ -170,6 +170,31 @@ export default function SettingsPage() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
+            <CardTitle>Open shifts</CardTitle>
+            <CardDescription>How staff pick up unfilled shifts in the staff app.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={form.open_shift_approval === "true"}
+                onChange={(e) => setForm((f) => ({ ...f, open_shift_approval: e.target.checked ? "true" : "false" }))}
+              />
+              <span>
+                <span className="font-medium">Open shift claims need manager approval</span>
+                <span className="block text-xs text-muted-foreground">
+                  When off, the first eligible person to tap &ldquo;Take this shift&rdquo; gets it. When on, their request waits in Requests until a manager approves it.
+                  Swaps always need a manager&apos;s approval.
+                </span>
+              </span>
+            </label>
+            <Button onClick={save}>Save settings</Button>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
             <CardTitle>SMS templates</CardTitle>
             <CardDescription>
               Placeholders: <code>{`{firstName}`}</code>, <code>{`{rosterName}`}</code>, <code>{`{shiftList}`}</code>,
