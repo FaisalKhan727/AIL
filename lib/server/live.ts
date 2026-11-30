@@ -78,8 +78,16 @@ export async function livePicture(companyId: string, now: Date = new Date()) {
   const order = { MISSED_CLOCK_IN: 0, NO_CLOCK_OUT: 1, UNFILLED: 2, LATE: 3, UNCONFIRMED: 4 } as const;
   issues.sort((a, b) => order[a.kind] - order[b.kind] || a.start.localeCompare(b.start));
   const sites = Array.from(coverage.values()).sort((a, b) => a.present / a.rostered - b.present / b.rostered || a.siteName.localeCompare(b.siteName));
+  // What the attendance job has texted about in the last 12 hours.
+  const alertRows = await prisma.attendanceAlert.findMany({ where: { companyId, createdAt: { gte: new Date(now.getTime() - 12 * 3600_000) } }, orderBy: { createdAt: "desc" }, take: 30 });
+  const alertShifts = new Map((await prisma.shift.findMany({ where: { id: { in: alertRows.map((a) => a.shiftId) } }, select: { id: true, site: { select: { name: true } }, guard: { select: { firstName: true, lastName: true } } } })).map((s) => [s.id, s]));
+  const alerts = alertRows.map((a) => {
+    const s = alertShifts.get(a.shiftId);
+    return { id: a.id, kind: a.kind, at: iso(a.createdAt), sentTo: a.sentTo, siteName: s?.site.name ?? "", guardName: s?.guard ? `${s.guard.firstName} ${s.guard.lastName}` : "" };
+  });
   return {
     at: iso(now),
+    alerts,
     counts: {
       onDuty: onDuty.length,
       rosteredNow: sites.reduce((n, s) => n + s.rostered, 0),

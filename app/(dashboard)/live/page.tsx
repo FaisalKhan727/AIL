@@ -19,7 +19,9 @@ interface Live {
   issues: Issue[];
   upcoming: { shiftId: string; guardName: string | null; siteName: string; start: string; status: string }[];
   sites: { siteId: string; siteName: string; rostered: number; present: number }[];
+  alerts: { id: string; kind: string; at: string; sentTo: string | null; siteName: string; guardName: string }[];
 }
+const ALERT_LABEL: Record<string, string> = { NO_CLOCK_IN: "Missed clock-in", LATE: "Late clock-in", NO_CLOCK_OUT: "No clock-out", EARLY_FINISH: "Early finish", OFF_SITE: "Clocked in off site" };
 
 const KIND: Record<Issue["kind"], [string, "red" | "amber" | "grey"]> = {
   MISSED_CLOCK_IN: ["Not clocked in", "red"],
@@ -114,6 +116,21 @@ export default function LivePage() {
                       <span className={cn("dot", s.present >= s.rostered ? "text-success" : s.present ? "text-warning" : "text-destructive")} />
                       <Link href={`/sites/${s.siteId}`} className="flex-1 truncate hover:underline">{s.siteName}</Link>
                       <span className="num">{s.present}/{s.rostered}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <h2 className="text-section mb-2">Attendance alerts sent</h2>
+                <div className="divide-y rounded-lg border bg-card">
+                  {data.alerts.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">None in the last 12 hours.</p>}
+                  {data.alerts.map((a) => (
+                    <div key={a.id} className="px-4 py-2.5 text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <span className="num w-11 text-muted-foreground">{fmtTime(a.at)}</span>
+                        <span className="flex-1 truncate">{ALERT_LABEL[a.kind] ?? a.kind}<span className="text-muted-foreground"> · {a.guardName} · {a.siteName}</span></span>
+                      </div>
+                      {a.sentTo && <div className="ml-14 text-[12px] text-muted-foreground">Texted: {a.sentTo}</div>}
                     </div>
                   ))}
                 </div>
