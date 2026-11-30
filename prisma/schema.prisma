@@ -94,6 +94,15 @@ model Site {
   requiredLicences String[]        @default([])
   // Default headcount per shift, for coverage on the schedule.
   defaultHeadcount Int             @default(1)
+  // Where the site is, for checking clock-ins (decimal degrees) and how
+  // far away a clock-in still counts as on site.
+  latitude         Float?
+  longitude        Float?
+  geofenceM        Int             @default(200)
+  // Secret behind the site's rotating QR code; the kiosk URL token lets a
+  // tablet at the site show it without anyone signing in.
+  qrSecret         String?
+  kioskToken       String?         @unique
   companyId        String
   company          Company         @relation(fields: [companyId], references: [id])
   shifts           Shift[]
@@ -145,62 +154,72 @@ model Roster {
 }
 
 model Shift {
-  id               String    @id @default(cuid())
-  rosterId         String
-  guardId          String?
-  siteId           String
-  templateId       String?
-  startAt          DateTime
-  endAt            DateTime
-  role             String?
-  notes            String?
-  status           String    @default("PENDING") // PENDING|CONFIRMED|REJECTED|WORKED|NO_SHOW|CANCELLED
-  confirmCode      String    @unique
-  confirmedAt      DateTime?
-  rejectedAt       DateTime?
-  rejectionReason  String?
-  workedStart      DateTime?
-  workedEnd        DateTime?
+  id                String    @id @default(cuid())
+  rosterId          String
+  guardId           String?
+  siteId            String
+  templateId        String?
+  startAt           DateTime
+  endAt             DateTime
+  role              String?
+  notes             String?
+  status            String    @default("PENDING") // PENDING|CONFIRMED|REJECTED|WORKED|NO_SHOW|CANCELLED
+  confirmCode       String    @unique
+  confirmedAt       DateTime?
+  rejectedAt        DateTime?
+  rejectionReason   String?
+  workedStart       DateTime?
+  workedEnd         DateTime?
   // Set by the guard app on clock-in / clock-out (null when the device
   // declined to share a location, or the times were entered by an admin).
-  clockInAt        DateTime?
-  clockOutAt       DateTime?
-  clockInLat       Float?
-  clockInLng       Float?
-  clockOutLat      Float?
-  clockOutLng      Float?
+  clockInAt         DateTime?
+  clockOutAt        DateTime?
+  clockInLat        Float?
+  clockInLng        Float?
+  clockOutLat       Float?
+  clockOutLng       Float?
   // Timesheet. Hours = (worked end - worked start) - unpaid break.
-  breakMins        Int       @default(0)
-  tsStatus         String    @default("PENDING") // PENDING | APPROVED | DISPUTED
-  tsNote           String?
-  tsApprovedAt     DateTime?
-  tsApprovedBy     String?
-  allowanceClaims  Json? // [{ code, qty }] allowances claimed on this timesheet
-  shortBreakWaived Boolean   @default(false) // less-than-8-hours penalty waived (e.g. a swap the guard asked for)
-  payRunId         String? // set once included in a pay run; the timesheet is then locked
-  invoiceId        String? // set once billed to the client on an hourly invoice
+  breakMins         Int       @default(0)
+  tsStatus          String    @default("PENDING") // PENDING | APPROVED | DISPUTED
+  tsNote            String?
+  tsApprovedAt      DateTime?
+  tsApprovedBy      String?
+  allowanceClaims   Json? // [{ code, qty }] allowances claimed on this timesheet
+  shortBreakWaived  Boolean   @default(false) // less-than-8-hours penalty waived (e.g. a swap the guard asked for)
+  payRunId          String? // set once included in a pay run; the timesheet is then locked
+  invoiceId         String? // set once billed to the client on an hourly invoice
   // Tenancy without a join (backfilled from the roster) and change tracking
   // for incremental refresh of the schedule grid.
-  companyId        String?
-  updatedAt        DateTime  @default(now()) @updatedAt
+  companyId         String?
+  updatedAt         DateTime  @default(now()) @updatedAt
   // An open shift has no guard and is offered to eligible staff to claim.
   // Set when a claim is accepted, to stop two people taking the same shift.
-  claimedAt        DateTime?
+  claimedAt         DateTime?
+  // How and where the clock-in/out happened. The original clock times are
+  // never edited: corrections go in workedStart/workedEnd with a history.
+  clockInMethod     String? // GPS | QR | KIOSK | OFFLINE | ADMIN
+  clockOutMethod    String?
+  clockInDistanceM  Int?
+  clockOutDistanceM Int?
+  offSite           Boolean   @default(false)
+  recordedOffline   Boolean   @default(false)
   // Allocated to a subcontractor company, which fills it with one of its
   // own employees through the subcontractor portal.
-  subcontractorId  String?
-  publishedAt      DateTime?
-  createdAt        DateTime  @default(now())
+  subcontractorId   String?
+  publishedAt       DateTime?
+  createdAt         DateTime  @default(now())
 
-  roster   Roster         @relation(fields: [rosterId], references: [id], onDelete: Cascade)
-  guard    Guard?         @relation(fields: [guardId], references: [id])
-  site     Site           @relation(fields: [siteId], references: [id])
-  template ShiftTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  smsLogs  SmsLog[]
-  offers   ShiftOffer[]
-  swaps    ShiftSwap[]    @relation("swapFrom")
-  changes  ShiftChange[]
-  payRun   PayRun?        @relation(fields: [payRunId], references: [id], onDelete: SetNull)
+  roster      Roster              @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  guard       Guard?              @relation(fields: [guardId], references: [id])
+  site        Site                @relation(fields: [siteId], references: [id])
+  template    ShiftTemplate?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  smsLogs     SmsLog[]
+  breaks      ShiftBreak[]
+  adjustments AdjustmentRequest[]
+  offers      ShiftOffer[]
+  swaps       ShiftSwap[]         @relation("swapFrom")
+  changes     ShiftChange[]
+  payRun      PayRun?             @relation(fields: [payRunId], references: [id], onDelete: SetNull)
 
   @@index([guardId])
   @@index([siteId])
@@ -1009,4 +1028,76 @@ model SubcontractorUser {
 
   @@index([subcontractorId])
   @@index([companyId])
+}
+
+// A break taken during a shift, recorded from the staff app or kiosk.
+model ShiftBreak {
+  id        String    @id @default(cuid())
+  companyId String
+  shiftId   String
+  startAt   DateTime
+  endAt     DateTime?
+  paid      Boolean   @default(false)
+  source    String    @default("APP") // APP | KIOSK | OFFLINE | ADMIN
+  createdAt DateTime  @default(now())
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([shiftId])
+}
+
+// An employee asks for their recorded times to be corrected. The original
+// clock record stays; approval writes the corrected times and logs both.
+model AdjustmentRequest {
+  id                String    @id @default(cuid())
+  companyId         String
+  shiftId           String
+  guardId           String
+  proposedStart     DateTime?
+  proposedEnd       DateTime?
+  proposedBreakMins Int?
+  reason            String
+  status            String    @default("PENDING") // PENDING | APPROVED | DECLINED | CANCELLED
+  decidedBy         String?
+  decidedAt         DateTime?
+  decisionNote      String?
+  createdAt         DateTime  @default(now())
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([guardId])
+}
+
+// One alert per shift per kind, so the attendance job never repeats itself.
+model AttendanceAlert {
+  id        String   @id @default(cuid())
+  companyId String
+  shiftId   String
+  kind      String // LATE | NO_CLOCK_IN | NO_CLOCK_OUT | EARLY_FINISH | OFF_SITE
+  sentTo    String? // what was notified, e.g. "employee, 2 managers"
+  createdAt DateTime @default(now())
+
+  @@unique([shiftId, kind])
+  @@index([companyId, createdAt])
+}
+
+// A dated version of the pay rules. Payroll uses the approved version in
+// force on each shift's date; a draft is reviewed and approved by an owner
+// (not the person who wrote it, when the company has more than one owner).
+model PayRuleSet {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String
+  effectiveFrom DateTime // date-only
+  rules         Json
+  status        String    @default("DRAFT") // DRAFT | APPROVED | RETIRED
+  source        String? // e.g. "Fair Work pay guide MA000016, 1 July 2026"
+  notes         String?
+  createdBy     String
+  createdAt     DateTime  @default(now())
+  approvedBy    String?
+  approvedAt    DateTime?
+
+  @@index([companyId, effectiveFrom])
 }
