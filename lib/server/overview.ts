@@ -103,7 +103,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
   add({ key: "invoices", severity: "normal", title: `${overdueInvoices.length} overdue ${overdueInvoices.length === 1 ? "invoice" : "invoices"}`, detail: "Sent and past their due date.", href: "/invoicing", cta: "Chase" }, overdueInvoices.length > 0);
   add({
     key: "budget", severity: "high",
-    title: `${overBudgetList.length === 1 ? "1 budget is" : `${overBudgetList.length} budgets are`} forecast over this month's labour budget`,
+    title: `${overBudgetList.length === 1 ? "1 labour budget is" : `${overBudgetList.length} labour budgets are`} forecast to go over this month`,
     detail: overBudgetList.slice(0, 3).map((b) => `${b.name}: ${moneyShort(b.forecast)} of ${moneyShort(b.budget)}`).join(", ") + (overBudgetList.length > 3 ? "…" : "") + ". Forecast is hours so far plus what's rostered for the rest of the month.",
     href: "/analytics?tab=budgets", cta: "Review",
   }, overBudgetList.length > 0);
