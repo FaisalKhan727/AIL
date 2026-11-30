@@ -167,3 +167,27 @@ and the less-than-8-hours-between-shifts penalty.
 - A five-minute schedule for the attendance job needs a paid Vercel plan or an external scheduler.
 - Offline use after a full reload only covers pages visited online; the camera scanner hasn't been tried on a real phone.
 - Holiday lists need adding each year from the official sources (2028 onwards).
+
+## Phase 4 report: intelligence and finance
+
+| Module | After Phase 3 | After Phase 4 | Notes |
+|---|---|---|---|
+| Scheduling | 8 | 9 | Suggested staff for open shifts with reasons; cover flow for dropped shifts. |
+| Requests | 7.5 | 8.5 | Cover needed: ranked replacements, assign or offer. |
+| Reports | 5 | 8 | Profitability by client, location, employee and week; estimated vs actual; Excel export. |
+| Budgets | — | 7.5 | New: monthly/weekly budgets per company, client and location, forecast status, action-centre alert. |
+| Overview | 7 | 7.5 | Labour cost and revenue come from the same engine as Reports and Payroll. |
+
+**Delivered**
+- Roster suggestions (`lib/scheduling/recommend.ts`): deterministic and explainable. Hard constraints are the conflict engine's blocks plus stated unavailability, personal hour limits, pending leave and licence problems. Soft constraints score overtime, fair spread of hours, experience at the location and pay rate. Most-constrained shifts first; each suggestion counts against later ones; branch and bound over an upper-bound score keeps it exact and fast (1,000 employees × 300 open shifts in about 0.5 s). Applying re-checks every assignment against the live roster.
+- Cover flow (`lib/server/replacement.ts`): release a shift someone can't work, or an employee declines one; it opens, records who and why, and ranks replacements (excluding that person). Assign directly (published and texted) or offer to the top few. Optional automatic offers on decline, with a text to managers.
+- Profitability engine (`lib/server/profitability.ts`): award-engine labour cost per pay-rule version with super and allowances, billable revenue with penalty bill rates, state and part-day holidays; estimated (rostered) vs approved (worked) hours; invoiced and paid actuals; unrated locations and employees without a pay rate listed.
+- Budgets with copy-forward and budget vs actual vs forecast.
+- Compliant tax invoices were delivered in Phase 3.
+
+**Evidence**: 340 unit tests (including a 1,000 × 300 recommender scale test). Browser suites on a production build: reports 31/31, cover 27/27, attendance 37/37, invoicing 37/37, self-service 37/37; schedule grid, patterns and portal suites passing.
+
+**Decisions and open items**
+- OR-Tools CP-SAT was evaluated and not adopted: the greedy, most-constrained-first search with exact per-shift scoring meets the hard constraints and runs in under a second. A solver would only add value for whole-week optimisation (e.g. minimising total overtime across all shifts) and can be added as a background worker later.
+- Overview figures shift slightly: revenue now includes penalty bill rates, unapproved shifts use rostered times, no-show shifts are excluded.
+- Subcontracted shifts have no cost source yet (shown under "no pay rate"). Profitability at 10,000 shifts/month is batched but not yet load-tested (Phase 6 load tests).
