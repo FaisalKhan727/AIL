@@ -13,29 +13,87 @@ model Company {
   slug      String   @unique
   createdAt DateTime @default(now())
 
-  adminUsers AdminUser[]
-  guards     Guard[]
-  sites      Site[]
-  rosters    Roster[]
-  settings   Setting[]
-  licences   Licence[]
+  adminUsers   AdminUser[]
+  guards       Guard[]
+  sites        Site[]
+  rosters      Roster[]
+  settings     Setting[]
+  licences     Licence[]
   // SaaS tier. Changed by Vigilo staff, not by the customer.
-  plan       String      @default("PROFESSIONAL") // STARTER | PROFESSIONAL | ENTERPRISE
+  plan         String        @default("PROFESSIONAL") // STARTER | PROFESSIONAL | ENTERPRISE
+  // Self-serve billing (lib/plans.ts). Companies without one are treated as grandfathered.
+  subscription Subscription?
 }
 
+// ---- SaaS: subscriptions and sign-up
+// One per company. Stripe is the source of truth once linked; webhooks
+// (app/api/billing/webhook) keep this copy current. Company.plan above is
+// the older staff-set tier and is no longer read.
+model Subscription {
+  id                   String    @id @default(cuid())
+  companyId            String    @unique
+  company              Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan                 String    @default("PROFESSIONAL") // lib/plans.ts PLAN_KEYS
+  status               String    @default("TRIALING") // TRIALING | ACTIVE | PAST_DUE | CANCELED | INCOMPLETE
+  trialEndsAt          DateTime?
+  currentPeriodEnd     DateTime?
+  // When the status last became PAST_DUE: read-only mode starts 7 days later.
+  pastDueAt            DateTime?
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  // Quantity last sent to Stripe (active employees).
+  seats                Int       @default(0)
+  seatsSyncedAt        DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  // Negotiated limits that replace the plan's (null: the plan's limit).
+  maxEmployeesOverride Int?
+  maxLocationsOverride Int?
+  // Created time of the newest Stripe event applied, so a late, older event can't undo a newer one.
+  lastEventAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+// Stripe webhook events already processed (event ids), so a retried or replayed delivery is applied once.
+model StripeEvent {
+  id          String   @id // evt_...
+  type        String
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
+}
+
+// Email verification for self-serve sign-up. Only a hash of the token is kept.
+model EmailVerification {
+  id          String    @id @default(cuid())
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([adminUserId])
+}
+
+// ---- end SaaS
+
 model AdminUser {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  name         String
-  role         String    @default("MANAGER") // OWNER | MANAGER
-  createdAt    DateTime  @default(now())
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  passwordHash       String
+  name               String
+  role               String              @default("MANAGER") // OWNER | MANAGER
+  createdAt          DateTime            @default(now())
   // Set to block sign-in; existing sessions stop working on the next request.
-  disabledAt   DateTime?
+  disabledAt         DateTime?
   // Bumped on password reset, role change or disable: older sessions are refused.
-  tokenVersion Int       @default(0)
-  companyId    String
-  company      Company   @relation(fields: [companyId], references: [id])
+  tokenVersion       Int                 @default(0)
+  companyId          String
+  company            Company             @relation(fields: [companyId], references: [id])
+  // Null until a self-serve sign-up confirms their email; sign-in is refused until then.
+  emailVerifiedAt    DateTime?           @default(now())
+  emailVerifications EmailVerification[]
 
   @@index([companyId])
 }

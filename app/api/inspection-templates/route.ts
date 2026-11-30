@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { requireFeature } from "@/lib/server/subscription";
 import { itemsSchema, parseItems } from "@/lib/inspections";
 import { ensureStarterTemplates } from "@/lib/server/inspections";
 
@@ -29,6 +30,8 @@ const schema = z.union([
 export async function POST(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const gated = await requireFeature(auth.companyId, "inspections");
+  if (gated) return gated;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "validation", 400);
   const d = parsed.data;

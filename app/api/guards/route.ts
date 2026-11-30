@@ -3,6 +3,7 @@ import { normalisePhone } from "@/lib/phone";
 import { enrolMandatory, installLibrary } from "@/lib/server/training";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { employeeLimit } from "@/lib/server/subscription";
 import { guardCreateSchema } from "@/lib/validators";
 import { guardCompliance } from "@/lib/licences";
 import { adoptLegacyLicence } from "@/lib/server/licences";
@@ -51,6 +52,10 @@ export async function POST(req: Request) {
   const parsed = guardCreateSchema.safeParse(body);
   if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
   const data = parsed.data;
+  if (data.active ?? true) {
+    const over = await employeeLimit(auth.companyId);
+    if (over) return over;
+  }
   try {
     const guard = await prisma.guard.create({
       data: {

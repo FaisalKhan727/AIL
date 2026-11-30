@@ -38,6 +38,11 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
   else if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM_NUMBER)
     problem("Twilio is not configured (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER): rosters and guard sign-in codes can't be sent");
 
+  // SaaS billing: without STRIPE_SECRET_KEY nothing is limited (self-hosted / demo).
+  if (env.STRIPE_SECRET_KEY) {
+    if (!env.STRIPE_WEBHOOK_SECRET) warnings.push("STRIPE_SECRET_KEY is set but STRIPE_WEBHOOK_SECRET isn't: payments made in Stripe won't update subscriptions");
+    if (!env.STRIPE_PRICE_STARTER && !env.STRIPE_PRICE_PROFESSIONAL && !env.STRIPE_PRICE_ENTERPRISE) warnings.push("No Stripe prices are set (STRIPE_PRICE_STARTER, STRIPE_PRICE_PROFESSIONAL, STRIPE_PRICE_ENTERPRISE): customers can't choose a plan");
+  }
   if (prod) {
     if (!env.CRON_SECRET) warnings.push("CRON_SECRET is not set: the daily licence reminder job is disabled");
     if (!env.INTEGRATIONS_KEY) warnings.push("INTEGRATIONS_KEY is not set: Xero tokens are encrypted with NEXTAUTH_SECRET, so rotating that secret means reconnecting Xero");

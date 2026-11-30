@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, participantSchema, withParticipant } from "@/lib/messaging/http";
+import { requireFeature } from "@/lib/server/subscription";
 import { createConversation, listConversations } from "@/lib/messaging/server";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ const createSchema = z.discriminatedUnion("kind", [
 // Start a conversation. Direct and site conversations are reused if they already exist (200 instead of 201).
 export async function POST(req: Request) {
   return withParticipant(async (p) => {
+    const gated = await requireFeature(p.companyId, "messaging");
+    if (gated) return gated;
     const parsed = await parseJson(req, createSchema);
     if (!parsed.ok) return parsed.res;
     const r = await createConversation(p, parsed.data);

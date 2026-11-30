@@ -33,6 +33,11 @@ const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:0
 
 export default function PayrollPage() {
   const [tab, setTab] = React.useState<"runs" | "rules" | "holidays">("runs");
+  // Deep links such as /payroll?tab=rules (from the setup checklist).
+  React.useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "rules" || t === "holidays") setTab(t);
+  }, []);
   return (
     <>
       <PageHeader

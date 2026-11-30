@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { requireFeature } from "@/lib/server/subscription";
 
 const select = { id: true, email: true, name: true, disabledAt: true, lastLoginAt: true, createdAt: true } as const;
 
@@ -23,6 +24,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
   if (auth.role !== "OWNER" && auth.role !== "MANAGER") return jsonError("Only an owner or manager can do this.", 403);
+  const gated = await requireFeature(auth.companyId, "clientPortal");
+  if (gated) return gated;
   const client = await prisma.client.findFirst({ where: { id: params.id, companyId: auth.companyId } });
   if (!client) return jsonError("not found", 404);
   if (!client.active) return jsonError("This client is inactive. Make it active before giving portal access.", 409);

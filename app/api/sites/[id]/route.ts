@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { locationLimit } from "@/lib/server/subscription";
 import { siteUpdateSchema } from "@/lib/validators";
 
 async function ensureSiteInCompany(id: string, companyId: string) {
@@ -29,10 +30,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
-  if (!(await ensureSiteInCompany(params.id, auth.companyId))) return jsonError("not found", 404);
+  const current = await ensureSiteInCompany(params.id, auth.companyId);
+  if (!current) return jsonError("not found", 404);
   const body = await req.json().catch(() => null);
   const parsed = siteUpdateSchema.safeParse(body);
   if (!parsed.success) return jsonError("validation", 400, parsed.error.flatten());
+  if ((parsed.data as { active?: boolean }).active === true && !current.active) {
+    const over = await locationLimit(auth.companyId);
+    if (over) return over;
+  }
   const { qrSecret, ...site } = await prisma.site.update({ where: { id: params.id }, data: parsed.data });
   return NextResponse.json({ ...site, qrEnabled: Boolean(qrSecret) });
 }

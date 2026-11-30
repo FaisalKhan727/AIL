@@ -69,6 +69,8 @@ export const authOptions: NextAuthOptions = {
         if (user.disabledAt) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
+        // SaaS: self-serve owners confirm their email first (app/signup). The login page explains this error.
+        if (!user.emailVerifiedAt) throw new Error("EMAIL_UNVERIFIED");
         clear(`login:email:${email}`);
         return {
           id: user.id,

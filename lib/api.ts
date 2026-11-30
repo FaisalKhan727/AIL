@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import { authenticateToken, parseBearer } from "@/lib/mobile/session";
+import { consoleWriteLock } from "@/lib/server/subscription";
 
 export interface AdminAuth {
   session: Session;
@@ -25,6 +26,9 @@ export async function requireAdmin(): Promise<{ error: NextResponse } | AdminAut
   }
   const admin = await currentAdmin(session);
   if (!admin) return { error: NextResponse.json({ error: "Your session has ended. Sign in again." }, { status: 401 }) };
+  // SaaS: lapsed subscriptions make the console read-only (lib/server/subscription.ts).
+  const locked = await consoleWriteLock(admin.companyId);
+  if (locked) return { error: locked };
   return {
     session,
     userId: admin.id,

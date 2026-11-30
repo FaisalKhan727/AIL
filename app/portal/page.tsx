@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, LogOut } from "lucide-react";
 import { VigiloMark } from "@/components/shell/logo";
+import { CompanyLogo } from "@/components/saas/company-logo";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ErrorState, Skeleton } from "@/components/ui/states";
@@ -30,6 +31,7 @@ export default function Portal() {
       <header className="sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <VigiloMark className="h-5 w-5" />
+          <CompanyLogo src="/api/branding/logo" />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-[14px] font-semibold">{me?.subcontractor ?? "Subcontractor portal"}</div>
             <div className="truncate text-[12px] text-muted-foreground">{me ? `Shifts from ${me.client}` : ""}</div>

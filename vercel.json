@@ -9,6 +9,10 @@
       "schedule": "30 21 * * 1"
     },
     {
+      "path": "/api/cron/billing-seats",
+      "schedule": "15 15 * * *"
+    },
+    {
       "path": "/api/cron/attendance",
       "schedule": "*/5 * * * *"
     }

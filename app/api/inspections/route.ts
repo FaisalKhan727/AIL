@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { requireFeature } from "@/lib/server/subscription";
 import { RESULTS } from "@/lib/inspections";
 import { addDays } from "@/lib/profitability";
 import { periodBounds } from "@/lib/server/payroll";
@@ -62,6 +63,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+  const gated = await requireFeature(auth.companyId, "inspections");
+  if (gated) return gated;
   const parsed = submissionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "This inspection couldn't be read.", 400);
   const r = await submitInspection(auth.companyId, { kind: "admin", userId: auth.userId, name: auth.session.user.name || "Office" }, parsed.data);
