@@ -19,6 +19,11 @@ import * as v1ShiftsId from "@/app/api/v1/shifts/[id]/route";
 import * as v1Employees from "@/app/api/v1/employees/route";
 import * as v1Invoices from "@/app/api/v1/invoices/[id]/route";
 import * as v1Sites from "@/app/api/v1/sites/[id]/route";
+import * as hrDocs from "@/app/api/guards/[id]/documents/route";
+import * as hrNotes from "@/app/api/guards/[id]/notes/route";
+import * as hrDocFile from "@/app/api/hr/documents/[id]/file/route";
+import * as hrNoteId from "@/app/api/hr/notes/[id]/route";
+import { prisma } from "@/lib/prisma";
 
 let A: Seeded;
 let B: Seeded;
@@ -85,6 +90,17 @@ describe("console admin of company A", () => {
     expect(events.every((e) => e.companyId === A.companyId)).toBe(true);
     asAdmin({ ...A.manager, companyId: A.companyId });
     expect((await call(audit.GET, { path: "/api/audit" })).status).toBe(403);
+  });
+
+  it("can't read B's employee documents or HR notes (tests/integration/hr.test.ts covers the rest)", async () => {
+    const doc = await prisma.employeeDocument.create({ data: { companyId: B.companyId, guardId: B.guard.id, category: "ID", title: "B id", fileName: "b.pdf", mime: "application/pdf", size: 9, uploadedBy: "seed", file: { create: { data: Buffer.from("%PDF-1.7\n") } } } });
+    const note = await prisma.hrNote.create({ data: { companyId: B.companyId, guardId: B.guard.id, kind: "NOTE", date: new Date(), title: "B note", createdBy: "seed" } });
+    admin();
+    expect((await call(hrDocs.GET, { params: { id: B.guard.id } })).status).toBe(404);
+    expect((await call(hrNotes.GET, { params: { id: B.guard.id } })).status).toBe(404);
+    expect((await call(hrDocFile.GET, { params: { id: doc.id } })).status).toBe(404);
+    expect((await call(hrNoteId.DELETE, { method: "DELETE", params: { id: note.id } })).status).toBe(404);
+    expect(await prisma.hrNote.count({ where: { id: note.id } })).toBe(1);
   });
 
   it("is refused without a session", async () => {

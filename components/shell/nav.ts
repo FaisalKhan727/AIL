@@ -61,7 +61,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Management",
     items: [
-      { href: "/guards", label: "Employees", icon: Users, key: "e", keywords: "staff guards people" },
+      { href: "/guards", label: "Employees", icon: Users, key: "e", keywords: "staff guards people hr human resources documents onboarding" },
       { href: "/clients", label: "Clients", icon: Briefcase, key: "c", keywords: "customers" },
       { href: "/sites", label: "Locations", icon: Building2, key: "n", keywords: "sites" },
       { href: "/compliance", label: "Compliance", icon: BadgeCheck, badge: "compliance", key: "k", keywords: "licences licenses" },

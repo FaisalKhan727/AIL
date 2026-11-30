@@ -17,6 +17,7 @@ import { LICENCE_TYPES, STATUS_LABEL, type ComplianceIssue, type LicenceStatus }
 import { LicenceStatusBadge, auDate, daysLabel } from "@/components/compliance/licence-status";
 import { LicenceFormDialog, type LicenceFormInitial } from "@/components/compliance/licence-form-dialog";
 import { VerifyDialog } from "@/components/compliance/verify-dialog";
+import { HrExpiringCard } from "@/components/compliance/hr-expiring-card";
 
 interface LicenceRow {
   id: string;
@@ -317,6 +318,8 @@ export default function CompliancePage() {
           )}
         </>
       )}
+
+      <HrExpiringCard />
 
       <LicenceFormDialog open={formOpen} onOpenChange={setFormOpen} guards={guardOptions} initial={editing} onSaved={refresh} />
       <VerifyDialog licenceId={verifyId} onClose={() => setVerifyId(null)} onDone={refresh} />
