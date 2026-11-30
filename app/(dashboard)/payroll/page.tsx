@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/fetcher";
+import { cn } from "@/lib/utils";
 import { money } from "@/lib/ops";
 import { ALLOWANCE_UNITS, CATEGORY_LABEL, periodFor, RATE_CATEGORIES, shiftPeriod, UNIT_LABEL, type AllowanceRule, type PayRules, type RateTable } from "@/lib/payroll";
 import { DataTable, Panel, Pill, Tabs, useAct, type Col } from "@/components/ops/kit";
@@ -22,6 +23,7 @@ interface RunRow {
 }
 interface Settings { rules: PayRules; frequency: "WEEKLY" | "FORTNIGHTLY"; anchor: string; tz: string; defaults: PayRules }
 interface Holiday { id: string; date: string; name: string }
+interface Versions { currentId: string | null; owners: number; versions: { id: string; name: string; effectiveFrom: string; status: string; source: string | null; notes: string | null; createdBy: string; approvedBy: string | null; approvedAt: string | null; rules: PayRules }[] }
 
 const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -118,20 +120,37 @@ function Rules() {
   const { data: session } = useSession();
   const owner = session?.user?.role === "OWNER";
   const { data } = useQuery<Settings>({ queryKey: ["pay-settings"], queryFn: () => api(`/api/payroll/settings`) });
+  const { data: vers } = useQuery<Versions>({ queryKey: ["rule-sets"], queryFn: () => api(`/api/payroll/rule-sets`) });
+  const [selected, setSelected] = React.useState<string | null>(null);
   const [r, setR] = React.useState<Settings | null>(null);
-  React.useEffect(() => { if (data) setR(data); }, [data]);
-  if (!r) return <p className="text-muted-foreground">Loading…</p>;
+  const version = vers?.versions.find((v) => v.id === (selected ?? vers.currentId)) ?? vers?.versions[0];
+  React.useEffect(() => { if (data && version) setR({ ...data, rules: version.rules }); }, [data, version?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!r || !vers || !version) return <p className="text-muted-foreground">Loading…</p>;
+  const editable = owner && version.status === "DRAFT";
   const set = (patch: Partial<PayRules>) => setR((x) => x && { ...x, rules: { ...x.rules, ...patch } });
   const setRate = (table: "permanent" | "casual", k: keyof RateTable, v: string) =>
     setR((x) => x && { ...x, rules: { ...x.rules, [table]: { ...x.rules[table], [k]: Number(v) } } });
   const save = () => act(async () => {
-    await api(`/api/payroll/settings`, { method: "PUT", body: JSON.stringify({ frequency: r.frequency, anchor: r.anchor, rules: r.rules }) });
+    await api(`/api/payroll/settings`, { method: "PUT", body: JSON.stringify({ frequency: r.frequency, anchor: r.anchor }) });
+    if (editable) await api(`/api/payroll/rule-sets/${version.id}`, { method: "POST", body: JSON.stringify({ action: "save", rules: r.rules }) });
     await qc.invalidateQueries({ queryKey: ["pay-settings"] });
-  }, "Pay rules saved", "Draft pay runs keep their figures until you recalculate them.");
+    await qc.invalidateQueries({ queryKey: ["rule-sets"] });
+  }, editable ? "Draft saved" : "Pay period saved", editable ? "It isn't used for pay until an owner approves it." : undefined);
+  const versionAct = (body: Record<string, unknown>, ok: string, desc?: string) => act(async () => {
+    await api(`/api/payroll/rule-sets/${version.id}`, { method: "POST", body: JSON.stringify(body) });
+    await qc.invalidateQueries({ queryKey: ["rule-sets"] }); await qc.invalidateQueries({ queryKey: ["pay-settings"] });
+  }, ok, desc);
+  const newVersion = async () => {
+    const effectiveFrom = window.prompt("New rules apply to shifts from (yyyy-mm-dd). Usually 1 July, when Fair Work updates award rates.", `${new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)}-07-01`);
+    if (!effectiveFrom) return;
+    const source = window.prompt("Where do the new rates come from? (e.g. Fair Work pay guide MA000016, published …)") ?? "";
+    let id = "";
+    if (await act(async () => { id = (await api<{ id: string }>(`/api/payroll/rule-sets`, { method: "POST", body: JSON.stringify({ name: `Rules from ${effectiveFrom.split("-").reverse().join("/")}`, effectiveFrom, source: source || undefined, copyFrom: version.id }) })).id; await qc.invalidateQueries({ queryKey: ["rule-sets"] }); }, "Draft version started", "Edit the rates below, then ask another owner to approve it.")) setSelected(id);
+  };
   const num = (id: string, label: string, value: number, onChange: (v: number) => void, step = "0.5", hint?: string) => (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="number" step={step} value={value} disabled={!owner} onChange={(e) => onChange(Number(e.target.value))} />
+      <Input id={id} type="number" step={step} value={value} disabled={!editable} onChange={(e) => onChange(Number(e.target.value))} />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -139,6 +158,36 @@ function Rules() {
   return (
     <div className="space-y-4">
       {!owner && <p className="notice-warn rounded-md border px-3 py-2 text-sm">Only an owner can change pay rules.</p>}
+      <Panel title="Versions">
+        <p className="mb-3 text-[13px] text-muted-foreground">
+          Each shift is paid under the approved version in force on its date. New rates start as a draft; an owner approves them before payroll uses them{vers.owners > 1 ? ", and it must be a different owner from the one who wrote them" : ""}. Approved versions can&apos;t be edited.
+        </p>
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full min-w-[640px] text-[13px]">
+            <thead className="bg-muted/50 text-left text-[12px] text-muted-foreground"><tr><th className="h-9 px-3 font-medium">Version</th><th className="px-3 font-medium">Applies from</th><th className="px-3 font-medium">Status</th><th className="px-3 font-medium">Written by</th><th className="px-3 font-medium">Approved by</th></tr></thead>
+            <tbody>
+              {vers.versions.map((v) => (
+                <tr key={v.id} className={cn("h-11 cursor-pointer border-t hover:bg-muted/40", v.id === version.id && "bg-primary/[0.05]")} onClick={() => setSelected(v.id)}>
+                  <td className="px-3"><span className="font-medium">{v.name}</span>{v.source && <div className="truncate text-[12px] text-muted-foreground">{v.source}</div>}</td>
+                  <td className="num px-3">{v.effectiveFrom === "2000-01-01" ? "Start" : v.effectiveFrom.split("-").reverse().join("/")}</td>
+                  <td className="px-3">{v.id === vers.currentId ? <Pill tone="green">In force today</Pill> : <Pill tone={v.status === "DRAFT" ? "amber" : v.status === "APPROVED" ? "blue" : "grey"}>{v.status === "DRAFT" ? "Draft" : v.status === "APPROVED" ? (v.effectiveFrom > new Date().toISOString().slice(0, 10) ? "Approved, upcoming" : "Approved, superseded") : "Retired"}</Pill>}</td>
+                  <td className="px-3 text-muted-foreground">{v.createdBy}</td>
+                  <td className="px-3 text-muted-foreground">{v.approvedBy ? `${v.approvedBy}, ${new Date(v.approvedAt!).toLocaleDateString("en-AU")}` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {owner && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={newVersion}><Plus className="h-4 w-4" /> New version from this one</Button>
+            {version.status === "DRAFT" && <Button size="sm" onClick={async () => { await save(); await versionAct({ action: "approve" }, "Version approved", "Pay runs for shifts from its date use these rules. Recalculate any draft pay runs."); }}>Approve</Button>}
+            {version.status === "DRAFT" && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => versionAct({ action: "retire" }, "Draft deleted").then(() => setSelected(null))}>Delete draft</Button>}
+            {version.status === "APPROVED" && version.id !== vers.currentId && <Button size="sm" variant="ghost" onClick={() => versionAct({ action: "retire" }, "Version retired")}>Retire</Button>}
+          </div>
+        )}
+        <p className="mt-2 text-[12px] text-muted-foreground">Showing: <span className="font-medium text-foreground">{version.name}</span>{editable ? " (draft, editable)" : " (read only)"}.</p>
+      </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Pay period">
           <div className="grid grid-cols-2 gap-3">
@@ -159,14 +208,16 @@ function Rules() {
           <div className="grid grid-cols-2 gap-3">
             {num("sr", "Super guarantee (%)", r.rules.superRate, (v) => set({ superRate: v }), "0.5", "12% from 1 July 2025")}
             <div />
-            <div className="space-y-1"><Label htmlFor="ns">Night rate from</Label><Input id="ns" type="time" value={r.rules.nightStart} disabled={!owner} onChange={(e) => set({ nightStart: e.target.value })} /></div>
-            <div className="space-y-1"><Label htmlFor="ne">Night rate until</Label><Input id="ne" type="time" value={r.rules.nightEnd} disabled={!owner} onChange={(e) => set({ nightEnd: e.target.value })} /></div>
+            <div className="space-y-1"><Label htmlFor="ns">Night rate from</Label><Input id="ns" type="time" value={r.rules.nightStart} disabled={!editable} onChange={(e) => set({ nightStart: e.target.value })} /></div>
+            <div className="space-y-1"><Label htmlFor="ne">Night rate until</Label><Input id="ne" type="time" value={r.rules.nightEnd} disabled={!editable} onChange={(e) => set({ nightEnd: e.target.value })} /></div>
             {num("do", "Overtime after (hours per shift)", r.rules.dailyOtHours, (v) => set({ dailyOtHours: v }), "0.5", "Award: 10, or 12 by agreement")}
             {num("wo", "Overtime after (hours per week)", r.rules.weeklyOtHours, (v) => set({ weeklyOtHours: v }), "0.5")}
+            {num("mec", "Minimum engagement, casuals (hours)", r.rules.minEngagementCasual, (v) => set({ minEngagementCasual: v }), "0.5", "Shorter shifts are topped up at the ordinary rate. Check against the award.")}
+            {num("mep", "Minimum engagement, part-time (hours)", r.rules.minEngagementPartTime, (v) => set({ minEngagementPartTime: v }), "0.5", "0 turns it off.")}
             {num("mb", "Minimum break between shifts (hours)", r.rules.minBreakHours, (v) => set({ minBreakHours: v }), "0.5", "Award: 8. A shift starting sooner is paid at the short-break rate. 0 turns it off.")}
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={r.rules.weeklyOtCasual} disabled={!owner} onChange={(e) => set({ weeklyOtCasual: e.target.checked })} /> Apply the weekly limit to casuals too
+            <input type="checkbox" checked={r.rules.weeklyOtCasual} disabled={!editable} onChange={(e) => set({ weeklyOtCasual: e.target.checked })} /> Apply the weekly limit to casuals too
           </label>
         </Panel>
       </div>
@@ -183,7 +234,7 @@ function Rules() {
                   {(["permanent", "casual"] as const).map((t) => (
                     <td key={t} className="py-2 pr-3">
                       <div className="flex items-center gap-2">
-                        <Input className="h-8 w-24 num" type="number" step="0.001" min="0" max="10" aria-label={`${CATEGORY_LABEL[k]} ${t}`} value={r.rules[t][k]} disabled={!owner} onChange={(e) => setRate(t, k, e.target.value)} />
+                        <Input className="h-8 w-24 num" type="number" step="0.001" min="0" max="10" aria-label={`${CATEGORY_LABEL[k]} ${t}`} value={r.rules[t][k]} disabled={!editable} onChange={(e) => setRate(t, k, e.target.value)} />
                         <span className="num text-xs text-muted-foreground">{Math.round(r.rules[t][k] * 1000) / 10}%</span>
                         {r.rules[t][k] !== r.defaults[t][k] && <span className="text-xs text-warning">default {Math.round(r.defaults[t][k] * 1000) / 10}%</span>}
                       </div>
@@ -199,8 +250,8 @@ function Rules() {
           Permanent night work applies to guards marked as permanent night workers. The short-break rate pays the whole shift that starts too soon (public holiday hours keep their higher rate); gaps under an hour count as one stretch of work, and you can waive it on a timesheet. Check the rates against the current pay guide each 1 July.
         </p>
       </Panel>
-      <AllowancesPanel list={r.rules.allowances} defaults={r.defaults.allowances} owner={owner} onChange={(allowances) => set({ allowances })} />
-      {owner && <div className="flex justify-end"><Button onClick={save}>Save pay rules</Button></div>}
+      <AllowancesPanel list={r.rules.allowances} defaults={r.defaults.allowances} owner={editable} onChange={(allowances) => set({ allowances })} />
+      {owner && <div className="flex justify-end"><Button onClick={save}>{editable ? "Save draft" : "Save pay period"}</Button></div>}
     </div>
   );
 }

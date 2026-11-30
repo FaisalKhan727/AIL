@@ -2,6 +2,9 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
 import { APP_TZ } from "@/lib/date";
+import { rulesOn, ruleVersions } from "@/lib/server/rule-sets";
+import { groupByVersion } from "@/lib/payroll-versions";
+import { formatInTimeZone } from "date-fns-tz";
 import { calculatePay, normaliseRules, paidMinutes, shiftGapMins, timesheetFlags, type AllowanceClaim, type PayFrequency, type PayRules } from "@/lib/payroll";
 
 export interface PaySettings {
@@ -21,7 +24,8 @@ export async function getPaySettings(companyId: string): Promise<PaySettings> {
   let parsed: unknown = {};
   try { parsed = v.pay_rules ? JSON.parse(v.pay_rules) : {}; } catch { /* fall back to defaults */ }
   return {
-    rules: normaliseRules(parsed),
+    // The approved version in force today (see lib/server/rule-sets.ts).
+    rules: await rulesOn(companyId).catch(() => normaliseRules(parsed)),
     frequency: v.pay_frequency === "FORTNIGHTLY" ? "FORTNIGHTLY" : "WEEKLY",
     anchor: /^\d{4}-\d{2}-\d{2}$/.test(v.pay_anchor ?? "") ? v.pay_anchor : DEFAULT_ANCHOR,
     tz: v.timezone || APP_TZ,
@@ -133,14 +137,17 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
   for (const [guardId, list] of byGuard) firstStart.set(guardId, new Date(Math.min(...list.map((s) => actualTimes(s).start.getTime()))));
   const prior = await priorShiftEnds(Array.from(byGuard.keys()), firstStart);
 
+  const versions = await ruleVersions(companyId);
   const lines: Prisma.PayRunLineCreateManyPayRunInput[] = [];
   const missingRate: string[] = [];
   for (const [guardId, list] of byGuard) {
     const g = list[0].guard!;
     const rate = g.payRate ? Number(g.payRate) : 0;
     if (!rate) { missingRate.push(`${g.firstName} ${g.lastName}`); continue; }
-    const pay = calculatePay(
-      list.map((s) => ({
+    // Each shift is paid under the approved rule version in force on its
+    // (local) start date; a period that spans a change is split.
+    const pay = groupByVersion(versions, list, (s) => formatInTimeZone(actualTimes(s).start, settings.tz, "yyyy-MM-dd")).flatMap((grp) => calculatePay(
+      grp.items.map((s) => ({
         id: s.id,
         ...actualTimes(s),
         breakMins: s.breakMins,
@@ -149,11 +156,11 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
         shortBreakWaived: s.shortBreakWaived,
       })),
       { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight, allowances: g.allowances },
-      settings.rules,
+      grp.version?.rules ?? settings.rules,
       holidays,
       settings.tz,
       { priorEnd: prior.get(guardId) },
-    );
+    ));
     for (const l of pay) {
       if (l.allowance) {
         lines.push({

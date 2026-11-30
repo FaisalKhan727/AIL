@@ -316,3 +316,23 @@ describe("calculatePay — allowances", () => {
     expect(normaliseRules({}).allowances).toHaveLength(12);
   });
 });
+
+describe("calculatePay — minimum engagement", () => {
+  it("tops a short casual shift up to 4 hours at the casual ordinary rate", () => {
+    const l = calculatePay([shift("a", "2026-11-11T09:00", "2026-11-11T12:00")], casual, DEFAULT_RULES, none, TZ);
+    expect(byCat(l)).toEqual({ ORDINARY: 180, MIN_ENGAGEMENT: 60 });
+    const top = l.find((x) => x.category === "MIN_ENGAGEMENT")!;
+    expect(top.multiplier).toBe(1.25);
+    expect(top.amount).toBe(37.5); // 1 h × $30 × 125%
+    expect(top.superable).toBe(true);
+  });
+  it("doesn't apply to full-time staff, long enough shifts, or when switched off", () => {
+    expect(byCat(calculatePay([shift("a", "2026-11-11T09:00", "2026-11-11T12:00")], perm, DEFAULT_RULES, none, TZ))).toEqual({ ORDINARY: 180 });
+    expect(byCat(calculatePay([shift("a", "2026-11-11T09:00", "2026-11-11T13:00")], casual, DEFAULT_RULES, none, TZ))).toEqual({ ORDINARY: 240 });
+    expect(byCat(calculatePay([shift("a", "2026-11-11T09:00", "2026-11-11T12:00")], casual, { ...DEFAULT_RULES, minEngagementCasual: 0 }, none, TZ))).toEqual({ ORDINARY: 180 });
+  });
+  it("counts paid time after the unpaid break", () => {
+    const l = calculatePay([shift("a", "2026-11-11T09:00", "2026-11-11T13:00", 30)], casual, DEFAULT_RULES, none, TZ);
+    expect(byCat(l)).toEqual({ ORDINARY: 210, MIN_ENGAGEMENT: 30 });
+  });
+});

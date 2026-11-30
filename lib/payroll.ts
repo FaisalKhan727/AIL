@@ -37,6 +37,7 @@ export const CATEGORIES = [
   "OT_SUNDAY",
   "OT_PUBLIC_HOLIDAY",
   "SHORT_BREAK",
+  "MIN_ENGAGEMENT",
   "ALLOWANCE",
   "ADJUSTMENT",
 ] as const;
@@ -54,14 +55,15 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   OT_SUNDAY: "Overtime (Sunday)",
   OT_PUBLIC_HOLIDAY: "Overtime (public holiday)",
   SHORT_BREAK: "Less than 8 hours between shifts",
+  MIN_ENGAGEMENT: "Minimum engagement top-up",
   ALLOWANCE: "Allowance",
   ADJUSTMENT: "Adjustment",
 };
 
 /** Categories paid by the hour at a multiple of the base rate. */
-export type RateCategory = Exclude<Category, "ADJUSTMENT" | "ALLOWANCE">;
+export type RateCategory = Exclude<Category, "ADJUSTMENT" | "ALLOWANCE" | "MIN_ENGAGEMENT">;
 export type RateTable = Record<RateCategory, number>;
-export const RATE_CATEGORIES = CATEGORIES.filter((c) => c !== "ADJUSTMENT" && c !== "ALLOWANCE") as RateCategory[];
+export const RATE_CATEGORIES = CATEGORIES.filter((c) => c !== "ADJUSTMENT" && c !== "ALLOWANCE" && c !== "MIN_ENGAGEMENT") as RateCategory[];
 
 export const ALLOWANCE_UNITS = ["HOUR", "SHIFT", "WEEK", "KM", "EACH"] as const;
 export type AllowanceUnit = (typeof ALLOWANCE_UNITS)[number];
@@ -116,6 +118,11 @@ export interface PayRules {
   /** Hours off needed between shifts; a shift starting sooner is paid at
    *  the SHORT_BREAK rate. 0 turns the penalty off. */
   minBreakHours: number;
+  /** Minimum paid hours per engagement. A shorter shift is topped up to this
+   *  at the ordinary rate. 0 turns it off. Check the award: the Security
+   *  Services award sets a minimum for casuals. */
+  minEngagementCasual: number;
+  minEngagementPartTime: number;
   permanent: RateTable;
   casual: RateTable;
   allowances: AllowanceRule[];
@@ -131,6 +138,8 @@ export const DEFAULT_RULES: PayRules = {
   weeklyOtCasual: true,
   // Award cl. 22: 8 hours off between shifts, else 200% until released.
   minBreakHours: 8,
+  minEngagementCasual: 4,
+  minEngagementPartTime: 0,
   permanent: {
     ORDINARY: 1,
     NIGHT: 1.217,
@@ -184,6 +193,8 @@ export function normaliseRules(raw: unknown): PayRules {
     weeklyOtHours: num(r.weeklyOtHours, DEFAULT_RULES.weeklyOtHours, 1, 168),
     weeklyOtCasual: typeof r.weeklyOtCasual === "boolean" ? r.weeklyOtCasual : DEFAULT_RULES.weeklyOtCasual,
     minBreakHours: num(r.minBreakHours, DEFAULT_RULES.minBreakHours, 0, 24),
+    minEngagementCasual: num(r.minEngagementCasual, DEFAULT_RULES.minEngagementCasual, 0, 12),
+    minEngagementPartTime: num(r.minEngagementPartTime, DEFAULT_RULES.minEngagementPartTime, 0, 12),
     permanent: table(r.permanent, DEFAULT_RULES.permanent),
     casual: table(r.casual, DEFAULT_RULES.casual),
     allowances: Array.isArray(r.allowances) ? normaliseAllowances(r.allowances) : DEFAULT_ALLOWANCES,
@@ -220,6 +231,7 @@ export const SUPERABLE: Record<Category, boolean> = {
   OT_PUBLIC_HOLIDAY: false,
   // Paid for ordinary hours worked, so part of ordinary time earnings.
   SHORT_BREAK: true,
+  MIN_ENGAGEMENT: true, // paid as ordinary hours
   ALLOWANCE: false, // per allowance rule
   ADJUSTMENT: false,
 };
@@ -425,6 +437,12 @@ export function calculatePay(
       }
     }
 
+    // Minimum engagement: a shift shorter than the minimum is topped up to
+    // it at the ordinary rate (the top-up isn't time worked, so it doesn't
+    // count towards overtime thresholds).
+    const minHours = guard.employmentType === "CASUAL" ? rules.minEngagementCasual : guard.employmentType === "PART_TIME" ? rules.minEngagementPartTime : 0;
+    if (minHours > 0 && paid < minHours * 60) push(ps[0].date, "MIN_ENGAGEMENT", Math.round(minHours * 60 - paid));
+
     // Allowances: standing ones from the guard and the site, then claims.
     const wk2 = weekKey(ps[0].date);
     const add = (rule: AllowanceRule, units: number) => {
@@ -471,7 +489,7 @@ export function calculatePay(
   }
 
   for (const l of lines) {
-    l.multiplier = table[l.category as RateCategory];
+    l.multiplier = l.category === "MIN_ENGAGEMENT" ? table.ORDINARY : table[l.category as RateCategory];
     l.amount = round2((l.minutes / 60) * hourlyRate(guard.baseRate, l.multiplier));
   }
   return [...lines, ...allowanceLines];
