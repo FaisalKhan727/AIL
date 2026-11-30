@@ -1226,3 +1226,26 @@ model EmailLog {
   @@index([invoiceId])
   @@index([quoteId])
 }
+
+// A target for one client, location or the whole company over a month or a
+// week. Compared with the profitability engine's actual and forecast figures
+// on the Reports page (lib/server/budgets.ts).
+model Budget {
+  id          String   @id @default(cuid())
+  companyId   String
+  scope       String // CLIENT | SITE | COMPANY
+  scopeId     String? // client or site id; null for COMPANY
+  period      String // MONTH | WEEK
+  periodStart DateTime @db.Date // first day of the month, or the Monday
+  hours       Decimal?
+  labourCost  Decimal? // wages + super, ex GST
+  revenue     Decimal? // ex GST
+  marginPct   Decimal?
+  notes       String   @default("")
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([companyId, scope, scopeId, period, periodStart])
+  @@index([companyId, period, periodStart])
+}
