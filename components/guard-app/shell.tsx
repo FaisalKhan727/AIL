@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { OfflineBanner, OfflineSync } from "@/components/guard-app/offline";
 import { UnreadBadge } from "@/components/messaging/tab-badge";
 import { InspectionSync } from "@/components/guard-app/inspection-sync";
+import { PatrolSync } from "@/components/guard-app/patrol-sync";
 
 const TABS = [
   { href: "/m", label: "Today", icon: Home },
@@ -32,6 +33,7 @@ export function GuardShell({ children }: { children: React.ReactNode }) {
       </header>
       <OfflineSync />
       <InspectionSync />
+      <PatrolSync />
       <main className="px-4 pb-tabbar pt-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t bg-card pb-safe sm:border-x" aria-label="Primary">
         <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>

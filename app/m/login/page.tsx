@@ -18,7 +18,9 @@ export default function GuardLoginPage() {
 
 function GuardLogin() {
   const router = useRouter();
-  const ended = useSearchParams().get("ended");
+  const params = useSearchParams();
+  const ended = params.get("ended");
+  const next = params.get("next");
   const [step, setStep] = React.useState<"phone" | "code">("phone");
   const [phone, setPhone] = React.useState("");
   const [code, setCode] = React.useState("");
@@ -58,7 +60,8 @@ function GuardLogin() {
       setError("That code is wrong or has expired.");
       return;
     }
-    router.replace("/m");
+    // Back to where they were going (e.g. a checkpoint label scanned before signing in), within the staff app only.
+    router.replace(next && /^\/m\/[\w/?=&%.-]*$/.test(next) ? next : "/m");
     router.refresh();
   }
 

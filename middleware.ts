@@ -17,7 +17,8 @@ const adminAuth = withAuth((req) => withRequestInfo(req), { pages: { signIn: "/l
 // its own sign-in: its layout and route handlers check for a guard session,
 // so an unauthenticated guard lands on /m/login rather than the admin login.
 function isGuardApp(pathname: string): boolean {
-  return pathname === "/m" || pathname.startsWith("/m/") || pathname.startsWith("/api/m/");
+  // /c/<token>: a patrol checkpoint's QR label, opened by a phone camera (app/c).
+  return pathname === "/m" || pathname.startsWith("/m/") || pathname.startsWith("/api/m/") || pathname.startsWith("/c/");
 }
 
 // A site tablet's kiosk page shows the rotating QR code without anyone
