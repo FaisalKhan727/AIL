@@ -44,11 +44,24 @@ interface Timesheet {
   gapMins: number | null;
   shortBreakWaived: boolean;
   claims: AllowanceClaim[];
+  clockInMethod?: string | null;
+  clockOutMethod?: string | null;
+  clockInDistanceM?: number | null;
+  offSite?: boolean;
+  recordedOffline?: boolean;
+  breaks?: { id: string; startAt: string; endAt: string | null; paid: boolean; mins: number }[];
+  pendingAdjustment?: { id: string; reason: string } | null;
 }
 interface Resp { period: { start: string; end: string }; frequency: string; timesheets: Timesheet[]; allowances: AllowanceRule[]; minBreakHours: number }
 type Filter = "all" | "todo" | "flagged" | "disputed" | "approved";
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
+const METHOD: Record<string, string> = { GPS: "GPS", QR: "QR", KIOSK: "Kiosk", OFFLINE: "Offline", ADMIN: "Office" };
+/** Worked minus rostered paid hours (positive = longer than rostered). */
+const variance = (t: Timesheet) => {
+  const rostered = (new Date(t.rosteredEnd).getTime() - new Date(t.rosteredStart).getTime()) / 3_600_000 - t.breakMins / 60;
+  return Math.round((t.hours - rostered) * 100) / 100;
+};
 const SOURCE: Record<Timesheet["source"], [string, "green" | "blue" | "grey"]> = {
   CLOCK: ["Clocked", "green"],
   EDITED: ["Edited", "blue"],
@@ -123,6 +136,8 @@ export default function TimesheetsPage() {
       Status: t.status,
       "Approved by": t.approvedBy ?? "",
       Flags: t.flags.map((f) => f.label).join("; "),
+      "Variance vs roster (h)": variance(t),
+      "Clock method": [t.clockInMethod, t.clockOutMethod].filter(Boolean).join(" / "),
       Allowances: t.claims.map((c) => `${allowanceName(c.code)} × ${c.qty}`).join("; "),
       "Pay run": t.payRun ? `#${t.payRun.number}` : "",
     }));
@@ -239,8 +254,13 @@ export default function TimesheetsPage() {
                   <TableCell className="whitespace-nowrap">
                     <span className="num text-[13px]">{fmtTime(t.start)}–{fmtTime(t.end)}</span>{" "}
                     <Pill tone={SOURCE[t.source][1]} className="ml-1">{SOURCE[t.source][0]}</Pill>
+                    {t.clockInMethod && <span className="ml-1.5 text-[11px] text-muted-foreground" title={t.clockInDistanceM != null ? `${t.clockInDistanceM} m from the location at clock-in` : undefined}>{METHOD[t.clockInMethod] ?? t.clockInMethod}{t.clockOutMethod && t.clockOutMethod !== t.clockInMethod ? ` / ${METHOD[t.clockOutMethod] ?? t.clockOutMethod}` : ""}</span>}
+                    {(() => { const v = variance(t); return t.source !== "ROSTER" && Math.abs(v) >= 0.25 ? <div className={`num text-[11px] ${v > 0 ? "text-warning" : "text-muted-foreground"}`}>{v > 0 ? "+" : ""}{v.toFixed(2)} h vs roster</div> : null; })()}
                   </TableCell>
-                  <TableCell className="num text-right text-xs">{t.breakMins ? `${t.breakMins}m` : "—"}</TableCell>
+                  <TableCell className="num text-right text-xs" title={t.breaks?.length ? t.breaks.map((b) => `${fmtTime(b.startAt)}–${b.endAt ? fmtTime(b.endAt) : "open"}${b.paid ? " (paid)" : ""}`).join(", ") : undefined}>
+                    {t.breakMins ? `${t.breakMins}m` : "—"}
+                    {t.breaks && t.breaks.length > 0 && <div className="text-[11px] text-muted-foreground">{t.breaks.length} recorded</div>}
+                  </TableCell>
                   <TableCell className="num text-right font-medium">{t.hours.toFixed(2)}</TableCell>
                   <TableCell className="max-w-[14rem]">
                     {t.flags.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : (
@@ -253,6 +273,7 @@ export default function TimesheetsPage() {
                         {t.claims.map((c) => <Pill key={c.code} tone="blue">{allowanceName(c.code)}{c.qty !== 1 ? ` × ${c.qty}` : ""}</Pill>)}
                       </div>
                     )}
+                    {t.pendingAdjustment && <Link href="/requests" className="mt-0.5 block text-xs text-primary hover:underline">Time correction requested</Link>}
                     {t.shortBreakWaived && <div className="mt-0.5 text-xs text-muted-foreground">Short-break penalty waived</div>}
                     {t.note && <div className="mt-0.5 truncate text-xs text-muted-foreground" title={t.note}>“{t.note}”</div>}
                   </TableCell>
