@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, FilePlus2, MapPin } from "lucide-react";
+import { ChevronRight, ClipboardCheck, FilePlus2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { fmtTime } from "@/lib/date";
@@ -15,6 +15,7 @@ export interface WorkResp {
   patrols: { id: string; code: string; name: string; date: string; status: string; stopCount: number; done: number }[];
   training: { id: string; title: string; category: string; mandatory: boolean; status: string; score: number | null; dueAt: string | null; expiresAt: string | null }[];
   sites: { id: string; name: string; address: string }[];
+  isSupervisor?: boolean;
 }
 
 export default function GuardWork() {
@@ -75,6 +76,12 @@ export default function GuardWork() {
           ))}
         </ul>
       </section>
+
+      {data.isSupervisor && (
+        <Button asChild variant="outline" className="h-12 w-full text-base">
+          <Link href="/m/inspections"><ClipboardCheck className="h-4 w-4" /> Site inspections</Link>
+        </Button>
+      )}
 
       <Button asChild variant="outline" className="h-12 w-full text-base">
         <Link href="/m/work/incident"><FilePlus2 className="h-4 w-4" /> Report an incident</Link>

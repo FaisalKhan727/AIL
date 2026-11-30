@@ -25,6 +25,7 @@ const NAV = [
   { href: "/client/incidents", label: "Incidents" },
   { href: "/client/patrols", label: "Patrols and alarms" },
   { href: "/client/invoices", label: "Invoices and quotes" },
+  { href: "/client/reports", label: "Service reports" },
   { href: "/client/requests", label: "Requests" },
 ];
 

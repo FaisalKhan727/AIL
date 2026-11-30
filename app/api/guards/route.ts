@@ -63,6 +63,7 @@ export async function POST(req: Request) {
         payRate: data.payRate?.toString(),
         employmentType: data.employmentType,
         permanentNight: data.permanentNight,
+        isSupervisor: data.isSupervisor,
         allowances: data.allowances,
         payrollRef: data.payrollRef,
         notes: data.notes,

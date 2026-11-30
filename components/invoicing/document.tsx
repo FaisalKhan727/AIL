@@ -98,7 +98,7 @@ export function DocumentView({ doc, template, profile, logo }: { doc: DocData; t
     <article className="doc-sheet bg-white text-[12.5px] leading-[1.45] text-neutral-900" style={{ fontFamily: "var(--font-sans), system-ui, sans-serif" }}>
       <div className="h-1.5" style={{ background: accent }} />
       <div className="px-10 pb-10 pt-8">
-        <header className="flex items-start justify-between gap-8">
+        <header className="doc-header flex items-start justify-between gap-8">
           <div className="min-w-0">
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element

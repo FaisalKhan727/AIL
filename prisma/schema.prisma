@@ -72,6 +72,8 @@ model Guard {
   emergencyPhone     String?
   emergencyRelation  String?
   homeSuburb         String? // for "near this site" hints
+  // Can carry out site inspections from the staff app.
+  isSupervisor       Boolean        @default(false)
   availability       Availability[]
   leave              LeaveRequest[]
 
@@ -768,6 +770,116 @@ model PatrolScan {
   job PatrolJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@unique([jobId, stopId])
+}
+
+// ---- Inspections and service reports
+// A supervisor (Guard.isSupervisor) or an admin walks a site with a checklist
+// template; the answers are scored (lib/inspections.ts) and failures raise
+// follow-up actions. Service reports summarise a client's period from real
+// data (lib/server/service-reports.ts); issuing one freezes a snapshot behind
+// an unguessable /r/<token> link.
+
+model InspectionTemplate {
+  id         String   @id @default(cuid())
+  companyId  String
+  name       String
+  // [{ id, text, kind: PASS_FAIL | SCORE_1_5 | TEXT, required, critical }]
+  items      Json     @default("[]")
+  active     Boolean  @default(true)
+  // Built-in starter templates (lib/inspections.ts STARTER_TEMPLATES).
+  builtinKey String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  inspections Inspection[]
+
+  @@unique([companyId, builtinKey])
+  @@index([companyId])
+}
+
+model Inspection {
+  id                String    @id @default(cuid())
+  companyId         String
+  siteId            String
+  templateId        String
+  // Name and items as they were when inspected, so editing a template later
+  // never rewrites past results.
+  templateName      String
+  items             Json      @default("[]")
+  supervisorGuardId String?
+  adminUserId       String?
+  inspectorName     String
+  guardId           String? // the guard inspected, if any
+  shiftId           String?
+  startedAt         DateTime
+  completedAt       DateTime
+  answers           Json      @default("{}") // { [itemId]: { value, note? } }
+  score             Int // 0-100
+  result            String // PASS | ATTENTION | FAIL
+  criticalFailed    Boolean   @default(false)
+  notes             String?
+  lat               Float?
+  lng               Float?
+  // Client-generated id: a submission replayed from the phone's offline queue is applied once.
+  clientOpId        String?
+  notifiedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  template InspectionTemplate @relation(fields: [templateId], references: [id])
+  photos   InspectionPhoto[]
+  actions  InspectionAction[]
+
+  @@unique([companyId, clientOpId])
+  @@index([companyId, completedAt])
+  @@index([siteId, completedAt])
+}
+
+// Kept in its own table so list queries never drag the image bytes along.
+model InspectionPhoto {
+  id           String   @id @default(cuid())
+  inspectionId String
+  itemId       String?
+  mime         String
+  size         Int
+  data         Bytes
+  createdAt    DateTime @default(now())
+
+  inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([inspectionId])
+}
+
+model InspectionAction {
+  id           String    @id @default(cuid())
+  inspectionId String
+  companyId    String
+  itemId       String?
+  text         String
+  assignee     String?
+  dueDate      DateTime? // date-only
+  status       String    @default("OPEN") // OPEN | DONE
+  doneAt       DateTime?
+  doneBy       String?
+  createdAt    DateTime  @default(now())
+
+  inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([inspectionId])
+}
+
+model ServiceReport {
+  id          String   @id @default(cuid())
+  companyId   String
+  clientId    String
+  from        String // local yyyy-MM-dd, inclusive
+  to          String // local yyyy-MM-dd, inclusive
+  issuedAt    DateTime @default(now())
+  issuedBy    String
+  snapshot    Json
+  publicToken String   @unique
+
+  @@index([companyId, clientId, issuedAt])
 }
 
 // ---------------------------------------------------------------------------

@@ -19,7 +19,7 @@ function isKiosk(pathname: string): boolean {
 // A client's view of a quote (/q) or an issued invoice (/i). The random token
 // in the URL is the credential and opens only that one document.
 function isClientDocument(pathname: string): boolean {
-  return pathname.startsWith("/q/") || pathname.startsWith("/api/q/") || pathname.startsWith("/i/");
+  return pathname.startsWith("/q/") || pathname.startsWith("/api/q/") || pathname.startsWith("/i/") || pathname.startsWith("/r/");
 }
 
 // Messaging and the native-app API are used with a cookie (console, /m) or a
