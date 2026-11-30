@@ -2,7 +2,7 @@
 // so the print route and the public links render it on the server and the
 // template editor renders the same component as its live preview.
 import * as React from "react";
-import { COLUMN_LABEL, dmy, formatAbn, type CompanyProfile, type InvoiceTemplate, type TemplateColumn } from "@/lib/billing";
+import { COLUMN_LABEL, RATE_LABEL, dmy, formatAbn, type CompanyProfile, type InvoiceTemplate, type RateType, type TemplateColumn } from "@/lib/billing";
 import { money } from "@/lib/ops";
 
 export interface DocLine {
@@ -17,6 +17,7 @@ export interface DocLine {
   guardName?: string | null;
   startTime?: string | null;
   endTime?: string | null;
+  rateType?: string | null; // static guarding lines
 }
 
 export interface DocData {
@@ -54,6 +55,23 @@ function cell(l: DocLine, c: TemplateColumn): string {
   if (c === "guard") return l.guardName ?? "";
   if (c === "times") return l.startTime && l.endTime ? `${l.startTime}–${l.endTime}` : "";
   return "";
+}
+
+/**
+ * Static guarding lines are described from their fields, leaving out what a
+ * visible column already shows; the guard's name appears only in its column.
+ * Other lines (patrols, extras, quotes) use their stored description.
+ */
+function describe(l: DocLine, shown: TemplateColumn[]): string {
+  if (!l.rateType || !(l.rateType in RATE_LABEL)) return l.description;
+  const summary = !l.startTime;
+  const bits = ["Static guarding"];
+  if (l.siteName && !shown.includes("site")) bits.push(l.siteName);
+  if (l.serviceDate && !shown.includes("date")) bits.push(summary ? `week commencing ${dmy(l.serviceDate)}` : dmy(l.serviceDate));
+  else if (summary && l.serviceDate) bits.push("week");
+  if (l.startTime && l.endTime && !shown.includes("times")) bits.push(`${l.startTime}–${l.endTime}`);
+  bits.push(`${RATE_LABEL[l.rateType as RateType]} rate`);
+  return bits.join(" · ");
 }
 
 const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
@@ -141,7 +159,7 @@ export function DocumentView({ doc, template, profile, logo }: { doc: DocData; t
             {doc.lines.map((l, i) => (
               <tr key={l.id ?? i} className="border-b border-neutral-200 align-top">
                 {dataCols.map((c) => <td key={c} className="whitespace-nowrap py-1.5 pr-3 tabular-nums">{cell(l, c)}</td>)}
-                <td className="py-1.5 pr-3">{l.description}</td>
+                <td className="py-1.5 pr-3">{describe(l, dataCols)}</td>
                 {showQty && <td className="py-1.5 pr-3 text-right tabular-nums">{qty(l.quantity)}{l.unit ? <span className="text-neutral-500"> {l.unit}{l.quantity === 1 ? "" : "s"}</span> : null}</td>}
                 {showRate && <td className="py-1.5 pr-3 text-right tabular-nums">{money(l.unitPrice)}</td>}
                 <td className="py-1.5 text-right tabular-nums">{money(l.amount)}</td>

@@ -90,7 +90,7 @@ export function invoiceDoc(inv: ReturnType<typeof serialiseInvoice>, tz: string)
     billTo: { name: inv.client.name, abn: inv.client.abn, address: inv.client.address, contact: inv.client.contactName, email: inv.client.billingEmail || inv.client.contactEmail },
     lines: inv.lines.map((l) => ({
       id: l.id, description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount,
-      serviceDate: l.serviceDate ? l.serviceDate.toISOString().slice(0, 10) : null, siteName: l.siteName, guardName: l.guardName, startTime: l.startTime, endTime: l.endTime,
+      serviceDate: l.serviceDate ? l.serviceDate.toISOString().slice(0, 10) : null, siteName: l.siteName, guardName: l.guardName, startTime: l.startTime, endTime: l.endTime, rateType: l.rateType,
     })),
     gstRate: inv.gstRate,
     subtotal: inv.subtotal,

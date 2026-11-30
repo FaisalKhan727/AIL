@@ -41,8 +41,8 @@ const SAMPLE_PROFILE_NOTE = "Sample lines; your real invoices use your timesheet
 
 function sampleDoc(t: InvoiceTemplate, next: number, terms: number): DocData {
   const lines = [
-    { description: "Main entrance · Ordinary rate", quantity: 8, unitPrice: 0, amount: 0, serviceDate: "2026-11-02", siteName: "Sample location", guardName: "A. Guard", startTime: "06:00", endTime: "14:00" },
-    { description: "Main entrance · Night rate", quantity: 8, unitPrice: 0, amount: 0, serviceDate: "2026-11-02", siteName: "Sample location", guardName: "B. Guard", startTime: "22:00", endTime: "06:00" },
+    { description: "Static guarding", quantity: 8, unitPrice: 0, amount: 0, serviceDate: "2026-11-02", siteName: "Sample location", guardName: "A. Guard", startTime: "06:00", endTime: "14:00", rateType: "ORDINARY" },
+    { description: "Static guarding", quantity: 8, unitPrice: 0, amount: 0, serviceDate: "2026-11-02", siteName: "Sample location", guardName: "B. Guard", startTime: "22:00", endTime: "06:00", rateType: "NIGHT" },
   ];
   return {
     kind: "invoice", number: docLabel(t.invoicePrefix, next), status: "SENT", issueDate: "2026-11-09", dueDate: "2026-11-23", dueNote: `within ${terms} days`,

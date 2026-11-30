@@ -168,7 +168,9 @@ export function staticGuardLines(shifts: BillableShift[], mode: InvoiceDetail): 
   if (mode === "PER_SHIFT") {
     return sorted.flatMap((s) =>
       s.parts.map((p) => ({
-        description: `${s.siteName}${s.role ? ` · ${s.role}` : ""}${s.parts.length > 1 || p.rateType !== "ORDINARY" ? ` · ${RATE_LABEL[p.rateType]} rate` : ""}`,
+        // Complete on its own for accounting exports; the invoice renderer
+        // rebuilds it around the template's columns.
+        description: `${dmy(s.date)} — ${s.siteName}, ${s.startTime}–${s.endTime}${s.role ? `, ${s.role}` : ""} (${s.guardName}) · ${RATE_LABEL[p.rateType]} rate`,
         quantity: p.hours,
         unitPrice: p.rate,
         shiftId: s.id,
