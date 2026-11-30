@@ -13,6 +13,22 @@ const FIFTEEN_MIN = 15 * 60_000;
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 const ONE_DAY_SECONDS = 60 * 60 * 24;
 
+/**
+ * Client portal users (the security company's customers) sign in on the same
+ * form. Refused when disabled or when their client is no longer active.
+ * Rate limiting has already been applied by the caller.
+ */
+async function authorizeClientUser(email: string, password: string) {
+  const cu = await prisma.clientUser.findUnique({ where: { email } });
+  if (!cu || cu.disabledAt) return null;
+  if (!(await bcrypt.compare(password, cu.passwordHash))) return null;
+  const client = await prisma.client.findFirst({ where: { id: cu.clientId, companyId: cu.companyId, active: true }, select: { id: true } });
+  if (!client) return null;
+  clear(`login:email:${email}`);
+  await prisma.clientUser.update({ where: { id: cu.id }, data: { lastLoginAt: new Date() } });
+  return { id: cu.id, email: cu.email, name: cu.name, role: "CLIENT", companyId: cu.companyId, clientId: cu.clientId, tv: cu.tokenVersion };
+}
+
 export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
@@ -41,7 +57,8 @@ export const authOptions: NextAuthOptions = {
         if (!user) {
           // Subcontractor portal users sign in on the same form.
           const sub = await prisma.subcontractorUser.findUnique({ where: { email } });
-          if (!sub || sub.disabledAt) return null;
+          if (!sub) return authorizeClientUser(email, credentials.password);
+          if (sub.disabledAt) return null;
           if (!(await bcrypt.compare(credentials.password, sub.passwordHash))) return null;
           const company = await prisma.subcontractor.findFirst({ where: { id: sub.subcontractorId, companyId: sub.companyId, status: { not: "SUSPENDED" } } });
           if (!company) return null;
@@ -115,12 +132,13 @@ export const authOptions: NextAuthOptions = {
         }
       }
       if (user) {
-        const u = user as { id?: string; role?: string; companyId?: string; tv?: number; subcontractorId?: string };
+        const u = user as { id?: string; role?: string; companyId?: string; tv?: number; subcontractorId?: string; clientId?: string };
         token.uid = u.id;
         token.role = u.role ?? "MANAGER";
         token.companyId = u.companyId;
         token.tv = u.tv ?? 0;
         token.subcontractorId = u.subcontractorId;
+        token.clientId = u.clientId;
         token.signedInAt = Date.now();
       }
       return token;
@@ -133,6 +151,7 @@ export const authOptions: NextAuthOptions = {
         su.companyId = token.companyId as string;
         (su as { tv?: number; signedInAt?: number }).tv = (token.tv as number | undefined) ?? 0;
         (su as { subcontractorId?: string }).subcontractorId = token.subcontractorId as string | undefined;
+        (su as { clientId?: string }).clientId = token.clientId as string | undefined;
         (su as { tv?: number; signedInAt?: number }).signedInAt = (token.signedInAt as number | undefined) ?? 0;
       }
       return session;

@@ -16,9 +16,9 @@ export async function requireAdmin(): Promise<{ error: NextResponse } | AdminAut
   if (!session?.user?.id || !session.user.companyId) {
     return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
   }
-  // Guard-app sessions share the NextAuth cookie but must never reach an
-  // admin endpoint.
-  if (session.user.role === "GUARD") {
+  // Guard-app and portal sessions share the NextAuth cookie but must never
+  // reach an admin endpoint.
+  if (session.user.role === "GUARD" || session.user.role === "CLIENT") {
     return { error: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
   }
   const admin = await currentAdmin(session);
@@ -80,6 +80,40 @@ export async function requireSubcontractor(): Promise<{ error: NextResponse } | 
   const company = await prisma.subcontractor.findFirst({ where: { id: row.subcontractorId, companyId: row.companyId, status: { not: "SUSPENDED" } }, select: { id: true } });
   if (!company) return { error: NextResponse.json({ error: "Portal access for your company is suspended." }, { status: 403 }) };
   return { userId: row.id, companyId: row.companyId, subcontractorId: row.subcontractorId, name: row.name };
+}
+
+export interface ClientAuth { userId: string; companyId: string; clientId: string; name: string }
+
+type ClientCheck = { ok: true; auth: ClientAuth } | { ok: false; status: 401 | 403; message: string };
+
+/**
+ * The client portal user behind a session, re-checked against the database on
+ * every request: refused when disabled, after a password reset (tokenVersion),
+ * or once their client is made inactive or deleted. Admin, guard and
+ * subcontractor sessions are refused.
+ */
+export async function currentClient(session: Session | null): Promise<ClientCheck> {
+  const u = session?.user as { id?: string; role?: string; companyId?: string; tv?: number; clientId?: string; signedInAt?: number } | undefined;
+  if (!u?.id || u.role !== "CLIENT" || !u.clientId) return { ok: false, status: 401, message: "unauthorized" };
+  // Client users sign in less often than staff; still, sessions end after 30 days.
+  if (u.signedInAt && Date.now() - u.signedInAt > 30 * 86_400_000) return { ok: false, status: 401, message: "Your session has ended. Sign in again." };
+  const row = await prisma.clientUser.findUnique({ where: { id: u.id } });
+  if (!row || row.disabledAt || row.tokenVersion !== (u.tv ?? 0) || row.companyId !== u.companyId || row.clientId !== u.clientId) {
+    return { ok: false, status: 401, message: "Your session has ended. Sign in again." };
+  }
+  const client = await prisma.client.findFirst({ where: { id: row.clientId, companyId: row.companyId, active: true }, select: { id: true } });
+  if (!client) return { ok: false, status: 403, message: "Portal access for your organisation is turned off." };
+  return { ok: true, auth: { userId: row.id, companyId: row.companyId, clientId: row.clientId, name: row.name } };
+}
+
+/**
+ * Client portal routes (/api/client/*). Everything a client user sees must be
+ * scoped by both companyId and clientId from here, never from the request.
+ */
+export async function requireClient(): Promise<{ error: NextResponse } | ClientAuth> {
+  const r = await currentClient(await getServerSession(authOptions));
+  if (!r.ok) return { error: NextResponse.json({ error: r.message }, { status: r.status }) };
+  return r.auth;
 }
 
 /** For routes only an owner may use. */
