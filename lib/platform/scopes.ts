@@ -7,6 +7,7 @@ export const SCOPES = [
   "sites:read",
   "clients:read",
   "invoices:read",
+  "patrols:read",
   "webhooks:manage",
 ] as const;
 export type Scope = (typeof SCOPES)[number];
@@ -19,5 +20,6 @@ export const SCOPE_LABELS: Record<Scope, string> = {
   "sites:read": "Read locations",
   "clients:read": "Read clients",
   "invoices:read": "Read invoices",
+  "patrols:read": "Read patrols, patrol jobs and checkpoint scans",
   "webhooks:manage": "Manage webhook endpoints",
 };

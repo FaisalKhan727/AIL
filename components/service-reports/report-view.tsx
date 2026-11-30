@@ -149,6 +149,14 @@ export function ServiceReportView({ report: r, template, profile, logo, issued }
                 <Figure label="Completion" value={pct(r.patrols.completionPct)} sub={`Target ${r.patrols.slaPct}%`} testId="fig-patrol-pct" />
                 <Figure label="Target" value={r.patrols.metSla === null ? "—" : r.patrols.metSla ? "Met" : "Not met"} testId="fig-patrol-sla" />
               </div>
+              {/* Checkpoint detail; reports issued before it existed don't have it. */}
+              {(Boolean(r.patrols.lateTours) || Boolean(r.patrols.missedCheckpoints?.length) || r.patrols.avgGapMins != null) && (
+                <p className="mt-2 text-[12px] text-neutral-700" data-testid="patrol-detail">
+                  {r.patrols.lateTours ? `${r.patrols.lateTours} tour${r.patrols.lateTours === 1 ? "" : "s"} started late. ` : ""}
+                  {r.patrols.avgGapMins != null ? `Average ${r.patrols.avgGapMins} min between checkpoints. ` : ""}
+                  {r.patrols.missedCheckpoints?.length ? `Missed checkpoints: ${r.patrols.missedCheckpoints.map((m) => `${m.name}${m.count > 1 ? ` (${m.count})` : ""}`).join(", ")}.` : ""}
+                </p>
+              )}
               <table className="mt-3 w-full border-collapse">
                 <thead><tr><th className={th}>Night</th><th className={th}>Run</th><th className={th}>Status</th><th className={`${th} text-right`}>Checkpoints</th></tr></thead>
                 <tbody>{r.patrols.rows.map((j) => <tr key={j.id}><td className={`${td} num`}>{dmy(j.date)}</td><td className={td}>{j.run}</td><td className={td}>{title(j.status)}</td><td className={tdn}>{j.scanned} / {j.stopCount}</td></tr>)}</tbody>
