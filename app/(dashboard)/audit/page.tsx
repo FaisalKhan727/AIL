@@ -117,15 +117,15 @@ export default function AuditLogPage() {
         <div className="overflow-hidden rounded-lg border bg-card">
           <Table>
             <TableHeader>
-              <TableRow><TableHead className="w-[150px]">When</TableHead><TableHead>Who</TableHead><TableHead>What</TableHead><TableHead className="hidden md:table-cell">Action</TableHead></TableRow>
+              <TableRow><TableHead className="hidden w-[150px] sm:table-cell">When</TableHead><TableHead className="hidden sm:table-cell">Who</TableHead><TableHead>What</TableHead><TableHead className="hidden md:table-cell">Action</TableHead></TableRow>
             </TableHeader>
             <TableBody>
               {events.map((e) => (
                 <React.Fragment key={e.id}>
                   <TableRow className="cursor-pointer" onClick={() => setOpen(open === e.id ? null : e.id)}>
-                    <TableCell className="num whitespace-nowrap text-[13px] text-muted-foreground">{new Date(e.at).toLocaleString("en-AU", { dateStyle: "short", timeStyle: "short" })}</TableCell>
-                    <TableCell className="text-[13px]"><span className="mr-1.5">{e.actorName ?? "Unknown"}</span><Pill tone={ACTOR_TONE[e.actorType] ?? "grey"}>{actorLabel(e.actorType)}</Pill></TableCell>
-                    <TableCell className={`text-[13px] ${failed(e.action) ? "text-destructive" : ""}`}>{e.summary}</TableCell>
+                    <TableCell className="hidden sm:table-cell num whitespace-nowrap text-[13px] text-muted-foreground">{new Date(e.at).toLocaleString("en-AU", { dateStyle: "short", timeStyle: "short" })}</TableCell>
+                    <TableCell className="hidden text-[13px] sm:table-cell"><span className="mr-1.5">{e.actorName ?? "Unknown"}</span><Pill tone={ACTOR_TONE[e.actorType] ?? "grey"}>{actorLabel(e.actorType)}</Pill></TableCell>
+                    <TableCell className="text-[13px] [overflow-wrap:anywhere]"><span className={failed(e.action) ? "text-destructive" : ""}>{e.summary}</span><span className="mt-0.5 block text-[12px] text-muted-foreground sm:hidden">{e.actorName ?? "Unknown"} · {new Date(e.at).toLocaleString("en-AU", { dateStyle: "short", timeStyle: "short" })}</span></TableCell>
                     <TableCell className="hidden font-mono text-[12px] text-muted-foreground md:table-cell">{e.action}</TableCell>
                   </TableRow>
                   {open === e.id && (

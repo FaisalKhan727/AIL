@@ -25,7 +25,7 @@ export function asBearer(token: string) {
   g.__headers = new Headers({ authorization: `Bearer ${token}` });
 }
 
-type Handler = (req: Request, ctx: { params: Record<string, string> }) => Promise<Response> | Response;
+type Handler = (req: Request, ctx: { params: any }) => Promise<Response> | Response;
 
 export async function call(handler: Handler, opts: { method?: string; path?: string; body?: unknown; params?: Record<string, string>; headers?: Record<string, string> } = {}) {
   const headers = new Headers(opts.headers);
