@@ -678,10 +678,33 @@ body.dragging .sched td > * { pointer-events: none; }
 .sr-sec h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; color: var(--doc-accent); }
 .sr-sec p { margin: 0; }
 .sr-sec { overflow-x: auto; } .srep { min-width: 0; } #sr-preview { min-width: 0; overflow: hidden; } .doc-top .doc-kind, .doc-stamp { text-align: right; } @media (max-width: 520px) { .doc-top .doc-title, .doc-top .doc-kind, .doc-stamp { text-align: left; } }
+/* ---------- Phase 6 ---------- */
+.authwrap { display: grid; place-items: start center; padding: 24px 0 48px; }
+.authcard { width: min(480px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+.mailcard { border: 1px dashed var(--line-strong); border-radius: 8px; padding: 14px; background: var(--sunken); }
+.acctbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; font-size: 13px; }
+.acctbar .grow { flex: 1 1 14rem; min-width: 0; }
+.acctbar.warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn-ink); }
+.acctbar.bad { border-color: var(--bad-line); background: var(--bad-soft); color: var(--bad-ink); }
+.plans { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.plan.cur { box-shadow: inset 0 0 0 1px var(--accent); }
+.feats { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; font-size: 13px; }
+.feats li { display: flex; gap: 6px; align-items: center; }
+.feats li .ic { color: var(--ok); }
+.feats li.no { color: var(--muted); }
+.feats li.no .ic { color: var(--faint); }
+.codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; background: var(--sunken); font-size: 14px; }
+.secret { border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); padding: 8px 10px; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.menu-pop .mi { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font-size: 13px; color: var(--ink); text-align: left; }
+.menu-pop .mi:hover { background: var(--sunken); }
+.who.acct { border: 0; background: none; padding: 4px 6px; border-radius: 6px; }
+.who.acct:hover { background: var(--sunken); }
+.filters { margin-bottom: 14px; }
+.auditf { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 </style>
 <div id="app"></div><div id="modal"></div><div id="toasts" class="toasts" aria-live="polite"></div>
 <script>
-const ICONS={"dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"></rect>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"></path><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"></path><path d=\"M21 12h1\"></path><path d=\"M18.5 4.5 18 5\"></path><path d=\"M2 12h1\"></path><path d=\"M12 2v1\"></path><path d=\"m4.929 4.929.707.707\"></path><path d=\"M12 12v6\"></path>","incident":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>","calendar":"<path d=\"M8 2v4\"></path><path d=\"M16 2v4\"></path><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"></rect><path d=\"M3 10h18\"></path><path d=\"M8 14h.01\"></path><path d=\"M12 14h.01\"></path><path d=\"M16 14h.01\"></path><path d=\"M8 18h.01\"></path><path d=\"M12 18h.01\"></path><path d=\"M16 18h.01\"></path>","clipboard":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"></path><path d=\"M12 11h4\"></path><path d=\"M12 16h4\"></path><path d=\"M8 11h.01\"></path><path d=\"M8 16h.01\"></path>","badge":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"></path><path d=\"m9 12 2 2 4-4\"></path>","training":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"></path><path d=\"M22 10v6\"></path><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"></path>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"></circle><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"></path><circle cx=\"18\" cy=\"5\" r=\"3\"></circle>","truck":"<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"></path><path d=\"M15 18H9\"></path><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"></path><circle cx=\"17\" cy=\"18\" r=\"2\"></circle><circle cx=\"7\" cy=\"18\" r=\"2\"></circle>","receipt":"<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"></path><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"></path><path d=\"M12 17.5v-11\"></path>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"></path><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"></rect>","building":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"></path><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"></path><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"></path><path d=\"M10 6h4\"></path><path d=\"M10 10h4\"></path><path d=\"M10 14h4\"></path><path d=\"M10 18h4\"></path>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"></path><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"></path><path d=\"m21 3 1 11h-2\"></path><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"></path><path d=\"M3 4h8\"></path>","chart":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"></path><path d=\"M18 17V9\"></path><path d=\"M13 17V5\"></path><path d=\"M8 17v-3\"></path>","card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"></rect><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"></line>","plus":"<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>","x":"<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>","check":"<path d=\"M20 6 9 17l-5-5\"></path>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"></path><path d=\"m21.854 2.147-10.94 10.939\"></path>","message":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>","down":"<path d=\"m6 9 6 6 6-6\"></path>","up":"<path d=\"m18 15-6-6-6 6\"></path>","right":"<path d=\"m9 18 6-6-6-6\"></path>","pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"></path><circle cx=\"12\" cy=\"10\" r=\"3\"></circle>","phone":"<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z\"></path>","alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>","home":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path>","tasks":"<path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path><path d=\"M13 6h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 18h8\"></path>","user":"<circle cx=\"12\" cy=\"8\" r=\"5\"></circle><path d=\"M20 21a8 8 0 0 0-16 0\"></path>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"></path><circle cx=\"12\" cy=\"13\" r=\"3\"></circle>","fileplus":"<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M3 15h6\"></path><path d=\"M6 12v6\"></path>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"></path><circle cx=\"12\" cy=\"8\" r=\"6\"></circle>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"></path>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"></circle><path d=\"m21 21-4.3-4.3\"></path>","back":"<path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path>","monitor":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"></rect><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"></line><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"></line>","phoneapp":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"></rect><path d=\"M12 18h.01\"></path>","split":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M12 3v18\"></path>","clip":"<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"></path>","logout":"<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"></path><polyline points=\"16 17 21 12 16 7\"></polyline><line x1=\"21\" x2=\"9\" y1=\"12\" y2=\"12\"></line>","reset":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"></path><path d=\"m9 12 2 2 4-4\"></path>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"></line><line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"></line><line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"></line>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"></path><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"></path>","plug":"<path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\"></path><path d=\"m2 22 3-3\"></path><path d=\"M7.5 13.5 10 11\"></path><path d=\"M10.5 16.5 13 14\"></path><path d=\"m18 3-4 4h6l-4 4\"></path>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"></rect><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"></path>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"></path><path d=\"m15 5 4 4\"></path>","refresh":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"></path><path d=\"M21 3v5h-5\"></path><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"></path><path d=\"M8 16H3v5\"></path>","download":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><polyline points=\"7 10 12 15 17 10\"></polyline><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"></line>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"></path>","warn":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","activity":"<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"></path>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"></path><circle cx=\"12\" cy=\"12\" r=\"3\"></circle>","lifebuoy":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"m4.93 4.93 4.24 4.24\"></path><path d=\"m14.83 9.17 4.24-4.24\"></path><path d=\"m14.83 14.83 4.24 4.24\"></path><path d=\"m9.17 14.83-4.24 4.24\"></path><circle cx=\"12\" cy=\"12\" r=\"4\"></circle>","keyboard":"<path d=\"M10 8h.01\"></path><path d=\"M12 12h.01\"></path><path d=\"M14 8h.01\"></path><path d=\"M16 12h.01\"></path><path d=\"M18 8h.01\"></path><path d=\"M6 8h.01\"></path><path d=\"M7 16h10\"></path><path d=\"M8 12h.01\"></path><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"></rect>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"></path>","sliders":"<line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"></line><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"></line><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"></line><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"></line><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"></line><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"></line><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"></line><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"></line><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"></line>","collapse":"<path d=\"m11 17-5-5 5-5\"></path><path d=\"m18 17-5-5 5-5\"></path>","expand":"<path d=\"m6 17 5-5-5-5\"></path><path d=\"m13 17 5-5-5-5\"></path>","more":"<circle cx=\"12\" cy=\"12\" r=\"1\"></circle><circle cx=\"19\" cy=\"12\" r=\"1\"></circle><circle cx=\"5\" cy=\"12\" r=\"1\"></circle>","arrow":"<path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path>","external":"<path d=\"M15 3h6v6\"></path><path d=\"M10 14 21 3\"></path><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"></path>","trash":"<path d=\"M3 6h18\"></path><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"></path><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"></path><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"></line><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"></line>","upload":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><polyline points=\"17 8 12 3 7 8\"></polyline><line x1=\"12\" x2=\"12\" y1=\"3\" y2=\"15\"></line>","sheet":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M8 13h2\"></path><path d=\"M14 13h2\"></path><path d=\"M8 17h2\"></path><path d=\"M14 17h2\"></path>","userplus":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\"></line><line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\"></line>","enter":"<polyline points=\"9 10 4 15 9 20\"></polyline><path d=\"M20 4v7a4 4 0 0 1-4 4H4\"></path>","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle>","message2":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"></polyline><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"></path>","filesign":"<path d=\"m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2\"></path><path d=\"M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"></path><path d=\"M8 18h1\"></path>","undo":"<path d=\"M9 14 4 9l5-5\"></path><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"></path>","redo":"<path d=\"m15 14 5-5-5-5\"></path><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"></path>","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path><path d=\"M12 7v5l4 2\"></path>","printer":"<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"></path><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"></path><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"></rect>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"></path><path d=\"M15 5.764v15\"></path><path d=\"M9 3.236v15\"></path>","qr":"<rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\"></rect><rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"></rect><path d=\"M21 16h-3a2 2 0 0 0-2 2v3\"></path><path d=\"M21 21v.01\"></path><path d=\"M12 7v3a2 2 0 0 1-2 2H7\"></path><path d=\"M3 12h.01\"></path><path d=\"M12 3h.01\"></path><path d=\"M12 16v.01\"></path><path d=\"M16 12h1\"></path><path d=\"M21 12v.01\"></path><path d=\"M12 21v-1\"></path>","calclock":"<path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\"></path><path d=\"M16 2v4\"></path><path d=\"M8 2v4\"></path><path d=\"M3 10h5\"></path><path d=\"M17.5 17.5 16 16.3V14\"></path><circle cx=\"16\" cy=\"16\" r=\"6\"></circle>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"></rect><circle cx=\"9\" cy=\"9\" r=\"2\"></circle><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"></path>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"></path><circle cx=\"12\" cy=\"12\" r=\"3\"></circle>","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"></path><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"></path>","users2":"<path d=\"M18 21a8 8 0 0 0-16 0\"></path><circle cx=\"10\" cy=\"8\" r=\"5\"></circle><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"></path>","swap":"<path d=\"M8 3 4 7l4 4\"></path><path d=\"M4 7h16\"></path><path d=\"m16 21 4-4-4-4\"></path><path d=\"M20 17H4\"></path>","palette":"<circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"></circle><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"></circle><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"></circle><path d=\"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z\"></path>","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"></path><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"></path><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"></path>","target":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><circle cx=\"12\" cy=\"12\" r=\"6\"></circle><circle cx=\"12\" cy=\"12\" r=\"2\"></circle>"};
+const ICONS={"dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"></rect><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"></rect>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"></path><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"></path><path d=\"M21 12h1\"></path><path d=\"M18.5 4.5 18 5\"></path><path d=\"M2 12h1\"></path><path d=\"M12 2v1\"></path><path d=\"m4.929 4.929.707.707\"></path><path d=\"M12 12v6\"></path>","incident":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>","calendar":"<path d=\"M8 2v4\"></path><path d=\"M16 2v4\"></path><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"></rect><path d=\"M3 10h18\"></path><path d=\"M8 14h.01\"></path><path d=\"M12 14h.01\"></path><path d=\"M16 14h.01\"></path><path d=\"M8 18h.01\"></path><path d=\"M12 18h.01\"></path><path d=\"M16 18h.01\"></path>","clipboard":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"></path><path d=\"M12 11h4\"></path><path d=\"M12 16h4\"></path><path d=\"M8 11h.01\"></path><path d=\"M8 16h.01\"></path>","badge":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"></path><path d=\"m9 12 2 2 4-4\"></path>","training":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"></path><path d=\"M22 10v6\"></path><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"></path>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"></circle><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"></path><circle cx=\"18\" cy=\"5\" r=\"3\"></circle>","truck":"<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"></path><path d=\"M15 18H9\"></path><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"></path><circle cx=\"17\" cy=\"18\" r=\"2\"></circle><circle cx=\"7\" cy=\"18\" r=\"2\"></circle>","receipt":"<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"></path><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"></path><path d=\"M12 17.5v-11\"></path>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"></path><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"></rect>","building":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"></path><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"></path><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"></path><path d=\"M10 6h4\"></path><path d=\"M10 10h4\"></path><path d=\"M10 14h4\"></path><path d=\"M10 18h4\"></path>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"></path><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"></path><path d=\"m21 3 1 11h-2\"></path><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"></path><path d=\"M3 4h8\"></path>","chart":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"></path><path d=\"M18 17V9\"></path><path d=\"M13 17V5\"></path><path d=\"M8 17v-3\"></path>","card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"></rect><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"></line>","plus":"<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>","x":"<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>","check":"<path d=\"M20 6 9 17l-5-5\"></path>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"></path><path d=\"m21.854 2.147-10.94 10.939\"></path>","message":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>","down":"<path d=\"m6 9 6 6 6-6\"></path>","up":"<path d=\"m18 15-6-6-6 6\"></path>","right":"<path d=\"m9 18 6-6-6-6\"></path>","pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"></path><circle cx=\"12\" cy=\"10\" r=\"3\"></circle>","phone":"<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z\"></path>","alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>","home":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path>","tasks":"<path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path><path d=\"M13 6h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 18h8\"></path>","user":"<circle cx=\"12\" cy=\"8\" r=\"5\"></circle><path d=\"M20 21a8 8 0 0 0-16 0\"></path>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"></path><circle cx=\"12\" cy=\"13\" r=\"3\"></circle>","fileplus":"<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M3 15h6\"></path><path d=\"M6 12v6\"></path>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"></path><circle cx=\"12\" cy=\"8\" r=\"6\"></circle>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"></path>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"></circle><path d=\"m21 21-4.3-4.3\"></path>","back":"<path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path>","monitor":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"></rect><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"></line><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"></line>","phoneapp":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"></rect><path d=\"M12 18h.01\"></path>","split":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M12 3v18\"></path>","clip":"<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"></path>","logout":"<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"></path><polyline points=\"16 17 21 12 16 7\"></polyline><line x1=\"21\" x2=\"9\" y1=\"12\" y2=\"12\"></line>","reset":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"></path><path d=\"m9 12 2 2 4-4\"></path>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"></line><line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"></line><line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"></line>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"></path><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"></path>","plug":"<path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\"></path><path d=\"m2 22 3-3\"></path><path d=\"M7.5 13.5 10 11\"></path><path d=\"M10.5 16.5 13 14\"></path><path d=\"m18 3-4 4h6l-4 4\"></path>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"></rect><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"></path>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"></path><path d=\"m15 5 4 4\"></path>","refresh":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"></path><path d=\"M21 3v5h-5\"></path><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"></path><path d=\"M8 16H3v5\"></path>","download":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><polyline points=\"7 10 12 15 17 10\"></polyline><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"></line>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"></path>","warn":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"></path><path d=\"M12 9v4\"></path><path d=\"M12 17h.01\"></path>","activity":"<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"></path>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"></path><circle cx=\"12\" cy=\"12\" r=\"3\"></circle>","lifebuoy":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"m4.93 4.93 4.24 4.24\"></path><path d=\"m14.83 9.17 4.24-4.24\"></path><path d=\"m14.83 14.83 4.24 4.24\"></path><path d=\"m9.17 14.83-4.24 4.24\"></path><circle cx=\"12\" cy=\"12\" r=\"4\"></circle>","keyboard":"<path d=\"M10 8h.01\"></path><path d=\"M12 12h.01\"></path><path d=\"M14 8h.01\"></path><path d=\"M16 12h.01\"></path><path d=\"M18 8h.01\"></path><path d=\"M6 8h.01\"></path><path d=\"M7 16h10\"></path><path d=\"M8 12h.01\"></path><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"></rect>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"></path>","sliders":"<line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"></line><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"></line><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"></line><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"></line><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"></line><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"></line><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"></line><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"></line><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"></line>","collapse":"<path d=\"m11 17-5-5 5-5\"></path><path d=\"m18 17-5-5 5-5\"></path>","expand":"<path d=\"m6 17 5-5-5-5\"></path><path d=\"m13 17 5-5-5-5\"></path>","more":"<circle cx=\"12\" cy=\"12\" r=\"1\"></circle><circle cx=\"19\" cy=\"12\" r=\"1\"></circle><circle cx=\"5\" cy=\"12\" r=\"1\"></circle>","arrow":"<path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path>","external":"<path d=\"M15 3h6v6\"></path><path d=\"M10 14 21 3\"></path><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"></path>","trash":"<path d=\"M3 6h18\"></path><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"></path><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"></path><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"></line><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"></line>","upload":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><polyline points=\"17 8 12 3 7 8\"></polyline><line x1=\"12\" x2=\"12\" y1=\"3\" y2=\"15\"></line>","sheet":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"></path><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"></path><path d=\"M8 13h2\"></path><path d=\"M14 13h2\"></path><path d=\"M8 17h2\"></path><path d=\"M14 17h2\"></path>","userplus":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\"></line><line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\"></line>","enter":"<polyline points=\"9 10 4 15 9 20\"></polyline><path d=\"M20 4v7a4 4 0 0 1-4 4H4\"></path>","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle>","message2":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"></polyline><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"></path>","filesign":"<path d=\"m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2\"></path><path d=\"M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"></path><path d=\"M8 18h1\"></path>","undo":"<path d=\"M9 14 4 9l5-5\"></path><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"></path>","redo":"<path d=\"m15 14 5-5-5-5\"></path><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"></path>","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path><path d=\"M12 7v5l4 2\"></path>","printer":"<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"></path><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"></path><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"></rect>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"></path><path d=\"M15 5.764v15\"></path><path d=\"M9 3.236v15\"></path>","qr":"<rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\"></rect><rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"></rect><path d=\"M21 16h-3a2 2 0 0 0-2 2v3\"></path><path d=\"M21 21v.01\"></path><path d=\"M12 7v3a2 2 0 0 1-2 2H7\"></path><path d=\"M3 12h.01\"></path><path d=\"M12 3h.01\"></path><path d=\"M12 16v.01\"></path><path d=\"M16 12h1\"></path><path d=\"M21 12v.01\"></path><path d=\"M12 21v-1\"></path>","calclock":"<path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\"></path><path d=\"M16 2v4\"></path><path d=\"M8 2v4\"></path><path d=\"M3 10h5\"></path><path d=\"M17.5 17.5 16 16.3V14\"></path><circle cx=\"16\" cy=\"16\" r=\"6\"></circle>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"></rect><circle cx=\"9\" cy=\"9\" r=\"2\"></circle><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"></path>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"></path><circle cx=\"12\" cy=\"12\" r=\"3\"></circle>","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"></path><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"></path>","users2":"<path d=\"M18 21a8 8 0 0 0-16 0\"></path><circle cx=\"10\" cy=\"8\" r=\"5\"></circle><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"></path>","swap":"<path d=\"M8 3 4 7l4 4\"></path><path d=\"M4 7h16\"></path><path d=\"m16 21 4-4-4-4\"></path><path d=\"M20 17H4\"></path>","palette":"<circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"></circle><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"></circle><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"></circle><path d=\"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z\"></path>","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"></path><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"></path><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"></path>","target":"<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><circle cx=\"12\" cy=\"12\" r=\"6\"></circle><circle cx=\"12\" cy=\"12\" r=\"2\"></circle>","code":"<path d=\"m18 16 4-4-4-4\"></path><path d=\"m6 8-4 4 4 4\"></path><path d=\"m14.5 4-5 16\"></path>","key":"<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"></path><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle>","scroll":"<path d=\"M15 12h-5\"></path><path d=\"M15 8h-5\"></path><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"></path><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"></path>","rocket":"<path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z\"></path><path d=\"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z\"></path><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0\"></path><path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"></path>","server":"<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\"></rect><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\"></rect><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"></line><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"></line>"};
 // Generated from /home/user/AIL/lib/training-library.ts with esbuild (types stripped). Do not edit by hand.
 const TRAINING_LIBRARY = [
   // 1. INDUCTION
@@ -2265,7 +2288,7 @@ function seed() {
 
   return seedOps(seedPay({
     company: "Auswide Security", guards, clients, sites, alarms, history, incidents, licences, shifts, today, runs, jobs, vehicles, equipment, checks,
-    invoices, courses, enrollments, subs, lhRegister, jobReqs, subInv, feed, settings: { abn: "71 604 228 913", tz: "Australia/Melbourne", period: "Weekly, Monday to Sunday" },
+    invoices, courses, enrollments, subs, lhRegister, jobReqs, subInv, feed, settings: { abn: "71 604 228 570", tz: "Australia/Melbourne", period: "Weekly, Monday to Sunday" },
     contacts: [{ name: "Client emergency contact — Southbank", phone: "+61 400 111 222" }, { name: "Regional manager", phone: "+61 400 333 444" }, { name: "Police liaison (non-urgent)", phone: "+61 400 555 666" }],
     me: {
       signedIn: false, step: "phone", page: "today",
@@ -2872,6 +2895,7 @@ const PAY_CHANGE = {
 let DOWNLOADS = null;
 try { window.claude?.use?.("downloads").then((d) => { DOWNLOADS = d; }).catch(() => {}); } catch { /* not in claude.ai */ }
 function saveFile(filename, text) {
+  if (typeof auditExport === "function") auditExport(filename);
   if (DOWNLOADS) {
     DOWNLOADS.save({ filename, data: text }).catch((e) => {
       if (e && e.code === "declined") return;
@@ -2900,7 +2924,7 @@ const NAV = [
   ["Management", [["employees", "Employees", "users", null, "e", "staff guards people"], ["clients", "Clients", "briefcase", null, "c", "customers"], ["locations", "Locations", "building", null, "n", "sites"], ["compliance", "Compliance", "badge", "compliance", "k", "licences licenses"], ["training", "Training", "training", null, null, "courses quiz induction"]]],
   ["Security", [["alarms", "Alarm response", "siren", "alarms", "a", "dispatch", "security"], ["incidents", "Incidents", "incident", "incidents", "i", "reports occurrence"], ["inspections", "Inspections", "tasks", null, null, "supervisor site inspection checklist follow-up"], ["patrols", "Patrols", "route", "patrols", null, "mobile patrol checkpoints", "security"], ["vehicles", "Vehicles", "truck", null, null, "equipment fleet", "security"], ["subcontractors", "Subcontractors", "handshake", null, null, "labour hire"]]],
   ["Business", [["payroll", "Payroll", "wallet", null, "p", "pay run wages"], ["invoicing", "Invoicing", "receipt", null, null, "invoices billing clients bill rates template"], ["quotes", "Quotes", "filesign", null, null, "quotations proposals pricing"], ["analytics", "Reports", "chart", null, "r", "analytics financials profit"], ["serviceReports", "Service reports", "sheet", null, null, "client service report sla delivered"], ["integrations", "Integrations", "plug", null, null, "xero myob quickbooks"]]],
-  ["Administration", [["settings", "Settings", "settings", null, null, "company admins"], ["billing", "Billing", "card", null, null, "subscription plan"], ["help", "Help and support", "lifebuoy", null, "h", "shortcuts guide feedback"]]],
+  ["Administration", [["settings", "Settings", "settings", null, null, "company admins"], ["billing", "Billing", "card", null, null, "subscription plan"], ["audit", "Audit log", "scroll", null, null, "history events sign-ins security log"], ["developers", "Developers", "code", null, null, "api keys webhooks integration"], ["help", "Help and support", "lifebuoy", null, "h", "shortcuts guide feedback"]]],
 ];
 const ALL_NAV = NAV.flatMap(([, items]) => items);
 /** The navigation with switched-off modules removed (and empty sections dropped). */
@@ -2938,6 +2962,7 @@ function tip() {
   const liamLic = S.licences.find((l) => l.guard === "g1" && l.type === "SECURITY_1A");
   const a1 = S.alarms.find((a) => a.id === "a1");
   const j1 = S.jobs.find((j) => j.id === "j1");
+  if (S.fresh) return `You're in a new, empty company. Work through the <b>Setup checklist</b>: add a location with its map position, add employees, then build and publish a roster. <b>Back to the Auswide demo</b> returns to the sample company.`;
   if (!isSec()) return `Try this: in <b>Schedule</b>, use <b>Fill from patterns</b>, then <b>Suggest staff</b> to fill the open shifts. Security operations are off, so alarms and patrols are hidden.`;
   if (a1 && a1.status === "UNASSIGNED") return `Try this: open <b>Alarm response</b> and dispatch <b>Liam Nguyen</b> to the hold-up alarm. Then answer it from his guard app.`;
   if (a1 && a1.guard === "g1" && a1.status !== "ON_SCENE") return `Now open the <b>guard app</b> (Tasks tab) and respond to the dispatch as Liam.`;
@@ -2957,7 +2982,7 @@ function demobar() {
     <span class="tag">Interactive demo with sample data. Nothing is sent and changes reset on reload.</span>
     <span class="grow"></span>
     <div class="seg" role="group" aria-label="View">${b("console", "Console", "monitor")}${b("guard", "Guard app", "phoneapp")}${b("both", "Side by side", "split", "wideonly")}</div>
-    <button class="btn sm" data-a="reset">${ic("reset")}Reset demo</button>
+    ${S.fresh ? `<button class="btn sm" data-a="tryAuswide">${ic("back")}Back to the Auswide demo</button>` : `<button class="btn sm" data-a="trySignup">${ic("rocket")}Try sign-up</button>`}<button class="btn sm" data-a="reset">${ic("reset")}Reset demo</button>
   </div>
   <div class="tip" id="tip">${tip()}</div>`;
 }
@@ -2984,7 +3009,7 @@ function topbar() {
       <button class="smsdot link" style="color:var(--muted)" data-a="go" data-r="settings" title="Twilio credentials are missing, so texts are only logged"><span class="dot warn-t"></span><span class="t">SMS not connected</span></button>
       ${themeBtn()}
       <button class="iconbtn" data-a="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${ic("keyboard")}</button>
-      <span class="who"><span class="avatar">RN</span><span class="t">Rachel Ng</span></span>
+      <span class="dropdown"><button class="who acct" data-a="acctMenu" aria-expanded="${Boolean(UI.acctOpen)}" aria-label="Account"><span class="avatar">${esc(S.admins[0].name.split(" ").map((x) => x[0]).join("").slice(0, 2))}</span><span class="t">${esc(S.admins[0].name)}</span></button>${UI.acctOpen ? `<div class="menu-pop" role="menu" style="right:0"><div class="hd">${esc(S.admins[0].email)}</div><button class="mi" data-a="go" data-r="settings">${ic("shield")}Two-step sign-in${S.admins[0].mfa ? " · on" : ""}</button><button class="mi" data-a="go" data-r="welcome">${ic("rocket")}Setup checklist</button><button class="mi" data-a="signOut">${ic("logout")}Sign out</button></div>` : ""}</span>
     </div>
   </header>`;
 }
@@ -3011,6 +3036,7 @@ const PAL_ACTIONS = [
   ["Add a training course", "training", "addCourse"], ["Check labour hire licences", "subcontractors", null],
   ["Suggest staff for open shifts", "rosters", "suggest"], ["Fill the schedule from shift patterns", "rosters", "@fillPatterns"], ["Review requests", "requests", null], ["Find cover for a shift", "requests", "@coverTab"],
   ["New quote", "quotes", "quoteEdit"], ["New inspection", "inspections", "inspNew"], ["Issue a service report", "serviceReports", null], ["Edit bill rates", "invoicing", "@ratesView"], ["Edit the invoice template", "invoicing", "@tplView"], ["New message", "messages", "msgNew"], ["Post an announcement", "messages", "@annOpen"],
+  ["Setup checklist", "welcome", null], ["Start a free trial (sign-up)", "dashboard", "@trySignup"], ["Two-step sign-in", "settings", null], ["Create an API key", "developers", "keyNew"], ["Change plan", "billing", null],
   ["View the subcontractor portal", "subcontractors", "@portalView"], ["View as client", "clients", "@clientView"], ["Profitability report", "analytics", "@profTab"], ["Budgets", "analytics", "@budTab"],
 ];
 let PAL = [];
@@ -3474,7 +3500,7 @@ function lhApply(l, s) {
 /* ------------------------------------------------------------ locations, settings, help */
 function pageLocations() {
   const cov = new Map(livePicture().sites.map((s) => [s.site, s]));
-  return ph("Locations", "Where your staff work, who each location belongs to, and the hourly rate you bill for it.") +
+  return ph("Locations", "Where your staff work, who each location belongs to, and the hourly rate you bill for it.", `<button class="btn primary" data-a="modal" data-m="siteEdit">${ic("plus")}Add location</button>`) +
     table([["Location", (s) => `<b style="font-weight:500">${esc(s.name)}</b><div class="small muted">${esc(s.addr)}</div>`], ["Client", (s) => esc(CLIENT(s.client)?.name || "—")],
       ["Bill rate", (s) => (s.bill ? `<span class="num">${money(s.bill)}</span><span class="muted"> /hr</span>` : '<span class="warn-t">Not set</span>'), "r"],
       ["Allowances", (s) => (s.allow?.length ? esc(s.allow.map((c) => allowRule(c)?.name || c).join(", ")) : '<span class="muted">—</span>')],
@@ -3491,9 +3517,10 @@ function pageSettings() {
       ${field("st-z", "Time zone", `<select id="st-z" name="tz" class="inp">${["Australia/Melbourne", "Australia/Sydney", "Australia/Brisbane", "Australia/Adelaide", "Australia/Perth", "Australia/Hobart", "Australia/Darwin"].map((z) => opt(z, z.replace("Australia/", ""), S.settings.tz)).join("")}</select>`)}${field("st-p", "Pay period", `<input id="st-p" class="inp" value="${esc(S.settings.period)}" disabled>`)}</div>
       <div class="row" style="justify-content:flex-end"><button class="btn primary">Save</button></div></div></form></section>
     ${settingsOps()}
-    <section class="sec"><h2 class="sec-h">Console users</h2>${table([["Name", (u) => `<b style="font-weight:500">${u.n}</b>`], ["Email", (u) => `<span class="muted">${u.e}</span>`], ["Role", (u) => pill(u.r === "Owner" ? "SENT" : "DRAFT", u.r)]], [{ id: 1, n: "Rachel Ng", e: "rachel@auswide.example", r: "Owner" }, { id: 2, n: "Sam Clarke", e: "sam@auswide.example", r: "Owner" }, { id: 3, n: "Jess Morton", e: "jess@auswide.example", r: "Manager" }], "")}</section>
+    ${adminsSection()}${settingsSecurity()}
   </div><div style="min-width:0">
     ${settingsSide()}
+    ${systemStatus()}
     <section class="sec"><h2 class="sec-h">SMS</h2><div class="panel"><div class="body" style="display:grid;gap:10px"><div class="row"><span class="dot warn-t"></span><b style="font-weight:500">Not connected</b></div><p class="small muted" style="margin:0">Without Twilio credentials, texts (roster confirmations, alarm alerts, reminders) are written to the SMS log but not sent. In this demo nothing is ever sent.</p><button class="btn" style="justify-self:start" disabled>Connect Twilio</button></div></div></section>
     <section class="sec"><h2 class="sec-h">Appearance</h2><div class="panel"><div class="body">${field("st-th", "Theme", `<select id="st-th" class="inp" data-c="themeSel">${[["light", "Light"], ["dark", "Dark"], ["system", "Match my device"]].map(([k, v]) => opt(k, v, UI.theme)).join("")}</select>`)}</div></div></section>
   </div></div>`;
@@ -3508,7 +3535,7 @@ function pageHelp() {
     ["Invoicing clients", "Bill approved hours at each location's bill rate, record payments, and send invoices to Xero or export them for MYOB and QuickBooks.", "invoicing"]];
   const done = steps.filter((s) => s[1]).length;
   return ph("Help and support", "Setup progress, how the main workflows fit together, keyboard shortcuts, and a direct line to the Vigilo team.") + `<div class="cols"><div style="min-width:0">
-    <section class="sec"><div class="sec-hrow"><h2 class="sec-h">Getting set up</h2><span class="num small muted">${done} of ${steps.length} done</span></div><ol class="list">${steps.map(([l, ok, r]) => `<li style="height:44px"><span class="${ok ? "ok-t" : "muted"}">${ic(ok ? "check" : "circle")}</span><span class="grow ${ok ? "muted" : ""}">${l}</span>${ok ? "" : `<button class="btn sm" data-a="go" data-r="${r}">Start</button>`}</li>`).join("")}</ol></section>
+    <section class="sec"><div class="sec-hrow"><h2 class="sec-h">Getting set up</h2><button class="link small" data-a="go" data-r="welcome">Setup checklist</button></div><div class="sec-hrow" style="margin-top:-6px"><span class="num small muted">${done} of ${steps.length} done</span></div><ol class="list">${steps.map(([l, ok, r]) => `<li style="height:44px"><span class="${ok ? "ok-t" : "muted"}">${ic(ok ? "check" : "circle")}</span><span class="grow ${ok ? "muted" : ""}">${l}</span>${ok ? "" : `<button class="btn sm" data-a="go" data-r="${r}">Start</button>`}</li>`).join("")}</ol></section>
     <section class="sec"><h2 class="sec-h">How it works</h2><div class="list">${guides.map(([t, b, r]) => `<div class="li" style="display:block"><div class="row" style="justify-content:space-between"><h3 style="font-size:14px;font-weight:600">${t}</h3><button class="link small" data-a="go" data-r="${r}">Open</button></div><p class="muted" style="margin:4px 0 0">${b}</p></div>`).join("")}</div></section>
   </div><div style="min-width:0">
     <section class="sec"><h2 class="sec-h">Contact support</h2><form data-f="support" class="panel"><div class="body form">${field("hp-k", "About", `<select id="hp-k" name="kind" class="inp"><option value="QUESTION">A question</option><option value="PROBLEM">Something isn't working</option><option value="IDEA">An idea or request</option></select>`)}
@@ -3666,7 +3693,7 @@ function seedOps(o) {
   const mk = (guard, site, day, start, end, role, status, x = {}) => { const s = { id: uid("s"), guard, site, day, start, end, role, status, cin: null, cout: null, sub: null, ...x }; o.shifts.push(s); return s; };
   for (const d of [5, 6]) { mk(d === 5 ? "g5" : null, "x3", o.today + d, "17:00", "23:00", "Crowd control", d === 5 ? "PENDING" : "DRAFT", { sub: "s1" }); mk(null, "x3", o.today + d, "17:00", "23:00", "Crowd control", "DRAFT", { sub: "s1" }); }
   // An open shift tomorrow morning at the hospital, for a claim from the app.
-  const open2 = mk(null, "x4", o.today + 1, "06:00", "14:00", "Static", "PENDING");
+  const open2 = mk(null, "x4", o.today + 2, "06:00", "14:00", "Static", "PENDING");
   const openNow = o.shifts.find((s) => !s.guard && s.site === "x3" && s.day === o.today && !s.sub);
   const busy = (gid, p) => { const a = abs(p); return o.shifts.some((s) => s.guard === gid && s !== p && s.status !== "REJECTED" && (() => { const b = abs(s); return b.st < a.en && b.en > a.st || (a.st - b.en >= HOUR && a.st - b.en < 8 * HOUR) || (b.st - a.en >= HOUR && b.st - a.en < 8 * HOUR); })()); };
   const free = ["g7", "g4", "g6", "g2"].find((g) => !busy(g, open2));
@@ -3977,7 +4004,8 @@ function leaveShifts(l) { const a = dayStartMs(l.start), b = dayStartMs(l.end) +
 
 /* ------------------------------------------------------------ subcontractor portal preview */
 function pagePortal() {
-  const sid = UI.portalSub || "s1", sub = S.subs.find((x) => x.id === sid), emps = S.guards.filter((g) => g.sub === sid), now = Date.now(), t = curTab("portal", "shifts");
+  if (!S.subs.length) return ph("Subcontractor portal", "What a subcontractor sees when they sign in.") + `<p class="list empty">Add a subcontractor first. Then you can preview what they see.</p>`;
+  const sid = S.subs.some((x) => x.id === UI.portalSub) ? UI.portalSub : S.subs[0].id, sub = S.subs.find((x) => x.id === sid), emps = S.guards.filter((g) => g.sub === sid), now = Date.now(), t = curTab("portal", "shifts");
   const up = S.shifts.filter((s) => (s.sub === sid || (s.guard && G(s.guard)?.sub === sid)) && shiftAbs(s).en.getTime() >= now).sort((a, b) => shiftAbs(a).st - shiftAbs(b).st);
   const toFill = up.filter((s) => s.sub === sid && !s.guard).length;
   const pbar = `<div class="portalbar">${LOGO}<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">${esc(sub.name)}</div><div class="small muted">Shifts from ${esc(S.company)}</div></div><span class="small muted wideonly2">${esc(sub.contact)}</span><button class="btn sm" data-a="go" data-r="subcontractors">${ic("back")}Back to console</button></div>`;
@@ -4016,9 +4044,9 @@ function kioskModal(m) {
     <p class="small muted" style="margin:0">Demo: a sample pattern, not a scannable code.</p></div>`, `<button class="btn" data-a="close">Close</button>`);
 }
 function siteModal(m) {
-  const s = SITE(m.id);
-  return `<form data-f="siteEdit" data-id="${s.id}">${modalFrame("Edit location", esc(s.name), `<div class="form">
-    <div class="two">${field("se-n", "Name", `<input id="se-n" name="name" class="inp" required value="${esc(s.name)}">`)}${field("se-c", "Client", `<select id="se-c" name="client" class="inp">${S.clients.map((c) => opt(c.id, c.name, s.client)).join("")}</select>`)}</div>
+  const s = SITE(m.id) || { id: "", name: "", client: "", addr: "", state: S.att.homeState, bill: null, lat: null, lng: null, radius: 150, kiosk: false };
+  return `<form data-f="siteEdit" data-id="${s.id}">${modalFrame(s.id ? "Edit location" : "Add location", s.id ? esc(s.name) : "Where your staff work. Add its map position so clock-ins can be checked against the site.", `<div class="form">
+    <div class="two">${field("se-n", "Name", `<input id="se-n" name="name" class="inp" required value="${esc(s.name)}">`)}${field("se-c", "Client", `<select id="se-c" name="client" class="inp">${opt("", "No client yet", s.client || "")}${S.clients.map((c) => opt(c.id, c.name, s.client)).join("")}</select>`)}</div>
     ${field("se-a", "Address", `<input id="se-a" name="addr" class="inp" value="${esc(s.addr)}">`)}
     <div class="two">${field("se-s", "State", `<select id="se-s" name="state" class="inp">${AU_STATES.map((x) => opt(x, x, s.state)).join("")}</select><span class="hint">Decides which state public holidays apply to shifts here.</span>`)}${field("se-b", "Bill rate ($ per guard-hour, ex GST)", `<input id="se-b" name="bill" class="inp" type="number" step="0.01" min="0" value="${s.bill ?? ""}" placeholder="Not billed hourly"><span class="hint">Penalty bill rates are in Invoicing, Bill rates.</span>`)}</div>
     <fieldset class="qbox" style="margin:0"><legend class="lbl" style="padding:0 4px">Clock-in location</legend>
@@ -4054,6 +4082,8 @@ function schedModal(m) {
         cancel + `<button class="btn primary" data-a="sugApply" ${m.on.size ? "" : "disabled"}>Assign ${m.on.size} shift${m.on.size === 1 ? "" : "s"}</button>`, true);
     }
     case "patterns": {
+      if (!S.clients.length) return modalFrame("Shift patterns", "", `<p class="muted" style="margin:0">Add a client and link its locations first. Patterns are set per location.</p>`, `<button class="btn primary" data-a="go" data-r="clients">Go to Clients</button>`);
+      if (!CLIENT(m.id)) m.id = S.clients[0].id;
       const c = CLIENT(m.id), sites = S.sites.filter((s) => s.client === c.id), DN = ["S", "M", "T", "W", "T", "F", "S"], ORDER = [1, 2, 3, 4, 5, 6, 0];
       return modalFrame(`Shift patterns · ${esc(c.name)}`, "The regular shifts each location runs. On the schedule, “Fill from patterns” creates them for the week as open shifts, ready to assign. A finish at or before the start runs past midnight.",
         `<div class="row" style="margin-bottom:12px">${field("pt-c", "Client", `<select id="pt-c" class="inp" data-c="patClient">${S.clients.map((x) => opt(x.id, x.name, c.id)).join("")}</select>`)}</div>` +
@@ -4139,9 +4169,10 @@ const SCHED_ACT = {
 };
 const SCHED_FORM = {
   cantMake: (f, form) => { const s = S.shifts.find((x) => x.id === form.dataset.id), who = gname(s.guard); snap(); const offers = releaseForCover(s, f.reason.trim()); UI.modal = null; toast("Shift released for cover", offers.length ? `Offered to ${offers.join(", ")}.` : "Pick a replacement below or in Requests, Cover needed."); log("SHIFT", `${who} can't make ${sname(s.site)} ${whenTxt(s)}`); },
-  siteEdit: (f, form) => { const s = SITE(form.dataset.id), num = (v) => (v === "" || v == null ? null : +v);
+  siteEdit: (f, form) => { let s = SITE(form.dataset.id); const num = (v) => (v === "" || v == null ? null : +v);
     const lat = num(f.lat), lng = num(f.lng); if ((lat !== null && !(lat >= -44 && lat <= -10)) || (lng !== null && !(lng >= 112 && lng <= 154))) { toast("Check the coordinates", "Australian latitudes are about -10 to -44, longitudes 112 to 154."); return false; }
-    Object.assign(s, { name: f.name.trim() || s.name, client: f.client, addr: f.addr, state: f.state, bill: num(f.bill), lat, lng, radius: num(f.radius) || 150, kiosk: Boolean(f.kiosk) }); UI.modal = null; toast("Site updated", s.name); },
+    const isNew = !s; if (isNew) { s = { id: uid("x"), allow: [], colour: S.sites.length % SITE_COLOURS.length }; S.sites.push(s); }
+    Object.assign(s, { name: f.name.trim() || s.name, client: f.client || null, addr: f.addr, state: f.state, bill: num(f.bill), lat, lng, radius: num(f.radius) || 150, kiosk: Boolean(f.kiosk) }); UI.modal = null; toast(isNew ? "Location added" : "Site updated", s.name); },
 };
 const SCHED_CHANGE = {
   panelAssign: (el) => { const s = S.shifts.find((x) => x.id === el.dataset.id); if ((s.guard || "") === el.value) return; assignShift(s, el.value || null); render(); },
@@ -4635,6 +4666,7 @@ function seedExtra(o) {
   ];
   o.msgQueue = [];
   seedInsp(o);
+  seedP6(o);
   o.devices = { g1: [{ id: uid("dv"), name: "iPhone 14", platform: "iOS", signedIn: atDay(-40), last: at(-6 * MIN) }, { id: uid("dv"), name: "Samsung Galaxy Tab A8 (kiosk)", platform: "Android", signedIn: atDay(-12), last: atDay(-2) }], g2: [{ id: uid("dv"), name: "Pixel 7", platform: "Android", signedIn: atDay(-90), last: at(-2 * HOUR) }], g4: [{ id: uid("dv"), name: "iPhone 12", platform: "iOS", signedIn: atDay(-20), last: at(-38 * MIN) }], g7: [{ id: uid("dv"), name: "iPhone SE", platform: "iOS", signedIn: atDay(-200), last: at(-3 * HOUR) }] };
 }
 
@@ -4648,6 +4680,8 @@ function cpData(cid) {
   return { c: CLIENT(cid), sites, ids, runs: S.runs.filter((r) => r.client === cid).map((r) => r.id) };
 }
 function pageClientPortal() {
+  if (!S.clients.length) return ph("Client portal", "What your clients see when they sign in.") + `<p class="list empty">Add a client first. Then you can preview what they see.</p>`;
+  if (!CLIENT(UI.cpClient || "c1")) UI.cpClient = S.clients[0].id;
   const cid = UI.cpClient || "c1", D = cpData(cid), t = UI.cpTab || "overview", user = S.clientUsers.find((u) => u.client === cid)?.name || D.c.contact;
   const tabsL = CP_TABS.filter(([k]) => k !== "patrols" || isSec());
   const bar = `<div class="portalbar">${LOGO}<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">${esc(D.c.name)}</div><div class="small muted">Client portal · ${esc(S.company)}</div></div>
@@ -5012,6 +5046,8 @@ function srHtml(F) {
     <p class="doc-foot">Worked out from the roster, clock-ins, approved timesheets, incident and alarm records, patrol scans and inspections kept in Vigilo.</p></div>`;
 }
 function pageServiceReports() {
+  if (!S.clients.length) return ph("Service reports", "What was delivered for a client over a week, a month or any period.") + `<p class="list empty">No clients yet</p>`;
+  if (!CLIENT(UI.srClient || "c1")) UI.srClient = S.clients[0].id;
   const cid = UI.srClient || "c1", pk = UI.srPeriod || "last", F = srFigures(cid, pk), issued = S.reports.filter((r) => r.client === cid);
   return ph("Service reports", "What was delivered for a client over a week, a month or any period: hours, on-time starts, incidents, alarm response, patrols and inspections, from the records kept.", `<button class="btn" data-a="docPrint">${ic("printer")}Print or PDF</button><button class="btn primary" data-a="srIssue">${ic("send")}Issue report</button>`) +
     `<div class="row" style="margin-bottom:14px">${field("sr-c", "Client", `<select id="sr-c" class="inp" data-c="srClient">${S.clients.map((c) => opt(c.id, c.name, cid)).join("")}</select>`)}${field("sr-p", "Period", `<select id="sr-p" class="inp" data-c="srPeriod">${opt("last", `Last week (${period(-1).label})`, pk)}${opt("this", `This week so far (${period(0).label})`, pk)}${opt("two", "Last 2 weeks", pk)}</select>`)}</div>
@@ -5045,6 +5081,377 @@ const INSP_CHANGE = {
 const INSP_FORM = {
   iaAdd: (f, form) => { S.inspActions.push({ id: uid("ia"), insp: form.dataset.id, text: f.text.trim(), who: f.who || null, due: f.due ? new Date(`${f.due}T12:00:00`) : null, done: null }); toast("Follow-up added", f.text.trim()); },
 };
+
+// Demo: Phase 6. Self-serve sign-up with email verification, the welcome
+// checklist and setup banner, billing (plans from lib/plans.ts, trial, limits,
+// past due and read-only), two-step sign-in with recovery codes, the audit
+// log, Developers (API keys, webhooks) and a small system status card.
+// Declarations only; seedP6 runs inside seed() via seedExtra.
+
+/* ------------------------------------------------------------ plans (lib/plans.ts) */
+const PLANS = {
+  STARTER: { key: "STARTER", name: "Starter", summary: "Rostering, timesheets, compliance and payroll for a small team.", maxEmployees: 25, maxLocations: 5, features: ["messaging"] },
+  PROFESSIONAL: { key: "PROFESSIONAL", name: "Professional", summary: "Everything in Starter plus client portal and inspections.", maxEmployees: 250, maxLocations: 50, features: ["messaging", "clientPortal", "inspections"] },
+  ENTERPRISE: { key: "ENTERPRISE", name: "Enterprise", summary: "No limits, plus the public API and webhooks.", maxEmployees: null, maxLocations: null, features: ["messaging", "clientPortal", "inspections", "publicApi"] },
+};
+const FEATURE_LABEL = { clientPortal: "Client portal", inspections: "Supervisor inspections", publicApi: "Public API and webhooks", messaging: "Staff messaging" };
+const TRIAL_DAYS = 14, GRACE_DAYS = 7;
+const SUB_LABEL = { TRIALING: ["SENT", "Trial"], ACTIVE: ["CONFIRMED", "Active"], PAST_DUE: ["REJECTED", "Payment overdue"], CANCELED: ["DRAFT", "Cancelled"] };
+const SCOPE_LABELS = { "employees:read": "Read employees", "shifts:read": "Read shifts and rosters", "shifts:write": "Create and change shifts", "timesheets:read": "Read approved timesheets", "sites:read": "Read locations", "clients:read": "Read clients", "invoices:read": "Read invoices", "webhooks:manage": "Manage webhook endpoints" };
+const WEBHOOK_EVENTS = ["shift.created", "shift.updated", "shift.deleted", "timesheet.approved", "invoice.issued", "incident.created"];
+const AUDIT_GROUPS = [["", "All actions"], ["admin.login", "Admin sign-ins"], ["admin.", "Admin accounts and security"], ["client.", "Client portal"], ["subcontractor.", "Subcontractor portal"], ["settings.", "Settings"], ["payroll.", "Pay rules"], ["payrun.", "Pay runs"], ["roster.", "Rosters"], ["invoice.", "Invoices"], ["guard.", "Employees"], ["import.", "Imports"], ["export.", "Exports and downloads"], ["api_key.", "API keys"], ["webhook.", "Webhooks"], ["portal.", "Portal access"]];
+const ACTOR_LABEL = { ADMIN: "Admin", API_KEY: "API key", CLIENT: "Client", SUBCONTRACTOR: "Subcontractor", GUARD: "Employee", SYSTEM: "System" };
+const plan = () => PLANS[S.sub.plan];
+const maxEmp = () => S.sub.maxEmp ?? plan().maxEmployees;
+const hasFeature = (f) => plan().features.includes(f);
+const activeEmployees = () => S.guards.filter((g) => !g.inactive).length;
+function subState() {
+  const s = S.sub, now = Date.now();
+  const since = s.status === "TRIALING" ? s.trialEnds : s.status === "PAST_DUE" ? s.pastDueAt : s.status === "CANCELED" ? s.periodEnd : null;
+  const lapsed = since && now >= new Date(since).getTime(), roAt = since ? new Date(new Date(since).getTime() + GRACE_DAYS * DAY) : null;
+  return { readOnly: Boolean(lapsed && now >= roAt.getTime()), inGrace: Boolean(lapsed && now < roAt.getTime()), roAt, trialLeft: s.status === "TRIALING" ? Math.max(0, Math.ceil((new Date(s.trialEnds) - now) / DAY)) : null };
+}
+function limitMessage(what, current, adding, limit) {
+  if (limit == null || current + adding <= limit) return null;
+  return `Your ${plan().name} plan allows ${limit} ${what === "employees" ? "active employees" : "active locations"} and you have ${current}. Upgrade your plan in Billing to add more.`;
+}
+const upgradeCallout = (f) => `<div class="callout info" data-upgrade="${f}"><b style="font-weight:500">${FEATURE_LABEL[f]} isn't on your ${plan().name} plan.</b> It's included in ${Object.values(PLANS).filter((p) => p.features.includes(f)).map((p) => p.name).join(" and ")}. <button class="link" data-a="go" data-r="billing">See plans</button></div>`;
+const validAbn = (abn) => { const d = String(abn || "").replace(/\D/g, ""); if (d.length !== 11) return false; const w = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]; return d.split("").reduce((n, c, i) => n + (+c - (i === 0 ? 1 : 0)) * w[i], 0) % 89 === 0; };
+const rnd = (n, set = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789") => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
+const totp = (off = 0) => String((Math.floor(Date.now() / 30000) + off) * 7919 % 1000000).padStart(6, "0");
+
+/* ------------------------------------------------------------ seed */
+function seedP6(o) {
+  o.sub = { plan: "ENTERPRISE", status: "ACTIVE", trialEnds: null, periodEnd: atDay(18), pastDueAt: null, cancelAtEnd: false, maxEmp: null };
+  o.admins = [{ id: "a1", name: "Rachel Ng", email: "rachel@auswide.example", role: "Owner", mfa: false, last: at(-20 * MIN) }, { id: "a2", name: "Sam Clarke", email: "sam@auswide.example", role: "Owner", mfa: true, last: at(-1 * DAY) }, { id: "a3", name: "Jess Morton", email: "jess@auswide.example", role: "Manager", mfa: false, last: at(-3 * HOUR) }];
+  o.mfa = { required: false, secret: "JBSW Y3DP EHPK 3PXP KQ4T", recovery: [] };
+  o.onboarding = { active: false, dismissed: false, acked: ["payrules", "modules"] };
+  const id = () => uid("k");
+  o.apiKeys = [{ id: id(), name: "Payroll sync", prefix: "vg_live_8fK2", scopes: ["employees:read", "timesheets:read"], created: atDay(-40), last: at(-2 * HOUR), expires: atDay(325), revoked: null, by: "Rachel Ng" },
+    { id: id(), name: "Old BI export", prefix: "vg_live_Q1zx", scopes: ["shifts:read", "sites:read", "clients:read"], created: atDay(-200), last: atDay(-90), expires: atDay(-20), revoked: null, by: "Sam Clarke" }];
+  o.hooks = [{ id: id(), url: "https://hooks.acme-payroll.example/vigilo", events: ["timesheet.approved"], active: true, created: atDay(-40), open: false, deliveries: [
+    { id: id(), at: at(-26 * HOUR), event: "timesheet.approved", status: "FAILED", http: 503, attempt: 1 }, { id: id(), at: at(-26 * HOUR + 6 * MIN), event: "timesheet.approved", status: "SUCCEEDED", http: 200, attempt: 2 }, { id: id(), at: at(-3 * HOUR), event: "timesheet.approved", status: "SUCCEEDED", http: 200, attempt: 1 }] }];
+  const A = (mins, actorType, actor, action, summary, target = "", ip = "203.0.113.24") => ({ id: uid("au"), at: at(-mins * MIN), actorType, actor, action, summary, target, ip: actorType === "SYSTEM" ? null : ip, ua: actorType === "API_KEY" ? "acme-payroll/2.3" : actorType === "ADMIN" ? "Chrome on macOS" : "Safari on iPhone" });
+  o.audit = [
+    A(20, "ADMIN", "Rachel Ng", "admin.login", "Signed in"),
+    A(2 * 60, "API_KEY", "Payroll sync", "api.request", "GET /api/v1/timesheets (200)", "", "198.51.100.7"),
+    A(3 * 60, "ADMIN", "Jess Morton", "admin.login", "Signed in", "", "203.0.113.51"),
+    A(20 * 60, "CLIENT", "Dana Whitfield", "client.login", "Signed in to the client portal", "Southbank Entertainment Holdings", "192.0.2.80"),
+    A(24 * 60, "ADMIN", "Sam Clarke", "admin.login", "Signed in with two-step sign-in", "", "203.0.113.9"),
+    A(26 * 60, "ADMIN", "Rachel Ng", "invoice.issued", "INV-1043 issued to Parkville Health Campus", "INV-1043"),
+    A(27 * 60, "SYSTEM", "System", "webhook.retry", "timesheet.approved to hooks.acme-payroll.example delivered on the second attempt"),
+    A(29 * 60, "ADMIN", "", "admin.login_failed", "Wrong password for racheln@auswide.example", "", "198.51.100.200"),
+    A(2 * DAY / MIN, "SUBCONTRACTOR", "Paul Edmonds", "subcontractor.login", "Signed in to the subcontractor portal", "NightWatch Security Group", "192.0.2.14"),
+    A(2 * DAY / MIN + 90, "ADMIN", "Rachel Ng", "settings.updated", "Attendance alerts turned on; alerts texted to +61 400 333 444"),
+    A(3 * DAY / MIN, "ADMIN", "Jess Morton", "export.downloaded", "Timesheets CSV, 16–22 Nov"),
+    A(6 * DAY / MIN, "ADMIN", "Rachel Ng", "payrun.finalised", "Pay run for 9–15 Nov finalised and sent to Xero Payroll"),
+    A(9 * DAY / MIN, "ADMIN", "Sam Clarke", "guard.deactivated", "Ben Tran deactivated (resigned)", "Ben Tran"),
+    A(12 * DAY / MIN, "ADMIN", "Rachel Ng", "portal.access_added", "Client portal access for Renee Kaur", "Docklands Stadium Operations"),
+    A(30 * DAY / MIN, "ADMIN", "Sam Clarke", "admin.mfa_enabled", "Turned on two-step sign-in"),
+    A(40 * DAY / MIN, "ADMIN", "Rachel Ng", "api_key.created", "API key “Payroll sync” created (employees:read, timesheets:read)", "Payroll sync"),
+    A(40 * DAY / MIN - 5, "ADMIN", "Rachel Ng", "webhook.created", "Webhook endpoint https://hooks.acme-payroll.example/vigilo for timesheet.approved"),
+  ];
+  o.fresh = false;
+}
+function auditLog(action, summary, target = "", actorType = "ADMIN", actor) {
+  S.audit.unshift({ id: uid("au"), at: new Date(), actorType, actor: actor ?? (S.admins[0]?.name || "You"), action, summary, target, ip: "203.0.113.24", ua: "Chrome on macOS" });
+}
+function auditExport(filename) { if (S?.audit) auditLog("export.downloaded", `Downloaded ${filename}`); }
+
+/* ------------------------------------------------------------ fresh company from sign-up */
+function seedFresh(f) {
+  const o = seed();
+  ["guards", "clients", "sites", "alarms", "history", "incidents", "licences", "shifts", "jobs", "runs", "vehicles", "equipment", "checks", "invoices", "enrollments", "subs", "jobReqs", "subInv", "feed", "timesheets", "holidays", "payRuns", "syncLog", "patterns", "claims", "swaps", "leave", "avail", "corrections", "schedLog", "quotes", "clientUsers", "clientReqs", "convs", "msgQueue", "inspections", "inspActions", "reports", "apiKeys", "hooks", "contacts"].forEach((k) => (o[k] = []));
+  o.devices = {}; o.budgets = null; o.fresh = true; o.company = f.company;
+  o.settings = { abn: f.abn, tz: f.tz, period: "Weekly, Monday to Sunday" };
+  o.att.homeState = f.state;
+  o.template = { ...o.template, trading: f.company, legal: "", address: "", email: f.email, accName: "", bsb: "", accNo: "", payid: "", logo: null, footer: "", invNext: 1, qNext: 1 };
+  o.ruleVersions = o.ruleVersions.filter((v) => v.status === "APPROVED");
+  o.sub = { plan: "PROFESSIONAL", status: "TRIALING", trialEnds: new Date(Date.now() + TRIAL_DAYS * DAY), periodEnd: null, pastDueAt: null, cancelAtEnd: false, maxEmp: null };
+  o.admins = [{ id: "a1", name: f.owner, email: f.email, role: "Owner", mfa: false, last: new Date() }];
+  o.mfa = { required: false, secret: `${rnd(4, "ABCDEFGHJKLMNPQRSTUVWXYZ234567")} ${rnd(4, "ABCDEFGHJKLMNPQRSTUVWXYZ234567")} ${rnd(4, "ABCDEFGHJKLMNPQRSTUVWXYZ234567")} ${rnd(4, "ABCDEFGHJKLMNPQRSTUVWXYZ234567")}`, recovery: [] };
+  o.onboarding = { active: true, dismissed: false, acked: [] };
+  o.audit = [{ id: uid("au"), at: new Date(), actorType: "ADMIN", actor: f.owner, action: "admin.signup", summary: `Company created and email ${f.email} verified`, target: f.company, ip: "203.0.113.24", ua: "Chrome on macOS" }];
+  o.me = { signedIn: false, step: "phone", page: "today", shift: null, pending: { status: "NONE" } };
+  return o;
+}
+function welcomeSteps() {
+  const T = S.template, missing = [!T.legal.trim() && "legal name", !validAbn(S.settings.abn) && "ABN", !T.address.trim() && "address", !T.logo && "logo"].filter(Boolean), A = S.onboarding.acked;
+  const withCoords = S.sites.filter((s) => s.lat != null).length;
+  const steps = [
+    { key: "profile", label: "Complete your company profile", done: !missing.length, r: "invoicing", view: "template", detail: missing.length ? `Still needed: ${missing.join(", ")}. These appear on tax invoices and in the console.` : "Legal name, ABN, address and logo are set." },
+    { key: "location", label: "Add your first location with its map position", done: withCoords > 0, r: "locations", detail: S.sites.length && !withCoords ? "Your locations have no coordinates yet. Add them so clock-ins can be checked against the site." : "Coordinates let Vigilo check that clock-ins happen on site." },
+    { key: "employees", label: "Import or add your employees", done: S.guards.length > 0, r: "employees", links: [["Bulk import from a spreadsheet", "importEmployees"], ["Add one at a time", "addEmployee"]] },
+    { key: "payrules", label: "Review your pay rules", done: A.includes("payrules"), r: "payroll", tab: "rules", ack: true, detail: "Vigilo starts from the Security Services Industry Award. Award rates change every year: check the rates, penalties and allowances against the current award and your agreements. Your company is responsible for paying correctly." },
+    { key: "roster", label: "Build and publish your first roster", done: S.shifts.some((s) => s.status !== "DRAFT"), r: "rosters" },
+    { key: "manager", label: "Invite a manager", done: S.admins.length > 1, r: "settings", detail: "Managers run rosters and timesheets; only owners change billing and company settings." },
+    { key: "sms", label: "Connect SMS", done: false, r: "settings", detail: "Twilio isn't configured on this server, so texts are only logged. (In the demo nothing is ever sent.)" },
+    { key: "modules", label: "Choose optional modules", done: A.includes("modules"), r: "settings", ack: true, optional: true, detail: "Alarm response, patrols and vehicles can be switched off in Settings if you don't use them." },
+  ];
+  return { steps, done: steps.filter((s) => s.done).length, total: steps.length };
+}
+function pageWelcome() {
+  const W = welcomeSteps(), pct = Math.round((W.done / W.total) * 100);
+  return ph("Welcome to Vigilo", "A few steps to get your company ready. Progress updates as you add real records.") +
+    `<div class="panel" style="margin-bottom:16px"><div class="body"><div class="row" style="justify-content:space-between"><span>${W.done === W.total ? "All done. Your company is set up." : `${W.done} of ${W.total} done`}</span><span class="num small muted">${pct}%</span></div><div class="bar" style="margin-top:8px;height:6px" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress"><i style="width:${pct}%"></i></div></div></div>
+    <section class="panel"><header><h2>Setup checklist</h2></header><ol class="list" style="border:0" id="welcome-steps">${W.steps.map((s) => `<li data-step="${s.key}" data-done="${s.done}" style="align-items:flex-start"><span class="${s.done ? "ok-t" : "muted"}" aria-label="${s.done ? "Done" : "Not done"}" style="margin-top:2px">${ic(s.done ? "check" : "circle")}</span>
+      <div class="grow" style="display:grid;gap:3px"><button class="link" style="justify-self:start;font-size:14px;font-weight:500;${s.done ? "color:var(--muted)" : "color:var(--ink)"}" data-a="welcomeGo" data-k="${s.key}">${s.label}</button>${s.optional ? '<span class="small muted">Optional</span>' : ""}${s.detail ? `<span class="small muted">${esc(s.detail)}</span>` : ""}${s.links ? `<span class="row small">${s.links.map(([l, m]) => `<button class="link small" data-a="welcomeLink" data-m="${m}">${l}</button>`).join("")}</span>` : ""}</div>
+      ${s.ack ? `<button class="btn sm" data-a="welcomeAck" data-k="${s.key}">${s.done ? "Undo" : "Mark as reviewed"}</button>` : ""}</li>`).join("")}</ol></section>
+    <div class="row" style="margin-top:14px"><button class="btn primary sm" data-a="go" data-r="dashboard">Go to the overview</button><button class="btn sm ghost" data-a="welcomeBanner">${S.onboarding.dismissed ? "Show the setup banner again" : "Hide the setup banner"}</button><span class="small muted">This list is also under <button class="link small" data-a="go" data-r="help">Help and support</button>.</span></div>`;
+}
+function accountBanners() {
+  const st = subState(), s = S.sub, out = [];
+  if (st.readOnly) out.push(`<div class="acctbar bad" data-banner="readonly">${ic("lock")}<span class="grow">Your subscription has lapsed, so the console is read-only: you can view everything and export payroll, but not make changes. Pay in Billing to restore full access.</span><button class="btn sm" data-a="go" data-r="billing">Billing</button></div>`);
+  else if (st.inGrace) out.push(`<div class="acctbar warn" data-banner="grace">${ic("warn")}<span class="grow">${s.status === "PAST_DUE" ? "A payment failed" : "Your free trial has ended"}. Pay by ${dmy(st.roAt)} to keep full access; after that the console becomes read-only.</span><button class="btn sm" data-a="go" data-r="billing">Billing</button></div>`);
+  else if (s.status === "TRIALING" && st.trialLeft <= TRIAL_DAYS) out.push(`<div class="acctbar" data-banner="trial">${ic("clock")}<span class="grow">Free trial of ${plan().name}: ${st.trialLeft} day${st.trialLeft === 1 ? "" : "s"} left. Choose a plan in Billing to keep going.</span><button class="btn sm" data-a="go" data-r="billing">Choose a plan</button></div>`);
+  if (S.onboarding.active && !S.onboarding.dismissed && UI.route !== "welcome") { const W = welcomeSteps(); if (W.done < W.total) out.push(`<div class="acctbar" data-banner="setup">${ic("rocket")}<span class="grow">Setup progress: <b class="num" style="font-weight:600">${W.done} of ${W.total}</b> done.</span><button class="btn sm primary" data-a="go" data-r="welcome">Continue setup</button><button class="iconbtn" data-a="welcomeBanner" aria-label="Hide the setup banner" title="Hide the setup banner">${ic("x")}</button></div>`); }
+  return out.join("");
+}
+
+/* ------------------------------------------------------------ sign-up, sign-in and the code step */
+const STATES_FULL = [["VIC", "Victoria", "Australia/Melbourne"], ["NSW", "New South Wales", "Australia/Sydney"], ["QLD", "Queensland", "Australia/Brisbane"], ["SA", "South Australia", "Australia/Adelaide"], ["WA", "Western Australia", "Australia/Perth"], ["TAS", "Tasmania", "Australia/Hobart"], ["ACT", "Australian Capital Territory", "Australia/Sydney"], ["NT", "Northern Territory", "Australia/Darwin"]];
+function authScreen() {
+  const A = UI.auth, f = A.form || {};
+  const card = (title, sub, body) => `<div class="authwrap"><div class="authcard"><div class="row" style="gap:8px;font-weight:700;font-size:18px;margin-bottom:14px">${LOGO}Vigilo</div><h1 style="font-size:22px;line-height:30px;font-weight:600">${title}</h1>${sub ? `<p class="muted" style="margin:4px 0 16px">${sub}</p>` : ""}${body}</div></div>`;
+  if (A.screen === "signup") return card("Start your free trial", `${TRIAL_DAYS} days of the ${PLANS.PROFESSIONAL.name} plan. No card needed.`, `<form data-f="signup" class="form" novalidate>
+    ${field("su-c", "Company name", `<input id="su-c" name="company" class="inp" required value="${esc(f.company || "")}" autocomplete="organization">`)}
+    <div class="two">${field("su-abn", "ABN", `<input id="su-abn" name="abn" class="inp num" inputmode="numeric" placeholder="11 digits" value="${esc(f.abn || "")}"><span class="hint">Checked with the ABN check digits. Demo: try 51 824 753 556.</span>`)}${field("su-s", "State or territory", `<select id="su-s" name="state" class="inp" data-c="suState">${STATES_FULL.map(([k, l]) => opt(k, l, f.state || "VIC")).join("")}</select>`)}</div>
+    ${field("su-tz", "Timezone", `<select id="su-tz" name="tz" class="inp">${[...new Set(STATES_FULL.map((x) => x[2]))].map((z) => opt(z, z.replace("Australia/", ""), f.tz || STATES_FULL.find((x) => x[0] === (f.state || "VIC"))[2])).join("")}</select>`)}
+    <div class="two">${field("su-n", "Your name", `<input id="su-n" name="owner" class="inp" required value="${esc(f.owner || "")}" autocomplete="name">`)}${field("su-e", "Work email", `<input id="su-e" name="email" class="inp" type="email" required value="${esc(f.email || "")}" autocomplete="email">`)}</div>
+    ${field("su-p", "Password", `<input id="su-p" name="password" class="inp" type="password" required minlength="10" autocomplete="new-password"><span class="hint">At least 10 characters.</span>`)}
+    <label class="check"><input type="checkbox" name="terms"> I agree to the terms of service and privacy policy.</label>
+    ${A.error ? `<p class="callout bad small" style="margin:0" id="su-err">${esc(A.error)}</p>` : ""}
+    <button class="btn primary big">Create account</button>
+    <p class="small muted" style="margin:0;text-align:center">Already using Vigilo? <button type="button" class="link small" data-a="authGo" data-v="signin">Sign in</button> · <button type="button" class="link small" data-a="authExit">Back to the demo</button></p></form>`);
+  if (A.screen === "check") return card("Check your email", `We sent a link to <b style="color:var(--ink)">${esc(A.pending.email)}</b>. Open it to finish creating ${esc(A.pending.company)}. The link works for 24 hours.`, `
+    <div class="mailcard"><div class="small muted">Demo: the email, as it would arrive</div><div class="row small" style="justify-content:space-between;margin-top:6px"><b style="font-weight:500">Vigilo</b><span class="muted">just now</span></div><div style="font-weight:600;margin-top:4px">Confirm your email to finish setting up ${esc(A.pending.company)}</div><p class="small" style="margin:6px 0 10px">Hi ${esc(A.pending.owner.split(" ")[0])}, confirm this is your email address to open your company in Vigilo.</p><button class="btn primary" data-a="authVerify">Verify my email</button></div>
+    <p class="small muted" style="margin:14px 0 0">Wrong address? <button class="link small" data-a="authGo" data-v="signup">Go back</button></p>`);
+  if (A.screen === "signin") return card("Sign in", `to ${esc(S.company)}`, `<form data-f="signin" class="form">${field("si-e", "Email", `<input id="si-e" name="email" class="inp" type="email" required value="${esc(f.email || S.admins[0].email)}" autocomplete="username">`)}${field("si-p", "Password", `<input id="si-p" name="password" class="inp" type="password" required autocomplete="current-password"><span class="hint">Demo: any password works.</span>`)}
+    ${A.error ? `<p class="callout bad small" style="margin:0">${esc(A.error)}</p>` : ""}<button class="btn primary big">Sign in</button><p class="small muted" style="margin:0;text-align:center">New to Vigilo? <button type="button" class="link small" data-a="authGo" data-v="signup">Start a free trial</button></p></form>`);
+  if (A.screen === "code") return card("Two-step sign-in", "Enter the 6-digit code from your authenticator app, or one of your recovery codes.", `<form data-f="mfaCode" class="form">${field("mc-c", "Code from your app, or a recovery code", `<input id="mc-c" name="code" class="inp num" required autocomplete="one-time-code" inputmode="text" style="letter-spacing:0.15em">`)}
+    <p class="small muted" style="margin:0">Demo: your authenticator app shows <b class="num" style="color:var(--ink)" data-totp>${totp()}</b> right now.</p>${A.error ? `<p class="callout bad small" style="margin:0">${esc(A.error)}</p>` : ""}<button class="btn primary big">Verify</button><button type="button" class="btn ghost" data-a="authGo" data-v="signin">Use a different account</button></form>`);
+  return "";
+}
+
+/* ------------------------------------------------------------ billing */
+function pageBilling() {
+  const s = S.sub, p = plan(), st = subState(), emp = activeEmployees(), locs = S.sites.length, me0 = maxEmp();
+  const meter = (label, used, limit) => { const r = limit == null ? 0 : Math.min(1, used / limit); return `<div><div class="row" style="justify-content:space-between"><span>${label}</span><span class="num">${used} <span class="muted">/ ${limit == null ? "Unlimited" : limit}</span></span></div>${limit == null ? "" : `<div class="bar ${r > 0.85 ? "warn" : ""}" style="margin-top:6px;height:8px"><i style="width:${r * 100}%;background:${r > 0.85 ? "var(--warn)" : "var(--accent)"}"></i></div>`}</div>`; };
+  const statusLine = s.status === "TRIALING" ? `Free trial: ${st.trialLeft} day${st.trialLeft === 1 ? "" : "s"} left (ends ${dmy(s.trialEnds)}).` : s.status === "PAST_DUE" ? (st.readOnly ? "Payment overdue. The console is read-only until it's paid." : `A payment failed. Pay by ${dmy(st.roAt)} to keep full access.`) : s.status === "CANCELED" ? "Cancelled." : s.cancelAtEnd ? `Cancels on ${dmy(s.periodEnd)}. You keep full access until then.` : `Renews on ${dmy(s.periodEnd)}.`;
+  return ph("Billing", "Your Vigilo plan, what you're using against it, and payment.") + `
+  <div class="grid2" style="margin-bottom:16px">
+    <section class="panel" id="current-plan"><header><h2>Your plan</h2>${pill(...SUB_LABEL[s.status])}</header><div class="body" style="display:grid;gap:10px"><div class="row"><span style="font-size:20px;font-weight:600">${p.name}</span><span class="muted">Price set in Stripe, per active employee per month</span></div>
+      <p class="small muted" style="margin:0">${statusLine}</p>
+      <div class="row"><button class="btn" data-a="modal" data-m="stripePortal">${ic("external")}Invoices and payment method</button>${s.status === "TRIALING" ? `<button class="btn primary" data-a="modal" data-m="checkout" data-v="${s.plan}">Choose ${p.name}</button>` : ""}${s.status === "PAST_DUE" ? `<button class="btn primary" data-a="modal" data-m="stripePortal">Pay now</button>` : ""}${s.status === "ACTIVE" ? (s.cancelAtEnd ? `<button class="btn" data-a="billKeep">Keep my subscription</button>` : `<button class="btn ghost danger" data-a="billCancel">Cancel subscription</button>`) : ""}</div></div></section>
+    <section class="panel"><header><h2>Usage</h2></header><div class="body" style="display:grid;gap:14px">${meter("Active employees", emp, me0)}${meter("Active locations", locs, p.maxLocations)}${s.maxEmp != null ? `<p class="small muted" style="margin:0">Employee limit lowered to ${s.maxEmp} for this demo.</p>` : ""}</div></section></div>
+  <div class="plans">${Object.values(PLANS).map((x) => { const cur = x.key === s.plan; return `<div class="tile plan ${cur ? "cur" : ""}" data-plan="${x.key}"><div class="row" style="justify-content:space-between"><b style="font-size:14px;font-weight:600">${x.name}</b>${cur ? pill("SENT", "Current plan") : ""}</div><p class="small muted" style="margin:4px 0 8px">${x.summary}</p>
+    <div class="small"><span class="muted">Price:</span> Set in Stripe <span class="muted">(per active employee per month)</span></div>
+    <ul class="feats"><li>${ic("users")}${x.maxEmployees == null ? "Unlimited" : x.maxEmployees} active employees</li><li>${ic("building")}${x.maxLocations == null ? "Unlimited" : x.maxLocations} locations</li>${Object.keys(FEATURE_LABEL).map((f) => `<li class="${x.features.includes(f) ? "" : "no"}">${ic(x.features.includes(f) ? "check" : "x")}${FEATURE_LABEL[f]}</li>`).join("")}</ul>
+    ${cur ? "" : `<button class="btn sm ${PLAN_ORDER(x.key) > PLAN_ORDER(s.plan) ? "primary" : ""}" style="margin-top:10px;width:100%" data-a="billSwitch" data-v="${x.key}">${s.status === "TRIALING" ? `Choose ${x.name}` : `Switch to ${x.name}`}</button>`}</div>`; }).join("")}</div>
+  <p class="small muted" style="margin:8px 0 16px">Prices come from Stripe, so the amounts aren't shown in this demo. Plan changes are prorated by Stripe.</p>
+  <section class="panel" style="margin-bottom:16px" id="demo-controls"><header><h2>Demo controls</h2><span class="small muted">Not in the app</span></header><div class="body row">
+    <button class="btn sm" data-a="billSim" data-v="fail">Simulate a failed payment</button><button class="btn sm" data-a="billSim" data-v="lapse" ${s.status === "PAST_DUE" || s.status === "TRIALING" ? "" : "disabled"}>Jump past the ${GRACE_DAYS}-day grace period</button>${s.plan === "STARTER" ? `<button class="btn sm" data-a="billSim" data-v="limit">Lower the employee limit to ${activeEmployees()} to try it</button>` : ""}</div></section>
+  <section class="panel"><header><h2>SMS usage, last six months</h2></header><div class="body">${table([["Month", (m) => m[0]], ["Sent", (m) => `<span class="num">${m[1]}</span>`, "r"], ["Segments", (m) => `<span class="num">${m[2]}</span>`, "r"], ["Failed", (m) => `<span class="num ${m[3] ? "bad-t" : ""}">${m[3]}</span>`, "r"], ["Replies", (m) => `<span class="num">${m[4]}</span>`, "r"]],
+    (S.fresh ? [] : [["November 2026", 412, 498, 3, 287], ["October 2026", 1104, 1290, 9, 803], ["September 2026", 986, 1131, 4, 712]]).map((m, i) => Object.assign(m, { id: i })), "No SMS sent yet.")}<p class="small muted" style="margin:8px 0 0">Segments estimate what your SMS provider bills: one per 153 characters. Carrier charges are on your Twilio account, not your Vigilo plan.</p></div></section>`;
+}
+const PLAN_ORDER = (k) => ["STARTER", "PROFESSIONAL", "ENTERPRISE"].indexOf(k);
+
+/* ------------------------------------------------------------ security: two-step sign-in */
+function settingsSecurity() {
+  const me0 = S.admins[0], M = S.mfa;
+  return `<section class="sec" id="security-card"><h2 class="sec-h">Security</h2><div class="panel"><div class="body" style="display:grid;gap:12px">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div><b style="font-weight:500">Two-step sign-in</b><p class="small muted" style="margin:2px 0 0">Two-step sign-in asks for a code from an authenticator app after the password.</p></div>${me0.mfa ? pill("CONFIRMED", "On") : pill("DRAFT", "Off")}</div>
+    <div class="row">${me0.mfa ? `<button class="btn sm" data-a="modal" data-m="mfaCodes">New recovery codes</button><button class="btn sm ghost danger" data-a="modal" data-m="mfaOff" ${M.required ? 'disabled title="Required by your company"' : ""}>Turn off</button>${M.required ? '<span class="small muted">Required by your company</span>' : ""}` : `<button class="btn sm primary" data-a="modal" data-m="mfaSetup">Set up two-step sign-in</button>`}</div>
+    ${me0.role === "Owner" ? `<label class="check" style="border-top:1px solid var(--line);padding-top:12px"><input type="checkbox" data-c="mfaRequire" ${M.required ? "checked" : ""} ${me0.mfa ? "" : "disabled"}><span><b style="font-weight:500">Require two-step sign-in for every admin</b><span class="small muted" style="display:block">Admins without it can't use the console until they set it up. Owner only; turn it on for yourself first.</span></span></label>` : ""}
+    <div class="small muted">Recent sign-ins are in the <button class="link small" data-a="go" data-r="audit">Audit log</button>.</div></div></div></section>`;
+}
+function adminsSection() {
+  return `<section class="sec"><h2 class="sec-h">Console users</h2>${table([["Name", (u) => `<b style="font-weight:500">${esc(u.name)}</b>${u.pending ? ' <span class="pill t-amber">Invited</span>' : ""}`], ["Email", (u) => `<span class="muted">${esc(u.email)}</span>`], ["Role", (u) => pill(u.role === "Owner" ? "SENT" : "DRAFT", u.role)], ["Two-step", (u) => (u.mfa ? pill("CONFIRMED", "On") : S.mfa.required ? pill("PENDING", "Required") : '<span class="muted small">Off</span>')], ["", (u, i) => (u.id !== S.admins[0].id && u.mfa ? `<button class="btn sm ghost" data-a="mfaClear" data-id="${u.id}">Clear two-step</button>` : ""), "r"]], S.admins, "")}
+    <form data-f="invite" class="row" style="margin-top:10px;align-items:flex-end">${field("iv-n", "Name", `<input id="iv-n" name="name" class="inp" required>`)}${field("iv-e", "Email", `<input id="iv-e" name="email" class="inp" type="email" required>`)}${field("iv-r", "Role", `<select id="iv-r" name="role" class="inp">${opt("Manager", "Manager", "Manager")}${opt("Owner", "Owner", "")}</select>`)}<button class="btn primary">${ic("userplus")}Invite</button></form></section>`;
+}
+function systemStatus() {
+  const now = new Date(), ago = (m) => new Date(now - m * MIN);
+  const rows = [["Database", "Connected", "ok"], ["Background jobs", `Last run ${hm(ago(2))}: attendance alerts, webhook retries`, "ok"], ["Licence reminders", `Daily at 06:00, last run ${dmy(new Date())}`, "ok"], ["Email", "No provider configured: emails go to the email log", "warn"], ["SMS", "Twilio not connected: texts are only logged", "warn"]];
+  return `<section class="sec"><h2 class="sec-h">System status</h2><ul class="list" id="sys-status">${rows.map(([k, v, t]) => `<li><span class="dot ${t}-t"></span><span style="width:8.5rem;font-weight:500">${k}</span><span class="grow small muted">${v}</span></li>`).join("")}</ul></section>`;
+}
+
+/* ------------------------------------------------------------ audit log */
+function auditRows() {
+  const f = UI.auditF || {}, q = (f.actor || "").toLowerCase(), from = f.from ? new Date(`${f.from}T00:00:00`) : null, to = f.to ? new Date(`${f.to}T23:59:59`) : null;
+  return S.audit.filter((e) => (!q || `${e.actor} ${e.target}`.toLowerCase().includes(q)) && (!f.action || e.action.startsWith(f.action)) && (!from || e.at >= from) && (!to || e.at <= to)).sort((a, b) => b.at - a.at);
+}
+function pageAudit() {
+  if (S.admins[0].role !== "Owner") return ph("Audit log", "") + `<p class="list empty">Only owners can see the audit log. Ask an owner of your company if you need to know who changed something.</p>`;
+  const f = UI.auditF || (UI.auditF = {}), rows = auditRows(), open = UI.auditOpen;
+  return ph("Audit log", "Sign-ins, security changes, settings, pay, invoices, exports and API activity across your company. Events can't be edited or deleted.", `<button class="btn" data-a="auditCsv">${ic("download")}Export CSV</button>`) +
+    `<div class="panel filters"><div class="body auditf">${field("au-a", "Actor", `<input id="au-a" class="inp" placeholder="Name or id" value="${esc(f.actor || "")}" data-af="actor">`)}${field("au-x", "Action", `<select id="au-x" class="inp" data-c="auditF" data-k="action">${AUDIT_GROUPS.map(([v, l]) => opt(v, l, f.action || "")).join("")}</select>`)}${field("au-f", "From", `<input id="au-f" type="date" class="inp" data-c="auditF" data-k="from" value="${esc(f.from || "")}">`)}${field("au-t", "To", `<input id="au-t" type="date" class="inp" data-c="auditF" data-k="to" value="${esc(f.to || "")}">`)}</div></div>` +
+    (rows.length ? `<div class="tablewrap" id="audit-table"><table><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead><tbody>${rows.map((e) => `<tr class="click" data-a="auditRow" data-id="${e.id}"><td class="num small" style="white-space:nowrap">${dd(e.at)} ${hm(e.at)}</td><td style="white-space:nowrap"><span class="pill ${e.actorType === "ADMIN" ? "t-blue" : e.actorType === "API_KEY" ? "t-violet" : "t-grey"}">${ACTOR_LABEL[e.actorType]}</span> ${esc(e.actor || "Unknown")}</td><td><span class="mono small ${/_failed$/.test(e.action) ? "bad-t" : ""}">${esc(e.action)}</span></td><td class="small">${esc(e.summary)}</td></tr>${open === e.id ? `<tr><td colspan="4" style="background:var(--sunken)"><dl class="kv2 small"><div><dt>Target</dt><dd>${esc(e.target || "—")}</dd></div><div><dt>IP address</dt><dd class="num">${esc(e.ip || "Not recorded")}</dd></div><div><dt>Browser</dt><dd>${esc(e.ua || "Unknown")}</dd></div><div><dt>Time</dt><dd class="num">${e.at.toLocaleString("en-AU")}</dd></div></dl></td></tr>` : ""}`).join("")}</tbody></table></div>`
+      : `<div class="list empty"><b style="display:block;color:var(--ink);font-weight:500">No events match</b>Try a wider date range or a different action.</div>`);
+}
+
+/* ------------------------------------------------------------ developers */
+function pageDevelopers() {
+  const ok = hasFeature("publicApi"), keys = S.apiKeys, H = S.hooks;
+  const kst = (k) => (k.revoked ? pill("DRAFT", "Revoked") : k.expires && new Date(k.expires) < new Date() ? pill("REJECTED", "Expired") : pill("CONFIRMED", "Active"));
+  return ph("Developers", "API keys and webhooks for connecting Vigilo to your other systems.") + (ok ? "" : upgradeCallout("publicApi") + "<div style='height:14px'></div>") +
+    `<section class="sec"><div class="sec-hrow"><h2 class="sec-h">API keys</h2><button class="btn sm primary" data-a="modal" data-m="keyNew" ${ok ? "" : "disabled"}>${ic("plus")}Create key</button></div>
+      <p class="small muted" style="margin:0 0 10px">For your own systems and integrations to use the Vigilo API. Give each key only the permissions it needs. See docs/public-api.md for the endpoints: <span class="mono">GET /api/v1/employees</span>, <span class="mono">/shifts</span>, <span class="mono">/timesheets</span>, <span class="mono">/sites</span>, <span class="mono">/clients</span>, <span class="mono">/invoices</span>, with <span class="mono">Authorization: Bearer vg_live_…</span>.</p>
+      ${keys.length ? `<div id="keys">${table([["Name", (k) => `<b style="font-weight:500">${esc(k.name)}</b><div class="mono small muted">${esc(k.prefix)}…</div>`], ["Permissions", (k) => `<span class="small">${k.scopes.map((s) => esc(SCOPE_LABELS[s])).join(", ")}</span>`], ["Last used", (k) => `<span class="small">${k.last ? `${dd(k.last)} ${hm(k.last)}` : "Never"}</span>`], ["Expires", (k) => `<span class="num small">${k.expires ? dmy(k.expires) : "Never"}</span>`], ["Status", kst], ["", (k) => (k.revoked ? "" : `<button class="btn sm ghost danger" data-a="keyRevoke" data-id="${k.id}">Revoke</button>`), "r"]], keys, "")}</div>` : `<p class="list empty">No API keys yet</p>`}</section>
+    <section class="sec"><div class="sec-hrow"><h2 class="sec-h">Webhooks</h2><button class="btn sm primary" data-a="modal" data-m="hookNew" ${ok ? "" : "disabled"}>${ic("plus")}Add endpoint</button></div>
+      <p class="small muted" style="margin:0 0 10px">Vigilo posts a signed JSON event to your URL when something happens. Check the Vigilo-Signature header with the endpoint's secret. Failed deliveries are retried for about 3 hours.</p>
+      ${H.length ? `<div class="list" id="hooks">${H.map((h) => `<div class="li" style="display:block" data-hook="${h.id}"><div class="row"><span class="mono small grow" style="overflow-wrap:anywhere">${esc(h.url)}</span><label class="check small"><input type="checkbox" data-c="hookActive" data-id="${h.id}" ${h.active ? "checked" : ""}> Active</label><button class="btn sm" data-a="hookTest" data-id="${h.id}" ${ok && h.active ? "" : "disabled"}>${ic("send")}Send test</button><button class="btn sm ghost" data-a="hookToggle" data-id="${h.id}">${h.open ? "Hide deliveries" : "Deliveries"}</button><button class="btn sm ghost danger" data-a="hookDel" data-id="${h.id}">Remove</button></div>
+        <div class="small muted" style="margin-top:4px">Events: ${h.events.map((e) => `<span class="mono">${e}</span>`).join(", ")}</div>
+        ${h.open ? `<div class="tablewrap" style="margin-top:8px">${h.deliveries.length ? `<table><thead><tr><th>When</th><th>Event</th><th>Attempt</th><th>Result</th></tr></thead><tbody>${[...h.deliveries].sort((a, b) => b.at - a.at).map((d) => `<tr><td class="num small">${dd(d.at)} ${hm(d.at)}:${pad(d.at.getSeconds())}</td><td class="mono small">${d.event}</td><td class="num">${d.attempt}</td><td>${d.status === "SUCCEEDED" ? pill("CONFIRMED", "Delivered") : d.status === "FAILED" ? pill("REJECTED", "Failed") : d.status === "RETRYING" ? pill("PENDING", "Retrying") : pill("DRAFT", "Pending")} ${d.http ? `<span class="num small muted">HTTP ${d.http}</span>` : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="empty">No deliveries yet.</p>`}</div>` : ""}</div>`).join("")}</div>` : `<p class="list empty">No webhook endpoints yet</p>`}</section>`;
+}
+
+/* ------------------------------------------------------------ modals */
+function p6Modal(m) {
+  switch (m.m) {
+    case "stripePortal": { const s = S.sub; return modalFrame("Invoices and payment method", "In the app this opens Stripe's customer portal in a new tab, where you see your invoices and change the card.", `<ul class="list">${s.status === "PAST_DUE" ? `<li><span class="grow"><b style="font-weight:500">Invoice for this month</b><span class="small muted" style="display:block">Payment failed: card declined</span></span>${pill("REJECTED", "Not paid yet")}</li>` : ""}<li><span class="grow">Previous month<span class="small muted" style="display:block">Paid by card ending 4242</span></span>${pill("CONFIRMED", "Paid")}</li></ul>`, `<button class="btn" data-a="close">Close</button>${s.status === "PAST_DUE" ? `<button class="btn primary" data-a="billPay">Pay now</button>` : ""}`); }
+    case "checkout": { const p = PLANS[m.v]; return modalFrame(`Choose ${p.name}`, "In the app this opens Stripe Checkout. The price per active employee is shown there.", `<p style="margin:0">${esc(p.summary)}</p><p class="small muted" style="margin:8px 0 0">Demo: nothing is charged.</p>`, `<button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="billCheckout" data-v="${p.key}">Pay with card</button>`); }
+    case "mfaSetup": { if (!m.step) m.step = "scan";
+      if (m.step === "codes") return modalFrame("Recovery codes", "Each works once if you lose your phone. Store them somewhere safe: they won't be shown again.", `<div class="codes" id="rec-codes">${S.mfa.recovery.map((c) => `<span class="mono">${c.code}</span>`).join("")}</div>`, `<button class="btn" data-a="mfaCopy">${ic("copy")}Copy</button><button class="btn primary" data-a="close">I've saved them</button>`);
+      return `<form data-f="mfaEnrol">${modalFrame("Set up two-step sign-in", "After your password, you'll enter a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and similar).", `<div class="grid2"><div class="kqr" style="justify-self:center">${fakeQr("totp:" + S.mfa.secret)}</div><div style="display:grid;gap:10px;align-content:start"><p class="small" style="margin:0">Scan the code with your authenticator app, or enter this key by hand:</p><div class="secret mono">${esc(S.mfa.secret)}</div>
+        ${field("mf-c", "Code from the app", `<input id="mf-c" name="code" class="inp num" inputmode="numeric" maxlength="6" required>`)}<p class="small muted" style="margin:0">Demo: the app would show <b class="num" style="color:var(--ink)">${totp()}</b>.</p><p class="small bad-t" id="mf-err" style="margin:0"></p></div></div>`, cancel + `<button class="btn primary">Turn on</button>`, true)}</form>`; }
+    case "mfaCodes": return modalFrame("New recovery codes", "Making new codes cancels the old ones. They won't be shown again.", S.mfa.fresh ? `<div class="codes">${S.mfa.recovery.map((c) => `<span class="mono">${c.code}</span>`).join("")}</div>` : `<p style="margin:0">${S.mfa.recovery.filter((c) => !c.used).length} of 10 unused codes left.</p>`, S.mfa.fresh ? `<button class="btn primary" data-a="close">I've saved them</button>` : `<button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="mfaNewCodes">Make new codes</button>`);
+    case "mfaOff": return `<form data-f="mfaOff">${modalFrame("Turn off two-step sign-in", "You'll sign in with just your password.", `${field("mo-c", "Code from your app, or a recovery code", `<input id="mo-c" name="code" class="inp num" required>`)}<p class="small muted" style="margin:8px 0 0">Demo: the app shows <b class="num">${totp()}</b>.</p><p class="small bad-t" id="mo-err" style="margin:6px 0 0"></p>`, cancel + `<button class="btn danger">Turn off</button>`)}</form>`;
+    case "keyNew": if (m.created) return modalFrame("Your new API key", "Copy it now and store it in your integration's secrets. It won't be shown again.", `<div class="secret mono" id="new-key">${esc(m.created)}</div>`, `<button class="btn" data-a="secretCopy">${ic("copy")}Copy</button><button class="btn primary" data-a="close">Done</button>`);
+      return `<form data-f="keyNew">${modalFrame("Create API key", "", `<div class="form">${field("kn-n", "Name", `<input id="kn-n" name="name" class="inp" required placeholder="e.g. Payroll sync">`)}<div class="field"><span class="lbl">Permissions</span><div class="pick">${Object.entries(SCOPE_LABELS).map(([k, l]) => `<label><input type="checkbox" name="scope" value="${k}"><span style="flex:1">${l}</span><span class="mono small muted">${k}</span></label>`).join("")}</div></div>
+        ${field("kn-x", "Expires", `<select id="kn-x" name="exp" class="inp"><option value="">Never</option><option value="30">In 30 days</option><option value="90" selected>In 90 days</option><option value="365">In a year</option></select>`)}</div>`, cancel + `<button class="btn primary">Create key</button>`)}</form>`;
+    case "hookNew": if (m.secret) return modalFrame("Signing secret", "Use this to verify the Vigilo-Signature header on each event. It won't be shown again.", `<div class="secret mono">${esc(m.secret)}</div>`, `<button class="btn" data-a="secretCopy">${ic("copy")}Copy</button><button class="btn primary" data-a="close">Done</button>`);
+      return `<form data-f="hookNew">${modalFrame("Add endpoint", "", `<div class="form">${field("hn-u", "Endpoint URL", `<input id="hn-u" name="url" class="inp" type="url" required placeholder="https://example.com/hooks/vigilo">`)}<div class="field"><span class="lbl">Events</span><div class="pick">${WEBHOOK_EVENTS.map((e) => `<label><input type="checkbox" name="ev" value="${e}"><span class="mono small">${e}</span></label>`).join("")}</div></div></div>`, cancel + `<button class="btn primary">Add endpoint</button>`)}</form>`;
+  }
+  return "";
+}
+
+/* ------------------------------------------------------------ read-only mode: what still works */
+const RO_ACT = new Set(["go", "tab", "view", "theme", "palette", "palRun", "shortcuts", "menu", "toggleSide", "close", "scrim", "modal", "fold", "chip", "panelClose", "schedSet", "customise", "liveRefresh", "call", "runOpen", "runBack", "runToggle", "exportFmt", "copyText", "invView", "cpTab", "cpInc", "msgOpen", "mapSite", "rvSel", "budOff", "budToggle", "docPrint", "schedExport", "schedPrint", "profExport", "cpCsv", "srCopy", "auditCsv", "auditRow", "kiosk", "portal", "viewClient", "reset", "qaMode", "msgMode", "tsPeriod", "hookToggle", "billPay", "billCheckout", "billSim", "billSwitch", "billKeep", "authGo", "authExit", "authVerify", "acctMenu", "signOut", "tryAuswide", "trySignup", "welcomeGo", "welcomeLink", "welcomeBanner", "ratesView", "tplView", "coverTab", "profTab", "budTab", "portalView", "clientView", "annOpen", "impTemplate", "secretCopy", "mfaCopy", "gpage", "gMsgOpen"]);
+const RO_FORM = new Set(["signup", "signin", "mfaCode"]);
+const RO_CHANGE = new Set(["holOnly", "holPresetSel", "profRange", "srClient", "srPeriod", "inspSite", "inspRes", "cpClient", "cpDays", "cpSite", "cpKind", "themeSel", "widget", "auditF", "builderClient", "patClient"]);
+function blockedRO(kind, name) {
+  if (UI.auth || !subState().readOnly || (UI.view === "guard")) return false;
+  if ((kind === "a" ? RO_ACT : kind === "f" ? RO_FORM : RO_CHANGE).has(name) || /^g[A-Z]/.test(name)) return false;
+  toast("The console is read-only", "Your subscription has lapsed. Pay in Billing to make changes; you can still view and export.");
+  return true;
+}
+
+/* ------------------------------------------------------------ actions */
+function startFresh(p) {
+  UI.savedS = UI.savedS || (S.fresh ? null : S); S = seedFresh(p);
+  Object.assign(UI, { auth: null, modal: null, tab: {}, panel: null, undo: [], redo: [], invView: null, tplDraft: null, rateDraft: null, rvSel: null, msgOpen: null, view: "console" });
+  go("welcome"); toast("Email verified", `${p.company} is ready. Work through the checklist to set it up.`);
+}
+const P6_ACT = {
+  trySignup: () => { UI.auth = { screen: "signup", form: {} }; UI.modal = null; render(); window.scrollTo(0, 0); },
+  tryAuswide: () => { S = UI.savedS || seed(); UI.savedS = null; Object.assign(UI, { auth: null, modal: null, tab: {}, panel: null, undo: [], redo: [] }); go("dashboard"); toast("Back to Auswide Security", "The sample company with a full week of data."); },
+  authGo: (d) => { UI.auth = { screen: d.v, form: UI.auth?.form || {} }; render(); },
+  authExit: () => { UI.auth = null; render(); },
+  authVerify: () => startFresh(UI.auth.pending),
+  acctMenu: () => { UI.acctOpen = !UI.acctOpen; render(); },
+  signOut: () => { UI.acctOpen = false; auditLog("admin.logout", "Signed out"); UI.auth = { screen: "signin", form: {} }; UI.modal = null; render(); },
+  billSwitch: (d) => {
+    const p = PLANS[d.v], emp = activeEmployees();
+    if (p.maxEmployees != null && emp > p.maxEmployees) { toast(`Can't switch to ${p.name}`, `You have ${emp} active employees and ${p.name} allows ${p.maxEmployees}. Deactivate some first.`); return; }
+    if (p.maxLocations != null && S.sites.length > p.maxLocations) { toast(`Can't switch to ${p.name}`, `You have ${S.sites.length} locations and ${p.name} allows ${p.maxLocations}.`); return; }
+    if (S.sub.status === "TRIALING") { ACT.modal({ m: "checkout", v: d.v }); return; }
+    const lost = Object.keys(FEATURE_LABEL).filter((f) => plan().features.includes(f) && !p.features.includes(f)), was = plan().name;
+    Object.assign(S.sub, { plan: d.v, maxEmp: null }); auditLog("billing.plan_changed", `Plan changed from ${was} to ${p.name}`);
+    toast(`Switched to ${p.name}`, lost.length ? `No longer included: ${lost.map((f) => FEATURE_LABEL[f]).join(", ")}. Nothing is deleted.` : "Stripe prorates the change on your next invoice."); render();
+  },
+  billCheckout: (d) => { Object.assign(S.sub, { plan: d.v, status: "ACTIVE", trialEnds: null, pastDueAt: null, periodEnd: atDay(30) }); UI.modal = null; auditLog("billing.subscribed", `Subscribed to ${PLANS[d.v].name}`); toast("Thanks. Stripe is confirming your payment", `You're on ${PLANS[d.v].name}. (Demo: nothing charged.)`); render(); },
+  billPay: () => { Object.assign(S.sub, { status: "ACTIVE", pastDueAt: null, periodEnd: atDay(30) }); UI.modal = null; auditLog("billing.paid", "Overdue invoice paid; full access restored"); toast("Payment received", "Full access is back. (Demo: nothing charged.)"); render(); },
+  billCancel: () => { S.sub.cancelAtEnd = true; auditLog("billing.cancel_scheduled", `Cancels at the end of the period (${dmy(S.sub.periodEnd)})`); toast("Subscription cancelled", `You keep full access until ${dmy(S.sub.periodEnd)}.`); render(); },
+  billKeep: () => { S.sub.cancelAtEnd = false; toast("Subscription kept"); render(); },
+  billSim: (d) => {
+    if (d.v === "fail") { Object.assign(S.sub, { status: "PAST_DUE", pastDueAt: new Date() }); toast("Payment failed (simulated)", `Full access continues for ${GRACE_DAYS} days.`); }
+    if (d.v === "lapse") { if (S.sub.status === "TRIALING") S.sub.trialEnds = atDay(-GRACE_DAYS - 1); else S.sub.pastDueAt = atDay(-GRACE_DAYS - 1); toast("Grace period over (simulated)", "The console is now read-only."); }
+    if (d.v === "limit") { S.sub.maxEmp = activeEmployees(); toast("Limit lowered (demo)", `Starter now allows ${S.sub.maxEmp} employees here, so adding one more shows the upgrade prompt.`); }
+    render();
+  },
+  welcomeGo: (d) => { const s = welcomeSteps().steps.find((x) => x.key === d.k); if (s.tab) UI.tab.pay = s.tab; go(s.r); if (s.view) { UI.invView = s.view; render(); } },
+  welcomeLink: (d) => { go("employees"); ACT.modal({ m: d.m }); },
+  welcomeAck: (d) => { const a = S.onboarding.acked; S.onboarding.acked = a.includes(d.k) ? a.filter((x) => x !== d.k) : [...a, d.k]; render(); },
+  welcomeBanner: () => { S.onboarding.dismissed = !S.onboarding.dismissed; S.onboarding.active = true; toast(S.onboarding.dismissed ? "Setup banner hidden" : "Setup banner shown", "The checklist is always under Help and support."); render(); },
+  mfaCopy: () => { const t = S.mfa.recovery.map((c) => c.code).join("\n"); try { navigator.clipboard.writeText(t).then(() => toast("Copied"), () => toast("Copy blocked", "Select the codes and copy them.")); } catch { toast("Copy blocked"); } },
+  secretCopy: () => { const t = document.querySelector(".modal .secret")?.textContent || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied"), () => toast("Copy blocked", "Select it and copy it.")); } catch { toast("Copy blocked"); } },
+  mfaNewCodes: () => { S.mfa.recovery = Array.from({ length: 10 }, () => ({ code: `${rnd(4, "abcdefghjkmnpqrstuvwxyz23456789")}-${rnd(4, "abcdefghjkmnpqrstuvwxyz23456789")}`, used: false })); S.mfa.fresh = true; auditLog("admin.mfa_recovery_codes", "Made new recovery codes"); render(); },
+  mfaClear: (d) => { const a = S.admins.find((x) => x.id === d.id); a.mfa = false; auditLog("admin.mfa_cleared", `Cleared two-step sign-in for ${a.name}`, a.name); toast("Two-step sign-in cleared", `${a.name} signs in with just their password${S.mfa.required ? " and is asked to set it up again" : ""}.`); render(); },
+  auditRow: (d) => { UI.auditOpen = UI.auditOpen === d.id ? null : d.id; render(); },
+  auditCsv: () => { const rows = auditRows().map((e) => ({ Time: e.at.toISOString(), "Actor type": ACTOR_LABEL[e.actorType], Actor: e.actor, Action: e.action, Target: e.target, Details: e.summary, "IP address": e.ip || "", Browser: e.ua || "" })); saveFile("audit-log.csv", "﻿" + toCsv(rows)); toast("Audit log exported", `${rows.length} events`); render(); },
+  keyRevoke: (d) => { const k = S.apiKeys.find((x) => x.id === d.id); k.revoked = new Date(); auditLog("api_key.revoked", `API key “${k.name}” revoked`, k.name); toast("Key revoked", `${k.name}: anything using it stops working straight away.`); render(); },
+  hookToggle: (d) => { const h = S.hooks.find((x) => x.id === d.id); h.open = !h.open; render(); },
+  hookDel: (d) => { const h = S.hooks.find((x) => x.id === d.id); S.hooks = S.hooks.filter((x) => x !== h); auditLog("webhook.deleted", `Webhook endpoint ${h.url} removed`); toast("Endpoint removed"); render(); },
+  hookTest: (d) => {
+    const h = S.hooks.find((x) => x.id === d.id), fails = /acme-payroll|fail/.test(h.url), dl = { id: uid("dl"), at: new Date(), event: "test.ping", status: "PENDING", http: null, attempt: 1 };
+    h.deliveries.push(dl); h.open = true; render();
+    setTimeout(() => {
+      if (fails) { Object.assign(dl, { status: "FAILED", http: 503 }); const r = { id: uid("dl"), at: new Date(Date.now() + 2500), event: "test.ping", status: "RETRYING", http: null, attempt: 2 }; h.deliveries.push(r); toast("Test event failed", "HTTP 503. Vigilo retries automatically.");
+        setTimeout(() => { Object.assign(r, { status: "SUCCEEDED", http: 200, at: new Date() }); auditLog("webhook.retry", `test.ping to ${new URL(h.url).host} delivered on the second attempt`, "", "SYSTEM", "System"); toast("Test event delivered", "On the second attempt."); if (!document.activeElement?.matches?.("input,textarea")) render(); }, 2500); }
+      else { Object.assign(dl, { status: "SUCCEEDED", http: 200 }); toast("Test event delivered", `HTTP 200 from ${new URL(h.url).host}`); }
+      if (!document.activeElement?.matches?.("input,textarea")) render();
+    }, 900);
+  },
+};
+const P6_FORM = {
+  signup: (f, form) => {
+    const err = (t) => { UI.auth.error = t; UI.auth.form = f; render(); return false; };
+    if (!f.company.trim()) return err("Enter your company name.");
+    if (f.abn && !validAbn(f.abn)) return err("That ABN isn't valid: check the 11 digits.");
+    if (!f.owner.trim()) return err("Enter your name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return err("Enter a valid work email.");
+    if ((f.password || "").length < 10) return err("Use a password of at least 10 characters.");
+    if (!form.querySelector('[name="terms"]').checked) return err("Agree to the terms to continue.");
+    UI.auth = { screen: "check", pending: { company: f.company.trim(), abn: f.abn.replace(/\D/g, "").replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4"), state: f.state, tz: f.tz, owner: f.owner.trim(), email: f.email.trim() } };
+  },
+  signin: (f) => { const a = S.admins.find((x) => x.email.toLowerCase() === f.email.trim().toLowerCase());
+    if (!a) { auditLog("admin.login_failed", `Unknown email ${f.email}`, "", "ADMIN", ""); UI.auth.error = "That email and password don't match an account."; return; }
+    if (a.mfa) { UI.auth = { screen: "code", who: a.id }; return; }
+    if (S.mfa.required) toast("Set up two-step sign-in", "Your company requires it. Do it in Settings, Security.");
+    auditLog("admin.login", "Signed in", "", "ADMIN", a.name); UI.auth = null; toast(`Signed in as ${a.name}`); },
+  mfaCode: (f) => { const c = f.code.trim().replace(/\s/g, ""), rec = S.mfa.recovery.find((x) => x.code === c.toLowerCase() && !x.used), a = S.admins.find((x) => x.id === UI.auth.who);
+    if (c === totp() || c === totp(-1) || rec) { if (rec) rec.used = true; auditLog("admin.login", rec ? "Signed in with a recovery code" : "Signed in with two-step sign-in", "", "ADMIN", a.name); UI.auth = null; toast(`Signed in as ${a.name}`, rec ? `Recovery code used. ${S.mfa.recovery.filter((x) => !x.used).length} left.` : ""); }
+    else { auditLog("admin.mfa_failed", "Wrong two-step code", "", "ADMIN", a.name); UI.auth.error = "That code didn't work. Check the time on your phone and try again."; } },
+  mfaEnrol: (f) => { if (f.code.trim() !== totp() && f.code.trim() !== totp(-1)) { document.getElementById("mf-err").textContent = "That code didn't match. Try the newest one from the app."; return false; }
+    S.admins[0].mfa = true; S.mfa.recovery = Array.from({ length: 10 }, () => ({ code: `${rnd(4, "abcdefghjkmnpqrstuvwxyz23456789")}-${rnd(4, "abcdefghjkmnpqrstuvwxyz23456789")}`, used: false }));
+    auditLog("admin.mfa_enabled", "Turned on two-step sign-in"); UI.modal.step = "codes"; toast("Two-step sign-in is on", "Save your recovery codes now."); },
+  mfaOff: (f) => { const c = f.code.trim(); if (c !== totp() && c !== totp(-1) && !S.mfa.recovery.some((x) => x.code === c && !x.used)) { document.getElementById("mo-err").textContent = "That code didn't work."; return false; }
+    S.admins[0].mfa = false; S.mfa.recovery = []; auditLog("admin.mfa_disabled", "Turned off two-step sign-in"); UI.modal = null; toast("Two-step sign-in is off"); },
+  invite: (f) => { if (S.admins.some((a) => a.email.toLowerCase() === f.email.toLowerCase())) { toast("Already a console user", f.email); return false; } S.admins.push({ id: uid("a"), name: f.name.trim(), email: f.email.trim(), role: f.role, mfa: false, pending: true }); auditLog("admin.invited", `Invited ${f.name.trim()} as ${f.role}`, f.email); toast("Invitation sent", `${f.email} gets a link to set a password. (Demo: nothing sent.)`); },
+  keyNew: (f, form) => { const scopes = [...form.querySelectorAll('[name="scope"]:checked')].map((x) => x.value); if (!scopes.length) { toast("Choose at least one permission"); return false; }
+    const secret = `vg_live_${rnd(32)}`; S.apiKeys.unshift({ id: uid("k"), name: f.name.trim(), prefix: secret.slice(0, 12), scopes, created: new Date(), last: null, expires: f.exp ? atDay(+f.exp) : null, revoked: null, by: S.admins[0].name });
+    auditLog("api_key.created", `API key “${f.name.trim()}” created (${scopes.join(", ")})`, f.name.trim()); UI.modal.created = secret; },
+  hookNew: (f, form) => { const ev = [...form.querySelectorAll('[name="ev"]:checked')].map((x) => x.value); if (!ev.length) { toast("Choose at least one event"); return false; } if (!/^https:\/\//.test(f.url)) { toast("Use an https:// URL"); return false; }
+    const secret = `whsec_${rnd(32)}`; S.hooks.push({ id: uid("k"), url: f.url.trim(), events: ev, active: true, created: new Date(), open: false, deliveries: [] }); auditLog("webhook.created", `Webhook endpoint ${f.url.trim()} for ${ev.join(", ")}`); UI.modal.secret = secret; },
+};
+const P6_CHANGE = {
+  suState: (el) => { const tz = STATES_FULL.find((x) => x[0] === el.value)[2], t = document.getElementById("su-tz"); if (t) t.value = tz; },
+  mfaRequire: (el) => { S.mfa.required = el.checked; auditLog("settings.mfa_required", el.checked ? "Two-step sign-in required for every admin" : "Two-step sign-in made optional"); toast(el.checked ? "Two-step sign-in is now required" : "Two-step sign-in is optional", el.checked ? "Admins without it are asked to set it up on their next page." : ""); render(); },
+  auditF: (el) => { UI.auditF[el.dataset.k] = el.value; render(); },
+  hookActive: (el) => { const h = S.hooks.find((x) => x.id === el.dataset.id); h.active = el.checked; toast(el.checked ? "Endpoint turned on" : "Endpoint turned off"); render(); },
+};
+/** Audit entries for demo actions that the app records. */
+const AUDIT_HOOKS = {
+  a: { rvApprove: () => ["payroll.rules_approved", `Pay rules approved: ${S.ruleVersions.filter((v) => v.status === "APPROVED").sort((a, b) => (b.approvedAt || 0) - (a.approvedAt || 0))[0]?.name}`], runFinalise: (d) => ["payrun.finalised", `Pay run #${runOf(d.id)?.num} finalised: ${money(runTotals(runOf(d.id)).gross)} gross`], publish: () => ["roster.published", "Schedule published"], runXero: (d) => ["payrun.exported", `Pay run #${runOf(d.id)?.num} sent to Xero Payroll`],
+    inv: (d) => (d.op === "send" ? ["invoice.issued", `${invLabel(S.invoices.find((x) => x.id === d.id))} issued`] : d.op === "void" ? ["invoice.voided", `${invLabel(S.invoices.find((x) => x.id === d.id))} voided`] : null), impRun: () => ["import.employees", `Imported employees from a spreadsheet`], devOut: (d) => ["guard.signed_out", `${gname(d.g)} signed out of the app${d.id ? " on one device" : " everywhere"}`] },
+  f: { settings: () => ["settings.updated", "Company details changed"], attSettings: () => ["settings.updated", "Rostering and attendance settings changed"], rules: () => ["payroll.rules_draft_saved", "Pay rules draft saved"], addEmployee: (f) => ["guard.created", `${f.first} ${f.last} added`], cuAdd: (f) => ["portal.access_added", `Client portal access for ${f.name}`] },
+  c: { modSecurity: (el) => ["settings.updated", `Security operations turned ${el.checked ? "on" : "off"}`], cpNames: (el) => ["settings.updated", `Guard names ${el.checked ? "shown" : "hidden"} in the client portal`], staffDm: (el) => ["settings.updated", `Staff messaging between staff turned ${el.checked ? "on" : "off"}`] },
+};
+function wrapP6() {
+  for (const [k, fn] of Object.entries(AUDIT_HOOKS.a)) { const o = ACT[k]; if (o) ACT[k] = (d, el, e) => { const r = o(d, el, e); const x = fn(d); if (x) auditLog(...x); return r; }; }
+  for (const [k, fn] of Object.entries(AUDIT_HOOKS.f)) { const o = FORM[k]; if (o) FORM[k] = (f, form, e) => { const r = o(f, form, e); if (r !== false) auditLog(...fn(f)); return r; }; }
+  for (const [k, fn] of Object.entries(AUDIT_HOOKS.c)) { const o = CHANGE[k]; if (o) CHANGE[k] = (el) => { o(el); auditLog(...fn(el)); }; }
+  // Plan limits on adding employees and locations; plan features.
+  const addE = FORM.addEmployee; FORM.addEmployee = (f, form, e) => { const msg = limitMessage("employees", activeEmployees(), 1, maxEmp()); if (msg) { document.getElementById("ae-err").innerHTML = `${esc(msg)} <button type="button" class="link" data-a="go" data-r="billing">See plans</button>`; return false; } return addE(f, form, e); };
+  const imp = ACT.impRun; ACT.impRun = (d, el, e) => { const n = UI.modal.preview.counts.create, msg = limitMessage("employees", activeEmployees(), n, maxEmp()); if (msg) { Object.assign(UI.modal, { preview: null, error: msg }); render(); return; } return imp(d, el, e); };
+  const site = FORM.siteEdit; FORM.siteEdit = (f, form, e) => { if (!form.dataset.id) { const msg = limitMessage("locations", S.sites.length, 1, plan().maxLocations); if (msg) { toast("Can't add a location", msg); return false; } } return site(f, form, e); };
+  const insp = PAGES.inspections; PAGES.inspections = () => (hasFeature("inspections") ? insp() : ph("Inspections", "Supervisor site inspections, follow-up actions and the checklists they use.") + upgradeCallout("inspections"));
+  const cp = PAGES.client; PAGES.client = () => (hasFeature("clientPortal") ? cp() : ph("Client portal", "What your clients see when they sign in.") + upgradeCallout("clientPortal"));
+  const pa = ACT.viewClient; ACT.viewClient = (d) => { if (!hasFeature("clientPortal")) { UI.modal = null; go("client"); return; } pa(d); };
+}
+function freshPhone() {
+  return `<div class="g-top">${LOGO}Vigilo <span class="eyebrow">Employee</span></div><div class="g-body"><div class="g-h">The staff app</div><p class="muted" style="margin:0">Your employees sign in here with a code texted to their mobile. Add employees in the console first; then rosters, clock-ins, training and messages appear here.</p>
+    <section class="g-card small"><b style="font-weight:500">${esc(S.company)}</b><p class="muted" style="margin:4px 0 0">${S.guards.length ? `${S.guards.length} employee${S.guards.length === 1 ? "" : "s"} can sign in. The demo's phone shows Liam Nguyen at Auswide Security; go back to that company to try it.` : "No employees yet."}</p></section></div>`;
+}
 
 // Vigilo interactive demo. Plain JS: state object -> HTML strings -> one
 // delegated set of event handlers. The console and the guard app share state.
@@ -5387,26 +5794,6 @@ function reportOps() {
   </div>` + table([["Guard", (g) => `<b>${esc(g.name)}</b>`], ["Shifts", (g) => `<span class="mono">${g.shifts}</span>`, "r"], ["Hours", (g) => `<span class="mono">${g.hours}</span>`, "r"], ["Patrol runs completed", (g) => `<span class="mono">${g.patrols}</span>`, "r"], ["Incidents reported", (g) => `<span class="mono">${g.inc}</span>`, "r"]], guardRows, "");
 }
 
-/* ------------------------------------------------------------ billing */
-function pageBilling() {
-  const meter = (label, used, limit) => { const r = Math.min(1, used / limit); return `<div><div class="row" style="justify-content:space-between"><span>${label}</span><span class="mono">${used} <span class="muted">/ ${limit}</span></span></div><div class="bar ${r > 0.85 ? "warn" : ""}" style="margin-top:6px;height:8px"><i style="width:${r * 100}%;background:${r > 0.85 ? "var(--warn)" : "var(--accent)"}"></i></div></div>`; };
-  const plans = [["Starter", "$49–99 / month", "15 guards · 1 site · no subcontractors", ["Rostering & SMS confirmations", "Timesheets", "Licence compliance", "Guard app"]],
-    ["Professional", "$199–399 / month", "100 guards · 10 sites · 3 subcontractors", ["Everything in Starter", "Alarm dispatch & incidents", "Patrol runs & invoicing", "Training", "Subcontractors"]],
-    ["Enterprise", "$799–1,499 / month", "Unlimited guards, sites and subcontractors", ["Everything in Professional", "Priority support"]]];
-  return ph("Billing", "Your Vigilo plan and what you're using against it.") + `
-  <div class="grid2" style="margin-bottom:14px">
-    <section class="panel"><header><h2>Current plan</h2></header><div class="body"><div class="row"><span style="font-size:20px;font-weight:600">Professional</span><span class="muted">$199–399 / month</span></div>
-      <p class="muted" style="margin:10px 0 0">Plan changes and payment are arranged with Vigilo directly; no card is stored in the console.</p></div></section>
-    <section class="panel"><header><h2>Usage</h2></header><div class="body" style="display:grid;gap:14px">${meter("Active guards", S.guards.length, 100)}${meter("Active sites", S.sites.length, 10)}${meter("Subcontractor links", S.subs.filter((s) => s.status === "ACTIVE").length + 1, 3)}</div></section>
-  </div>
-  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${plans.map(([n, p, lim, f]) => `<div class="tile" style="${n === "Professional" ? "border-color:var(--accent)" : ""}">
-    <div class="row" style="justify-content:space-between"><b style="font-size:14px;font-weight:600">${n}</b>${n === "Professional" ? pill("SENT", "Your plan") : ""}</div>
-    <div class="muted small">${p}</div><div class="mono small muted" style="margin-top:8px">${lim}</div>
-    <ul style="list-style:none;padding:0;margin:10px 0 0;display:grid;gap:5px">${f.map((x) => `<li class="row" style="flex-wrap:nowrap;align-items:flex-start"><span class="ok-t">${ic("check")}</span>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
-  <section class="panel"><header><h2>SMS usage</h2></header><div class="body">${table([["Month", (m) => m[0]], ["Sent", (m) => `<span class="mono">${m[1]}</span>`, "r"], ["Segments", (m) => `<span class="mono">${m[2]}</span>`, "r"], ["Failed", (m) => `<span class="mono ${m[3] ? "bad-t" : ""}">${m[3]}</span>`, "r"], ["Replies", (m) => `<span class="mono">${m[4]}</span>`, "r"]],
-    [["November 2026", 412, 498, 3, 287], ["October 2026", 1104, 1290, 9, 803], ["September 2026", 986, 1131, 4, 712]].map((m, i) => Object.assign(m, { id: i })), "")}</div></section>`;
-}
-
 /* ------------------------------------------------------------ modals */
 function modalFrame(title, sub, body, foot = "", wide = false) {
   return `<div class="scrim" data-a="scrim"><div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -5475,6 +5862,7 @@ function renderModal() {
         `<button type="button" class="btn ghost danger" data-a="delShift" data-id="${s.id}">Delete shift</button><span style="flex:1"></span>` + cancel + `<button class="btn primary">Save</button>`)}</form>`;
     }
     case "addShift": {
+      if (!S.sites.length) return modalFrame("Add shift", "Add a location first, then shifts can be rostered there.", "", `<button class="btn primary" data-a="go" data-r="locations">Go to Locations</button>`);
       const day = +m.d, site = m.site || S.sites[0].id, [a0, b0] = freeSlot(m.g || null, day, site);
       return `<form data-f="addShift" data-d="${day}">${modalFrame("Add shift", `${DOW[atDay(day - S.today).getDay()]} ${dmy(atDay(day - S.today))}`, `<div class="form">
         ${field("as-g", "Employee", `<select id="as-g" name="guard" class="inp" data-c="shiftGuard">${opt("", "Open shift (no one assigned)", m.g || "")}${S.guards.map((g) => opt(g.id, `${g.first} ${g.last}`, m.g || "")).join("")}</select>`)}
@@ -5557,7 +5945,7 @@ function renderModal() {
       ${field("j-d", "What you need", `<input id="j-d" name="desc" class="inp" required placeholder="2 crowd controllers for Friday night">`)}
       <div class="two">${field("j-x", "Site", `<select id="j-x" name="site" class="inp">${S.sites.map((s) => opt(s.id, s.name)).join("")}</select>`)}${field("j-h", "Guards", `<input id="j-h" name="heads" class="inp" type="number" min="1" value="2">`)}</div></div>`, cancel + `<button class="btn primary">Send request</button>`)}</form>`;
   }
-  return payModal(m) || schedModal(m) || bizModal(m) || extraModal(m) || inspModal(m) || shellModal(m);
+  return payModal(m) || schedModal(m) || bizModal(m) || extraModal(m) || inspModal(m) || p6Modal(m) || shellModal(m);
 }
 function complCallout(gid) {
   const c = clearance(gid);
@@ -5571,6 +5959,7 @@ function totalsHtml(sub) {
 
 /* ------------------------------------------------------------ guard app */
 function guardApp() {
+  if (!G("g1")) return freshPhone();
   const M = me();
   if (!M.signedIn) return `<div class="g-body" style="align-content:start;padding:28px 22px">
     <div class="row" style="gap:8px;font-family:var(--font-head);font-weight:700;font-size:22px">${LOGO}Vigilo</div>
@@ -5671,15 +6060,16 @@ function gProfile() {
 }
 
 /* ------------------------------------------------------------ render */
-const PAGES = { timesheets: pageTimesheets, payroll: pagePayroll, integrations: pageIntegrations, dashboard: pageDashboard, live: pageLive, employees: pageEmployees, locations: pageLocations, settings: pageSettings, help: pageHelp, alarms: pageAlarms, incidents: pageIncidents, rosters: pageSchedule, requests: pageRequests, quotes: pageQuotes, portal: pagePortal, client: pageClientPortal, clientRequests: pageClientRequests, messages: pageMessages, inspections: pageInspections, serviceReports: pageServiceReports, compliance: pageCompliance, training: pageTraining, patrols: pagePatrols, vehicles: pageVehicles, invoicing: pageInvoicing, clients: pageClients, subcontractors: pageSubs, analytics: pageAnalytics, billing: pageBilling };
+const PAGES = { timesheets: pageTimesheets, payroll: pagePayroll, integrations: pageIntegrations, dashboard: pageDashboard, live: pageLive, employees: pageEmployees, locations: pageLocations, settings: pageSettings, help: pageHelp, alarms: pageAlarms, incidents: pageIncidents, rosters: pageSchedule, requests: pageRequests, quotes: pageQuotes, portal: pagePortal, client: pageClientPortal, clientRequests: pageClientRequests, messages: pageMessages, inspections: pageInspections, serviceReports: pageServiceReports, compliance: pageCompliance, training: pageTraining, patrols: pagePatrols, vehicles: pageVehicles, invoicing: pageInvoicing, clients: pageClients, subcontractors: pageSubs, analytics: pageAnalytics, billing: pageBilling, welcome: pageWelcome, audit: pageAudit, developers: pageDevelopers };
 function render() {
   const root = document.getElementById("app");
   const mainEl = root.querySelector(".main"), gEl = root.querySelector("#gbody"), mEl = document.querySelector(".modal");
   const keep = { main: mainEl?.scrollTop || 0, g: gEl?.scrollTop || 0, m: mEl?.scrollTop || 0 };
   hideTip();
   UI.liveAt = Date.now();
+  if (UI.auth) { root.innerHTML = demobar() + authScreen(); document.getElementById("modal").innerHTML = renderModal(); document.body.classList.remove("guardview"); return; }
   root.innerHTML = demobar() + `<div class="stage" data-view="${UI.view}">
-    <section class="console ${UI.collapsed ? "collapsed" : ""}" aria-label="Operations console">${sidebar()}<div class="workcol">${topbar()}<main class="main">${mbar()}${PAGES[UI.route]()}</main></div>${btabs()}</section>
+    <section class="console ${UI.collapsed ? "collapsed" : ""}" aria-label="Operations console">${sidebar()}<div class="workcol">${topbar()}<main class="main">${mbar()}${accountBanners()}${PAGES[UI.route]()}</main></div>${btabs()}</section>
     <section class="phonecol" aria-label="Guard app"><div class="phone">${guardApp()}</div><p class="cap">The employee app, as Liam Nguyen sees it on his phone. It shares data with the console.</p></section>
   </div>`;
   document.getElementById("modal").innerHTML = renderModal();
@@ -5695,7 +6085,7 @@ function go(route) { if (!PAGES[route]) return; if (!routeOn(route)) { toast("Se
 /* ------------------------------------------------------------ actions */
 const ACT = {
   view: (d) => { UI.view = d.v; if (d.v === "guard") history.replaceState(null, "", "#guard-app"); else history.replaceState(null, "", "#" + UI.route); render(); },
-  reset: () => { S = seed(); UI.modal = null; UI.tab = {}; UI.fold = {}; UI.empQ = ""; UI.runId = null; UI.panel = null; UI.undo = []; UI.redo = []; UI.invView = null; UI.tplDraft = null; UI.rateDraft = null; UI.rvSel = null; UI.msgOpen = null; UI.gMsg = null; render(); toast("Demo reset", "Sample data restored."); },
+  reset: () => { S = seed(); UI.savedS = null; UI.auth = null; UI.modal = null; UI.tab = {}; UI.fold = {}; UI.empQ = ""; UI.runId = null; UI.panel = null; UI.undo = []; UI.redo = []; UI.invView = null; UI.tplDraft = null; UI.rateDraft = null; UI.rvSel = null; UI.msgOpen = null; UI.gMsg = null; render(); toast("Demo reset", "Sample data restored."); },
   go: (d) => { if (d.tab) UI.tab[{ requests: "req", payroll: "pay", analytics: "rep" }[d.r] || d.r] = d.tab; go(d.r); },
   tab: (d) => { UI.tab[d.k] = d.v; render(); },
   fold: (d) => { UI.fold[d.id] = UI.fold[d.id] === d.v ? null : d.v; render(); },
@@ -5764,7 +6154,7 @@ const ACT = {
   gaddlic: () => { me().addingLic = !me().addingLic; render(); },
   gsignout: () => { Object.assign(me(), { signedIn: false, step: "phone", page: "today" }); render(); },
 };
-Object.assign(ACT, PAY_ACT, SHELL_ACT, SCHED_ACT, BIZ_ACT, EXTRA_ACT, INSP_ACT);
+Object.assign(ACT, PAY_ACT, SHELL_ACT, SCHED_ACT, BIZ_ACT, EXTRA_ACT, INSP_ACT, P6_ACT);
 const FORM = {
   logAlarm: (f) => { const a = { id: uid("a"), ref: Math.max(...S.alarms.map((x) => x.ref), 4012) + 1, site: f.site, zone: f.zone, type: f.type, pri: f.pri, ver: "UNVERIFIED", status: "UNASSIGNED", guard: null, eta: null, trig: new Date(), onScene: null, sop: [], tl: [{ at: new Date(), who: "You", t: "Alarm logged" }] }; S.alarms.push(a); log("ALARM", `${a.type} at ${sname(a.site)}, ${a.zone}`); toast("Alarm logged", `${ref("ALM", a.ref)} · ${a.pri}`); UI.modal = null; UI.tab.alarms = "active"; },
   dispatch: (f, form) => { const a = S.alarms.find((x) => x.id === form.dataset.id); a.guard = f.guard; a.eta = +f.eta; a.status = "DISPATCHED"; a.onScene = null; alarmLog(a, "You", `Dispatched ${gname(f.guard)}, ETA ${f.eta} min${f.sms ? " (SMS + app)" : " (app)"}${f.note ? ` — ${f.note}` : ""}`); log("DISPATCH", `${gname(f.guard)} dispatched to ${ref("ALM", a.ref)}, ETA ${f.eta} min`); toast("Guard dispatched", `${gname(f.guard)} · ETA ${f.eta} min${f.guard === "g1" ? " · now open the guard app" : ""}`); UI.modal = null; },
@@ -5790,7 +6180,7 @@ const FORM = {
     const tids = [...form.querySelectorAll('input[name="t"]:checked')].map((x) => x.value);
     const extra = f.extra && f.extraAmt ? [{ d: f.extra, q: 1, u: +f.extraAmt }] : [];
     if (!ids.length && !tids.length && !extra.length) { toast("Nothing to bill", "Tick at least one line or add a charge."); return false; }
-    const inv = { id: uid("n"), num: Math.max(...S.invoices.map((x) => x.num)) + 1, client: form.dataset.client, from: atDay(-14), to: atDay(0), status: "DRAFT", issued: null, due: null, lines: null, payments: [] };
+    const inv = { id: uid("n"), num: Math.max(S.template.invNext - 1, ...S.invoices.map((x) => x.num)) + 1, client: form.dataset.client, from: atDay(-14), to: atDay(0), status: "DRAFT", issued: null, due: null, lines: null, payments: [] };
     ids.forEach((id) => (S.jobs.find((j) => j.id === id).invoice = inv.id));
     tids.forEach((id) => (S.timesheets.find((t) => t.id === id).invoice = inv.id));
     inv.lines = [...S.timesheets.filter((t) => t.invoice === inv.id).map(tsLine), ...S.jobs.filter((j) => j.invoice === inv.id).map((j) => ({ d: `${dmy(jobDate(j))} — ${RUN(j.run).code} ${RUN(j.run).name}${j.status === "PARTIAL" ? ` (partial: ${scanned(j)}/${RUN(j.run).stops.length} stops)` : ""}`, q: 1, u: billable(j) })), ...extra];
@@ -5807,7 +6197,7 @@ const FORM = {
   gQuiz: (f) => { const M = me(), e = S.enrollments.find((x) => x.id === M.courseId), c = S.courses.find((x) => x.id === e.course); const right = c.qs.filter((q, i) => +f["q" + i] === q.a).length; const score = Math.round((right / c.qs.length) * 100); e.attempts = (e.attempts || 0) + 1; e.score = score; if (score >= c.pass) { Object.assign(e, { status: "PASSED", done: new Date(), exp: c.renew ? atDay(c.renew * 30) : null }); log("TRAINING", `Liam Nguyen passed ${c.title} (${score}%)`); toast("Course passed", `${score}%`); } else { e.status = "FAILED"; M.lastScore = score; toast("Not passed yet", `${score}%. Pass mark ${c.pass}%.`); } M.quiz = false; },
   gLic: (f) => { S.licences.push({ id: uid("l"), guard: "g1", type: f.type, number: f.number, state: "VIC", exp: new Date(f.exp), ver: "UNVERIFIED", source: "GUARD", doc: true }); me().addingLic = false; log("LICENCE", `Liam Nguyen uploaded a ${LT[f.type][1]}`); toast("Sent to the office", "It's now in the console's verification queue"); },
 };
-Object.assign(FORM, PAY_FORM, SHELL_FORM, SCHED_FORM, BIZ_FORM, EXTRA_FORM, INSP_FORM);
+Object.assign(FORM, PAY_FORM, SHELL_FORM, SCHED_FORM, BIZ_FORM, EXTRA_FORM, INSP_FORM, P6_FORM);
 function closeAlarm(id, outcome, isFalse) {
   const a = S.alarms.find((x) => x.id === id);
   S.alarms = S.alarms.filter((x) => x.id !== id);
@@ -5827,20 +6217,24 @@ const CHANGE = {
   builderSum: () => { const f = document.querySelector('[data-f="builder"]'); const sub = [...f.querySelectorAll('input[name="j"]:checked')].reduce((n, x) => n + +x.closest("tr").querySelector("[data-amt]").dataset.amt, 0) + (+f.querySelector('[name="extraAmt"]').value || 0); document.getElementById("btot").innerHTML = totalsHtml(sub); },
   gphoto: (el) => { const n = el.files?.[0]?.name; document.getElementById("gphoto").textContent = n ? `Photo attached: ${n}` : "Add a photo (optional)"; },
 };
-Object.assign(CHANGE, PAY_CHANGE, SHELL_CHANGE, SCHED_CHANGE, BIZ_CHANGE, EXTRA_CHANGE, INSP_CHANGE);
+Object.assign(CHANGE, PAY_CHANGE, SHELL_CHANGE, SCHED_CHANGE, BIZ_CHANGE, EXTRA_CHANGE, INSP_CHANGE, P6_CHANGE);
+wrapP6();
 
 document.addEventListener("click", (e) => {
   if (UI.custOpen && !e.target.closest(".dropdown")) { UI.custOpen = false; render(); return; }
+  if (UI.acctOpen && !e.target.closest(".dropdown")) { UI.acctOpen = false; render(); return; }
   const el = e.target.closest("[data-a]");
   if (!el || el.disabled) return;
   const fn = ACT[el.dataset.a];
+  if (fn && el.closest(".phone") === null && blockedRO("a", el.dataset.a)) return;
   if (fn) { if (el.tagName === "A") e.preventDefault(); fn(el.dataset, el, e); }
 });
-document.addEventListener("change", (e) => { const el = e.target.closest("[data-c]"); if (el && CHANGE[el.dataset.c]) CHANGE[el.dataset.c](el); });
+document.addEventListener("change", (e) => { const el = e.target.closest("[data-c]"); if (!el || !CHANGE[el.dataset.c]) return; if (!el.closest(".phone") && blockedRO("c", el.dataset.c)) { render(); return; } CHANGE[el.dataset.c](el); });
 document.addEventListener("input", (e) => {
   if (e.target.closest('[data-c="builderSum"]')) CHANGE.builderSum();
   if (e.target.id === "pal-q") { UI.modal.q = e.target.value; UI.modal.sel = 0; refreshPalette(); }
   if (e.target.id === "emp-q") { UI.empQ = e.target.value; document.getElementById("emp-table").innerHTML = empTable(); }
+  if (e.target.dataset?.af) { UI.auditF[e.target.dataset.af] = e.target.value; const pos = e.target.selectionStart, id = e.target.id; render(); const el = document.getElementById(id); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }
   if (e.target.id === "sched-q") { UI.schedQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById("sched-q"); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }
   if (e.target.closest("#tpl-form")) syncTpl();
   if (e.target.dataset?.composer) { (UI.msgDraft ||= {})[e.target.dataset.composer + e.target.closest("form").dataset.id] = e.target.value; }
@@ -5861,6 +6255,7 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   const fd = new FormData(form), f = {};
   for (const [k, v] of fd.entries()) f[k] = v;
+  if (!form.closest(".phone") && blockedRO("f", form.dataset.f)) return;
   if (FORM[form.dataset.f](f, form, e) !== false) render();
 });
 // Keyboard: ⌘K / Ctrl+K and "/" search, "?" shortcuts, "[" sidebar, "g" then a letter to jump.
@@ -5877,7 +6272,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && UI.route === "rosters" && !UI.modal && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); if (e.shiftKey) ACT.schedRedo(); else ACT.schedUndo(); return; }
   const t = e.target;
   if (e.metaKey || e.ctrlKey || e.altKey || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-  if (UI.modal || UI.view === "guard") return;
+  if (UI.modal || UI.auth || UI.view === "guard") return;
   if (e.key === "/") { e.preventDefault(); openPalette(); return; }
   if (e.key === "?") { e.preventDefault(); ACT.shortcuts(); return; }
   if (e.key === "[") { e.preventDefault(); ACT.toggleSide(); return; }
@@ -5903,6 +6298,7 @@ setInterval(() => {
   const kt = document.querySelector("[data-kiosk-time]");
   if (kt) { const n = new Date(); kt.textContent = `${hm(n)}:${pad(n.getSeconds())}`; const l = document.querySelector("[data-kiosk-left]"); if (l) l.textContent = 60 - n.getSeconds(); if (+document.querySelector("[data-kiosk]").dataset.kiosk !== Math.floor(Date.now() / 60000)) render(); }
   msgTick();
+  const tp = document.querySelector("[data-totp]"); if (tp) tp.textContent = totp();
   const on = document.querySelector("[data-onshift]");
   if (on && me().shift.in) on.textContent = clockHMS(Date.now() - new Date(me().shift.in));
 }, 1000);
