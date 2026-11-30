@@ -221,3 +221,25 @@ and the less-than-8-hours-between-shifts penalty.
 - Push needs Firebase credentials (FCM_PROJECT_ID, FCM_SERVICE_ACCOUNT_JSON); email needs Resend. No manager sign-in for native apps yet.
 - Map tiles: OpenStreetMap's public servers aren't meant for commercial volume; set NEXT_PUBLIC_MAP_TILE_URL to a paid provider for production.
 - Rate limits are per server instance (fixed in Phase 6: shared Postgres counters).
+
+## Phase 6 report: commercial SaaS
+
+| Area | Before | After | Notes |
+|---|---|---|---|
+| Sign-up and onboarding | — | 8 | Self-serve sign-up with ABN check, email verification, bot limits; welcome checklist from real records. |
+| Billing (subscription) | 2 | 8 | Stripe Checkout, customer portal, signed idempotent webhooks, seat sync, plan limits, read-only grace. Prices from Stripe. |
+| Security | — | 8.5 | TOTP two-step sign-in with recovery codes and a company-wide requirement; append-only audit log; Postgres rate limits keyed by trusted IP and account. |
+| Integrations | — | 8 | Public API v1 with scoped keys, cursor pagination, signed webhooks with retries and SSRF guard; docs and OpenAPI. |
+| Scale and operations | — | 7.5 | Load-tested at 100 / 1,000 / 10,000 employees; Postgres job queue; JSON logs, Sentry, health checks; operations guide. |
+| CI | — | 8 | GitHub Actions: typecheck, lint, unit tests, tenancy tests on a throwaway schema, build. |
+
+**Load test summary** (p95, 4-core VM; details in docs/LOAD_TEST.md): every interactive endpoint under 800 ms at 1,000 employees (dashboard 0.20 s, schedule week 0.30 s, timesheets 0.20 s, profitability 0.42 s, suggestions 0.51 s, cover 0.31 s). At 10,000 most pages are under 2.5 s; schedule week 3.1 s, cover 2.6 s, suggestions 2.9 s, profitability 4.5 s and pay run build 10.4 s are over target. Fixed on the way: timesheets and pay run build failed outright at 10,000 (query parameter limit, transaction timeout), and the attendance alert job only read the first 5,000 shifts across all companies.
+
+**Evidence**: 487 unit tests, 28 tenancy integration tests. Browser suites on a production build: sign-up and billing 47/47 (with test Stripe settings), platform 48/48, self-service 37/37, attendance 37/37, invoicing 37/37, reports 31/31, cover 27/27, client portal 75/75, messaging 90/90, inspections 54/54, live map 13/13, schedule grid, patterns and subcontractor portal suites passing.
+
+**Before launch (configuration, not code)**: Stripe keys and price IDs; real plan limits and feature split (placeholders in lib/plans.ts); TERMS_URL and PRIVACY_URL; email provider (Resend); FCM credentials for push; a paid map tile provider; TRUST_PROXY settings when not on Vercel; CRON_SECRET; a long-running server (or the worker script) for instant messaging and prompt background jobs.
+
+**Open items**
+- At 10,000 employees: profitability and pay run build need caching or a background job; the schedule grid needs a location/region filter (one roster week is 45,000 shifts, 17.6 MB); the timesheet period response is large; the compliance page doesn't page licences yet.
+- Webhooks don't yet fire for shift moves, copies, publish, claims, swaps and the subcontractor portal; browser-generated exports aren't audited; enabling MFA doesn't end other sessions; no manager sign-in for native apps.
+- Checkout and the customer portal have not been run against live Stripe.
