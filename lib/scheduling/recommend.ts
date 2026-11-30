@@ -54,21 +54,13 @@ const H = 3_600_000;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const paid = (s: { start: Date; end: Date; breakMins: number }) => Math.max(0, (s.end.getTime() - s.start.getTime()) / H - s.breakMins / 60);
 
-function weekHours(ctx: EmployeeContext, shift: { start: Date }, tz: string) {
-  const ws = startOfWeekMon(shift.start, tz).getTime();
-  const we = ws + 7 * 24 * H;
-  return ctx.shifts.filter((s) => s.start.getTime() >= ws && s.start.getTime() < we).reduce((n, s) => n + paid(s), 0);
-}
-
 interface Scored { person: Person; score: number; reasons: string[]; warnings: Conflict[]; before: number; after: number }
 
-function score(shift: OpenShift, p: Person, conflicts: Conflict[], rules: CheckRules, minRate: number | null, w: Weights): Scored {
-  const before = weekHours(p.ctx, shift, rules.tz);
+/** Everything except the conflict warnings, which can only lower the score. */
+function baseScore(shift: OpenShift, p: Person, before: number, rules: CheckRules, minRate: number | null, w: Weights) {
   const after = before + paid(shift);
-  const warnings = conflicts.filter((c) => c.severity === "warn");
   const reasons: string[] = [];
   let s = 100;
-  s -= warnings.length * w.warning;
   const ot = Math.max(0, after - Math.max(before, rules.weeklyOtHours));
   if (ot > 0) { s -= w.overtimeFlat + ot * w.overtimeHour; reasons.push(`${r1(ot)} h of overtime`); }
   s -= before * w.weekHour;
@@ -79,8 +71,7 @@ function score(shift: OpenShift, p: Person, conflicts: Conflict[], rules: CheckR
     s -= (p.payRate - minRate) * w.payDollar;
     if (p.payRate === minRate) reasons.push("Lowest pay rate among the options");
   }
-  if (!warnings.length) reasons.push("No warnings");
-  return { person: p, score: Math.round(s * 10) / 10, reasons, warnings, before: r1(before), after: r1(after) };
+  return { score: s, reasons, after };
 }
 
 const better = (a: Scored, b: Scored) => b.score - a.score || a.person.ctx.name.localeCompare(b.person.ctx.name) || a.person.ctx.id.localeCompare(b.person.ctx.id);
@@ -93,33 +84,62 @@ export function recommend(
   opts: { weights?: Weights; maxShiftsPerPerson?: number; alternatives?: number } = {},
 ): { suggestions: Suggestion[]; unfilled: Unfilled[] } {
   const w = opts.weights ?? DEFAULT_WEIGHTS;
+  const keep = 1 + (opts.alternatives ?? 3);
   const site = (id: string) => sites.get(id) ?? { name: "this location", requiredLicences: [] };
   // Work on copies so the caller's contexts aren't changed.
   const pool = people.filter((p) => p.ctx.active).map((p) => ({ ...p, ctx: { ...p.ctx, shifts: [...p.ctx.shifts] } }));
   const placed = new Map<string, number>();
   const check = (sh: OpenShift, p: Person) => checkShift({ id: sh.id, guardId: p.ctx.id, siteId: sh.siteId, start: sh.start, end: sh.end, breakMins: sh.breakMins }, p.ctx, site(sh.siteId), rules);
 
-  // Most constrained first: count eligible people per shift up front.
-  const eligibleCount = new Map(shifts.map((sh) => [sh.id, pool.filter((p) => !check(sh, p).some(excludes)).length]));
-  const order = [...shifts].sort((a, b) => eligibleCount.get(a.id)! - eligibleCount.get(b.id)! || a.start.getTime() - b.start.getTime() || a.id.localeCompare(b.id));
+  // Hours per person per week, kept up to date as suggestions are made.
+  const weekOf = (d: Date) => startOfWeekMon(d, rules.tz).getTime();
+  const hours = new Map<string, Map<number, number>>();
+  for (const p of pool) {
+    const m = new Map<number, number>();
+    for (const x of p.ctx.shifts) { const k = weekOf(x.start); m.set(k, (m.get(k) ?? 0) + paid(x)); }
+    hours.set(p.ctx.id, m);
+  }
+
+  // Most constrained first. Counting fully eligible people for every shift
+  // is expensive, so use what usually decides it: holding the location's
+  // required licences and not being on leave or unavailable that day.
+  const day = (d: Date) => new Date(d.getTime() + 0).toLocaleDateString("en-CA", { timeZone: rules.tz });
+  const holds = (p: Person, req: string[]) => req.every((t) => p.ctx.licences.some((l) => l.type === t));
+  const away = (p: Person, d: string, dow: number) =>
+    p.ctx.leave.some((l) => l.status === "APPROVED" && d >= l.startDate && d <= l.endDate) ||
+    p.ctx.availability.some((a) => a.kind === "UNAVAILABLE" && !a.startTime && (a.date ? a.date === d : a.dayOfWeek === dow));
+  const roughCount = new Map(shifts.map((sh) => {
+    const d = day(sh.start);
+    const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
+    const req = site(sh.siteId).requiredLicences;
+    return [sh.id, pool.filter((p) => holds(p, req) && !away(p, d, dow)).length];
+  }));
+  const order = [...shifts].sort((a, b) => roughCount.get(a.id)! - roughCount.get(b.id)! || a.start.getTime() - b.start.getTime() || a.id.localeCompare(b.id));
 
   const suggestions: Suggestion[] = [];
   const unfilled: Unfilled[] = [];
   for (const sh of order) {
+    const wk = weekOf(sh.start);
+    const candidates = pool.filter((p) => !(opts.maxShiftsPerPerson && (placed.get(p.ctx.id) ?? 0) >= opts.maxShiftsPerPerson));
+    const rates = candidates.map((p) => p.payRate).filter((r): r is number => r != null);
+    const minRate = rates.length ? Math.min(...rates) : null;
+    // Branch and bound: try people in order of their best possible score and
+    // stop once no one left could beat the ones already found. The result is
+    // the same as checking everyone.
+    const pre = candidates.map((p) => ({ p, before: hours.get(p.ctx.id)!.get(wk) ?? 0 })).map((x) => ({ ...x, b: baseScore(sh, x.p, x.before, rules, minRate, w) }));
+    pre.sort((a, b) => b.b.score - a.b.score || a.p.ctx.name.localeCompare(b.p.ctx.name) || a.p.ctx.id.localeCompare(b.p.ctx.id));
     const options: Scored[] = [];
     const blocks = new Map<string, number>();
-    const eligible: { p: Person; c: Conflict[] }[] = [];
-    for (const p of pool) {
-      if (opts.maxShiftsPerPerson && (placed.get(p.ctx.id) ?? 0) >= opts.maxShiftsPerPerson) continue;
-      const c = check(sh, p);
+    for (const x of pre) {
+      if (options.length >= keep && x.b.score < options[keep - 1].score) break;
+      const c = check(sh, x.p);
       const b = c.find(excludes);
       if (b) { blocks.set(b.code, (blocks.get(b.code) ?? 0) + 1); continue; }
-      eligible.push({ p, c });
+      const warnings = c.filter((y) => y.severity === "warn");
+      const reasons = warnings.length ? x.b.reasons : [...x.b.reasons, "No warnings"];
+      options.push({ person: x.p, score: Math.round((x.b.score - warnings.length * w.warning) * 10) / 10, reasons, warnings, before: r1(x.before), after: r1(x.b.after) });
+      options.sort(better);
     }
-    const rates = eligible.map((e) => e.p.payRate).filter((r): r is number => r != null);
-    const minRate = rates.length ? Math.min(...rates) : null;
-    for (const e of eligible) options.push(score(sh, e.p, e.c, rules, minRate, w));
-    options.sort(better);
     const best = options[0];
     if (!best) {
       const top = Array.from(blocks).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([code, n]) => `${n} ${BLOCK_LABEL[code] ?? code.toLowerCase()}`);
@@ -135,10 +155,12 @@ export function recommend(
       warnings: best.warnings.map((x) => x.message),
       weekHoursBefore: best.before,
       weekHoursAfter: best.after,
-      alternatives: options.slice(1, 1 + (opts.alternatives ?? 3)).map((o) => ({ guardId: o.person.ctx.id, name: o.person.ctx.name, score: o.score })),
+      alternatives: options.slice(1, keep).map((o) => ({ guardId: o.person.ctx.id, name: o.person.ctx.name, score: o.score })),
     });
     // The suggestion now counts as rostered for every later check.
     best.person.ctx.shifts.push({ id: sh.id, start: sh.start, end: sh.end, breakMins: sh.breakMins, siteName: site(sh.siteId).name });
+    const hm = hours.get(best.person.ctx.id)!;
+    hm.set(wk, (hm.get(wk) ?? 0) + paid(sh));
     placed.set(best.person.ctx.id, (placed.get(best.person.ctx.id) ?? 0) + 1);
   }
   // Present in time order.
