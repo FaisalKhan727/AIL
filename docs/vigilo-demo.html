@@ -2865,6 +2865,29 @@ const PAY_CHANGE = {
   xeroMap: (el) => { if (el.value) S.xero.map[el.dataset.cat] = el.value; else delete S.xero.map[el.dataset.cat]; },
 };
 
+// Files offered to the viewer. Inside claude.ai the page has no download
+// permission of its own, so saves go through the viewer's downloads
+// capability (asked for at load so the save can run inside the click);
+// opened as a plain file, a normal browser download is used.
+let DOWNLOADS = null;
+try { window.claude?.use?.("downloads").then((d) => { DOWNLOADS = d; }).catch(() => {}); } catch { /* not in claude.ai */ }
+function saveFile(filename, text) {
+  if (DOWNLOADS) {
+    DOWNLOADS.save({ filename, data: text }).catch((e) => {
+      if (e && e.code === "declined") return;
+      toast("Couldn't download", e && e.code === "rate_limited" ? "Another download is waiting. Try again in a moment." : "Downloads aren't available in this view.");
+    });
+    return;
+  }
+  if (window.claude) { toast("Couldn't download", "Downloads aren't available in this view."); return; }
+  try {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch { toast("Couldn't download", "Your browser blocked the download."); }
+}
+
 // Demo: application shell (sidebar, top bar, command palette, shortcuts,
 // mobile tabs) and the pages that mirror the current app: Overview, Live
 // operations, Employees, Training, Subcontractors, Locations, Settings, Help.
@@ -3523,7 +3546,7 @@ const SHELL_ACT = {
   impSample: () => { UI.modal.text = SAMPLE_CSV; UI.modal.error = null; render(); },
   impTemplate: () => {
     const csv = "﻿" + IMPORT_COLS.map((c) => c[1]).join(",") + "\nAlex,Citizen,0412 345 678,alex@example.com,Casual,28.42,,872-114-63S,30/06/2027,No,,\n";
-    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "vigilo-staff-template.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast("Template downloaded", "vigilo-staff-template.csv"); } catch { toast("Couldn't download", "Use the sample rows instead."); }
+    saveFile("vigilo-staff-template.csv", csv); toast("Template downloaded", "vigilo-staff-template.csv");
   },
   impPreview: () => { const m = UI.modal; m.text = document.getElementById("imp-text").value; m.name = m.fileText === m.text ? m.name : null; const p = importPreview(m.text); if (p.error) m.error = p.error; else { m.preview = p; m.error = null; } render(); },
   impBack: () => { Object.assign(UI.modal, { preview: null, error: null }); render(); },
@@ -4072,7 +4095,7 @@ const SCHED_ACT = {
   schedDelete: (d) => { const s = S.shifts.find((x) => x.id === d.id); snap(); S.shifts = S.shifts.filter((x) => x !== s); schedLog(null, `Deleted ${sname(s.site)} ${whenTxt(s)}${s.guard ? ` (${gname(s.guard)})` : ""}`); UI.panel = null; toast("Shift deleted", "Undo brings it back."); render(); },
   schedExport: () => {
     const days = schedDays(), M = schedMoney(days), rows = M.list.map((s) => { const { st, en } = shiftAbs(s); return { Employee: s.guard ? gname(s.guard) : "Open shift", Location: sname(s.site), Date: dmy(st), Start: hm(st), Finish: hm(en), Role: s.role, Hours: r2(shHours(s)), "Labour cost": M.cost.has(s.id) ? r2(M.cost.get(s.id)) : "", Status: s.guard ? (s.status === "CONFIRMED" ? "Confirmed" : s.status === "DRAFT" ? "Draft" : "Sent") : "Open", Issues: checkShift(s, s.guard).map((c) => c.msg).join(" ") }; });
-    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" })); a.download = `schedule-${dkey(atDay(-S.today))}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } catch { /* blocked download */ }
+    saveFile(`schedule-${dkey(atDay(-S.today))}.csv`, "﻿" + toCsv(rows));
     toast("Schedule downloaded", `${rows.length} shifts, opens in Excel. (The app downloads an .xlsx file.)`);
   },
   schedPrint: () => { try { window.print(); } catch { /* no print in this browser */ } },
@@ -4546,7 +4569,7 @@ const BIZ_ACT = {
   qDel: (x) => { const d = syncQuote(); d.lines.splice(+x.i, 1); render(); },
   qaMode: (d) => { UI.modal.mode = d.v; render(); },
   profExport: () => { const P = profitItems(UI.profRange || "both"); const rows = P.items.map((i) => ({ Date: dmy(i.start), Employee: gname(i.guard), Location: sname(i.site), Client: CLIENT(SITE(i.site).client)?.name, Hours: r2(i.hours), Estimated: i.est ? "Yes" : "No", "Labour cost": r2(i.cost), Revenue: r2(i.rev), "Margin $": r2(i.rev - i.cost), "Overtime hours": r2(i.ot) }));
-    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" })); a.download = "profitability.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } catch { /* blocked */ }
+    saveFile("profitability.csv", "﻿" + toCsv(rows));
     toast("Report downloaded", `${rows.length} rows. (The app downloads an .xlsx file with a sheet per view.)`); },
   budOff: (d) => { UI.budOff = Math.max(-1, Math.min(0, (UI.budOff ?? 0) + +d.v)); render(); },
   budToggle: (d) => { const o = UI.budOpen || (UI.budOpen = new Set()); o.has(d.id) ? o.delete(d.id) : o.add(d.id); render(); },
@@ -4802,7 +4825,7 @@ const EXTRA_ACT = {
   viewClient: (d) => { UI.cpClient = d.id || "c1"; UI.cpTab = "overview"; UI.modal = null; go("client"); },
   cpTab: (d) => { UI.cpTab = d.v; render(); }, cpInc: (d) => { UI.cpIncAll = d.v === "all"; render(); },
   cpCsv: () => { const rows = cpAttRows(cpData(UI.cpClient || "c1")).map((r) => ({ Date: dmy(r.rs), Location: sname(r.site), Guard: S.att.showNames ? gname(r.guard) : "Security officer", "Scheduled start": hm(r.rs), "Scheduled end": hm(r.re), "Actual start": hm(r.as), "Actual end": hm(r.ae), "Hours rostered": r2(r.rh), "Hours delivered": r2(r.dh), "Actual from": r.src }));
-    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" })); a.download = "attendance.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } catch { /* blocked */ }
+    saveFile("attendance.csv", "﻿" + toCsv(rows));
     toast("Attendance downloaded", `${rows.length} shifts`); },
   creqSet: (d) => { const r = S.clientReqs.find((x) => x.id === d.id); r.status = d.v; toast({ ACKNOWLEDGED: "Acknowledged", DONE: "Marked done", DECLINED: "Declined" }[d.v], `${CLIENT(r.client).name} sees it in their portal.`); render(); },
   cuReset: (d) => { const u = S.clientUsers.find((x) => x.id === d.id); UI.modal.pw = [u.email, tempPw()]; toast("Password reset", u.name); render(); },
