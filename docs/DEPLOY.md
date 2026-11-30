@@ -29,7 +29,7 @@ docker build -t vigilo .
 docker run -p 3000:3000 --env-file .env.production vigilo
 ```
 
-The container applies pending migrations, then starts the server. Put it behind a proxy that terminates TLS and sets `X-Forwarded-For`. Schedule `GET /api/cron/licence-alerts` daily with header `Authorization: Bearer $CRON_SECRET`.
+The container applies pending migrations, then starts the server. Put it behind a proxy that terminates TLS and sets `X-Forwarded-For`. Schedule the tasks in `vercel.json` (`/api/cron/jobs` every minute, `/api/cron/attendance` every 5 minutes, `/api/cron/licence-alerts` daily, `/api/cron/labour-hire` weekly) with header `Authorization: Bearer $CRON_SECRET`, or run `node scripts/worker.mjs` for the job queue. See [OPERATIONS.md](OPERATIONS.md) for topologies, monitoring and runbooks.
 
 Then seed once with the production database URL:
 
@@ -42,7 +42,7 @@ In production the seed creates the companies, admin accounts and settings only, 
 ## 3. What the app does for you
 
 - **Config check at start-up** (`lib/env.ts`, `instrumentation.ts`). On a real domain the server refuses to boot without a database URL, a 32+ character `NEXTAUTH_SECRET`, an https `NEXTAUTH_URL` and a working SMS setup, and it lists every problem. On localhost it only warns.
-- **Health check**: `GET /api/health` returns `200 {"ok":true}` when the database answers and `503` when it doesn't. Point an uptime monitor at it (Better Stack, UptimeRobot…).
+- **Health check**: `GET /api/health` returns `200` with `status` `ok` or `degraded` (database latency, background jobs, scheduled task runs) when the database answers and `503` when it doesn't. Point an uptime monitor at it (Better Stack, UptimeRobot…); load balancers use `GET /api/health/ready`. Errors go to Sentry when `SENTRY_DSN` is set.
 - **Security headers** on every response: Content-Security-Policy (same-origin only, no framing), HSTS, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy, and a Permissions-Policy that allows only location and camera for the guard app.
 - **Sign-in rate limits**: 10 password attempts per account and 30 per IP address every 15 minutes, 10 guard code requests per IP address an hour (plus the database limit of 5 per number), and 20 code checks per IP address every 15 minutes. The IP limits are kept in memory per server instance.
 - **Error pages**: a 404 page, a page-level error screen with a reference number that matches the server log, and a last-resort error page.
