@@ -11,7 +11,7 @@ const schema = z.object({ text: z.string().trim().min(1, "Write a comment first.
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireClient();
   if ("error" in auth) return auth.error;
-  if (!hit(`client-comment:${auth.userId}`, 20, 15 * 60_000).ok) return jsonError("Too many comments in a short time. Try again shortly.", 429);
+  if (!(await hit(`client-comment:${auth.userId}`, 20, 15 * 60_000)).ok) return jsonError("Too many comments in a short time. Try again shortly.", 429);
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "Write a comment first.", 400);
   const inc = await prisma.incident.findFirst({ where: { id: params.id, companyId: auth.companyId }, select: { id: true, siteId: true, status: true } });

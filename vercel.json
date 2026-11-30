@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/attendance",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/webhooks",
+      "schedule": "* * * * *"
     }
   ]
 }

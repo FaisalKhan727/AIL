@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { emitIncidentCreated } from "@/lib/server/platform-events";
 import { jsonError, requireGuard } from "@/lib/api";
 import { INCIDENT_TYPES, PRIORITIES } from "@/lib/ops";
 import { nextRef } from "@/lib/server/crud";
@@ -46,5 +47,6 @@ export async function POST(req: Request) {
       ...(photo ? { photo: { create: { mime: photo.mime, data: photo.data } } } : {}),
     },
   });
+  await emitIncidentCreated(auth.companyId, incident.id);
   return NextResponse.json({ id: incident.id, ref: incident.ref }, { status: 201 });
 }

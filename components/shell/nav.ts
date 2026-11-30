@@ -29,6 +29,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { KeyRound, ScrollText } from "lucide-react";
 
 export type BadgeKey = "compliance" | "alarms" | "incidents" | "patrols" | "timesheets" | "requests" | "messages";
 
@@ -95,6 +96,8 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/settings", label: "Settings", icon: Settings, keywords: "company admins" },
       { href: "/billing", label: "Billing", icon: CreditCard, keywords: "subscription plan" },
       { href: "/sms-log", label: "SMS log", icon: MessageSquare, keywords: "messages texts" },
+      { href: "/audit", label: "Audit log", icon: ScrollText, keywords: "activity security history who changed sign-ins" },
+      { href: "/developers", label: "Developers", icon: KeyRound, keywords: "api keys webhooks integrations" },
       { href: "/help", label: "Help and support", icon: LifeBuoy, key: "h", keywords: "shortcuts guide feedback" },
     ],
   },

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { consumeOtp, normalisePhone } from "@/lib/guard-otp";
-import { clientIp, hit } from "@/lib/rate-limit";
+import { hit, hitIp } from "@/lib/rate-limit";
 import { createMobileSession } from "@/lib/mobile/session";
 import { mobileGuard, PLATFORMS } from "@/lib/mobile/http";
 
@@ -17,13 +17,16 @@ const schema = z.object({
 
 // Public: exchange a texted code for a bearer token for the native app.
 export async function POST(req: Request) {
-  if (!hit(`otp-verify:ip:${clientIp(req.headers)}`, 20, 15 * 60_000).ok) {
+  if (!(await hitIp("otp-verify", req.headers, 20, 15 * 60_000)).ok) {
     return NextResponse.json({ error: "Too many attempts. Try again in 15 minutes." }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "validation" }, { status: 400 });
   const phone = normalisePhone(parsed.data.phone);
   if (!phone) return NextResponse.json({ error: "Enter a valid mobile number, e.g. 0412 345 678" }, { status: 400 });
+  if (!(await hit(`otp-verify:phone:${phone}`, 10, 15 * 60_000)).ok) {
+    return NextResponse.json({ error: "Too many attempts. Try again in 15 minutes." }, { status: 429 });
+  }
   // Each code also locks after 5 wrong tries (lib/guard-otp.ts).
   if (!(await consumeOtp(phone, parsed.data.code))) {
     return NextResponse.json({ error: "That code isn't right or has expired. Request a new one." }, { status: 401 });

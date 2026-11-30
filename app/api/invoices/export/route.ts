@@ -3,6 +3,7 @@ import { jsonError, requireAdmin } from "@/lib/api";
 import { myobInvoicesTsv, quickbooksInvoicesCsv, xeroInvoicesCsv } from "@/lib/exports";
 import { getAccounting, logSync, toExportInvoice } from "@/lib/server/accounting";
 import { invoiceInclude, serialiseInvoice } from "@/lib/server/invoices";
+import { auditAdmin } from "@/lib/server/audit";
 
 // Download issued invoices in an accounting system's import format.
 export async function GET(req: Request) {
@@ -27,5 +28,6 @@ export async function GET(req: Request) {
     if (r.skipped.length) note = `; skipped ${r.skipped.join(", ")} (credit lines aren't accepted by QuickBooks import)`;
   }
   await logSync(auth.companyId, (format as string).toUpperCase(), "INVOICE", true, `Exported ${rows.length} invoice${rows.length === 1 ? "" : "s"} as a file${note}`);
+  await auditAdmin(auth, "export.downloaded", { targetType: "INVOICE", summary: `Exported ${rows.length} invoice${rows.length === 1 ? "" : "s"} for ${format}`, meta: { export: "invoices", format, ids: rows.map((r) => r.id) } });
   return new Response(body, { headers: { "content-type": type, "content-disposition": `attachment; filename="${name}"`, ...(note ? { "x-vigilo-note": note.slice(2) } : {}) } });
 }

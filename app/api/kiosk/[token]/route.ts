@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { clientIp, hit } from "@/lib/rate-limit";
+import { hitIp } from "@/lib/rate-limit";
 import { currentQrCode } from "@/lib/attendance/qr";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * and a code that is useless without a signed-in staff member at the site.
  */
 export async function GET(req: Request, { params }: { params: { token: string } }) {
-  if (!hit(`kiosk:${clientIp(req.headers)}`, 120, 60_000).ok) {
+  if (!(await hitIp("kiosk", req.headers, 120, 60_000)).ok) {
     return NextResponse.json({ error: "Too many requests. Wait a minute." }, { status: 429 });
   }
   const token = params.token;

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, requireOwner } from "@/lib/api";
 import { normaliseRules } from "@/lib/payroll";
 import { actorName } from "@/lib/server/crud";
+import { auditAdmin } from "@/lib/server/audit";
 
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), name: z.string().trim().min(2).max(80).optional(), effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), source: z.string().trim().max(200).optional(), notes: z.string().trim().max(1000).optional(), rules: z.record(z.string(), z.unknown()).optional() }),
@@ -45,6 +46,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const paid = await prisma.payRun.count({ where: { companyId: auth.companyId, status: "FINALISED", periodEnd: { gte: row.effectiveFrom } } });
     if (paid) return jsonError("Pay runs on or after this date are already finalised. Set the effective date after the last finalised pay run.", 409);
     await prisma.payRuleSet.update({ where: { id: row.id }, data: { status: "APPROVED", approvedBy: me, approvedAt: new Date() } });
+    await auditAdmin(auth, "payroll.rules_approved", { targetType: "PAY_RULE_SET", targetId: row.id, summary: `Approved pay rules "${row.name}" from ${row.effectiveFrom.toISOString().slice(0, 10)}`, meta: { createdBy: row.createdBy } });
     return NextResponse.json({ ok: true });
   }
   // retire: an approved version stops applying from its date (the previous one applies again); drafts are deleted
@@ -54,5 +56,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const approvedLeft = await prisma.payRuleSet.count({ where: { companyId: auth.companyId, status: "APPROVED", id: { not: row.id } } });
   if (!approvedLeft) return jsonError("This is the only approved version.", 409);
   await prisma.payRuleSet.update({ where: { id: row.id }, data: { status: "RETIRED" } });
+  await auditAdmin(auth, "payroll.rules_retired", { targetType: "PAY_RULE_SET", targetId: row.id, summary: `Retired pay rules "${row.name}"` });
   return NextResponse.json({ ok: true });
 }

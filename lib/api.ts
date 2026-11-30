@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import { authenticateToken, parseBearer } from "@/lib/mobile/session";
+import { adminNeedsEnrolment } from "@/lib/server/mfa";
 
 export interface AdminAuth {
   session: Session;
@@ -14,6 +15,25 @@ export interface AdminAuth {
 }
 
 export async function requireAdmin(): Promise<{ error: NextResponse } | AdminAuth> {
+  const auth = await requireSignedInAdmin();
+  if ("error" in auth) return auth;
+  const mfa = await mfaPolicyBlock(auth);
+  if (mfa) return { error: mfa };
+  return auth;
+}
+
+// ---- Platform: two-step sign-in policy (lib/server/mfa.ts)
+/** 403 while the company requires MFA and this admin hasn't set it up; the console sends them to /mfa-setup. */
+async function mfaPolicyBlock(auth: AdminAuth): Promise<NextResponse | null> {
+  if (!(await adminNeedsEnrolment(auth.companyId, auth.userId))) return null;
+  return NextResponse.json({ error: "Your company requires two-step sign-in. Set it up to continue.", code: "mfa_enrolment_required" }, { status: 403 });
+}
+
+/**
+ * A signed-in admin, without the two-step policy check: only for the
+ * endpoints an admin needs in order to enrol (/api/account/mfa).
+ */
+export async function requireSignedInAdmin(): Promise<{ error: NextResponse } | AdminAuth> {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id || !session.user.companyId) {
     return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };

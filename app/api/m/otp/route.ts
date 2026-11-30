@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { normalisePhone, requestOtp } from "@/lib/guard-otp";
-import { clientIp, hit } from "@/lib/rate-limit";
+import { hitIp } from "@/lib/rate-limit";
 
 const schema = z.object({ phone: z.string().min(6).max(20) });
 
@@ -10,7 +10,7 @@ const schema = z.object({ phone: z.string().min(6).max(20) });
 export async function POST(req: Request) {
   // Each number is limited in the database; this stops one client texting
   // many numbers (SMS costs money).
-  const limit = hit(`otp-send:ip:${clientIp(req.headers)}`, 10, 3_600_000);
+  const limit = await hitIp("otp-send", req.headers, 10, 3_600_000);
   if (!limit.ok) {
     return NextResponse.json({ error: "Too many codes requested. Try again later." }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
   }

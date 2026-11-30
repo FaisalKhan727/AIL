@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (!parsed.ok) return parsed.res;
     const body = cleanBody(parsed.data.body);
     if (body.length > MAX_BODY) return NextResponse.json({ error: `Messages can be up to ${MAX_BODY} characters.` }, { status: 400 });
-    const limit = hit(`msg-send:${p.key}`, SEND_LIMIT_PER_MIN, 60_000);
+    const limit = await hit(`msg-send:${p.key}`, SEND_LIMIT_PER_MIN, 60_000);
     if (!limit.ok) {
       return NextResponse.json({ error: "You're sending messages too quickly. Wait a moment." }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
     }

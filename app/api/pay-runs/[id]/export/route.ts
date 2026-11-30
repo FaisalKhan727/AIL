@@ -4,6 +4,7 @@ import { jsonError, requireAdmin } from "@/lib/api";
 import { employmentHeroCsv, myobTimesheetTsv, payRunSummaryCsv, type ExportPayLine } from "@/lib/exports";
 import { actualTimes, getPaySettings } from "@/lib/server/payroll";
 import { logSync } from "@/lib/server/accounting";
+import { auditAdmin } from "@/lib/server/audit";
 
 // Download a finalised pay run for a payroll system.
 //   summary          — hours and dollars by pay category (any system, or a bookkeeper)
@@ -50,5 +51,6 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const label = { summary: "Summary CSV", myob: "MYOB timesheets", "employment-hero": "Employment Hero timesheets" }[format!];
   await prisma.payRun.update({ where: { id: run.id }, data: { exportedAt: new Date(), exportedTo: label } });
   await logSync(auth.companyId, format === "myob" ? "MYOB" : format === "employment-hero" ? "EMPLOYMENT_HERO" : "FILE", "PAYRUN", true, `Pay run ${run.number} downloaded as ${label}`, run.id);
+  await auditAdmin(auth, "export.downloaded", { targetType: "PAY_RUN", targetId: run.id, summary: `Downloaded pay run ${run.number} as ${label}`, meta: { export: "pay_run", format } });
   return new Response(body, { headers: { "content-type": type, "content-disposition": `attachment; filename="${name}"` } });
 }

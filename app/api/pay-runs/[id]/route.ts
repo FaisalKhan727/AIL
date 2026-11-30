@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
+import { auditAdmin } from "@/lib/server/audit";
 import { buildLines } from "@/lib/server/payroll";
 import { payRunInclude, serialisePayRun } from "@/lib/server/payruns";
 
@@ -55,6 +56,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     await prisma.payRunLine.deleteMany({ where: { id: a.lineId, payRunId: run.id, category: "ADJUSTMENT" } });
   } else if (a.action === "finalise") {
     await prisma.payRun.update({ where: { id: run.id }, data: { status: "FINALISED", finalisedAt: new Date(), finalisedBy: actorName(auth) } });
+    await auditAdmin(auth, "payrun.finalised", { targetType: "PAY_RUN", targetId: run.id, summary: `Finalised pay run ${run.number} (${run.periodStart.toISOString().slice(0, 10)} to ${run.periodEnd.toISOString().slice(0, 10)})` });
   } else if (a.action === "mark-exported") {
     if (run.status !== "FINALISED") return jsonError("Finalise the pay run before exporting it.", 409);
     await prisma.payRun.update({ where: { id: run.id }, data: { exportedAt: new Date(), exportedTo: a.to } });

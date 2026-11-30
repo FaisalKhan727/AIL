@@ -9,6 +9,8 @@ import { trySms } from "@/lib/server/ops";
 import { getDocSettings, invoiceDoc, newPublicToken, publicBase } from "@/lib/server/documents";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { profileGaps } from "@/lib/billing";
+import { auditAdmin } from "@/lib/server/audit";
+import { emitInvoiceIssued } from "@/lib/server/platform-events";
 
 async function load(id: string, companyId: string) {
   return prisma.invoice.findFirst({ where: { id, companyId }, include: invoiceInclude });
@@ -87,6 +89,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       const dueAt = new Date(now.getTime() + inv.client.paymentTermsDays * 86_400_000);
       const token = inv.publicToken ?? newPublicToken();
       await prisma.invoice.update({ where: { id: inv.id }, data: { status: "SENT", issuedAt: now, dueAt, publicToken: token } });
+      await auditAdmin(auth, "invoice.issued", { targetType: "INVOICE", targetId: inv.id, summary: `Issued ${label} to ${inv.client.name} for ${money(s.total)}`, meta: { total: s.total } });
+      await emitInvoiceIssued(auth.companyId, inv.id);
       if (parsed.data.sms && phone) smsSent = await trySms(phone, `Invoice ${label} for ${money(s.total)} has been issued. Due ${due(dueAt)}.`);
       if (parsed.data.email) {
         try { await emailInvoice(token, dueAt); } catch (e) { return jsonError(`${label} was issued, but: ${(e as Error).message}`, 400); }
@@ -124,6 +128,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         prisma.patrolJob.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } }),
         prisma.shift.updateMany({ where: { invoiceId: inv.id }, data: { invoiceId: null } }),
       ]);
+      await auditAdmin(auth, "invoice.voided", { targetType: "INVOICE", targetId: inv.id, summary: `Voided ${label} (${inv.client.name}, ${money(s.total)})`, meta: { previousStatus: inv.status } });
       break;
   }
   return NextResponse.json({ ok: true, smsSent, email });

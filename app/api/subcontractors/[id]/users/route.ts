@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireAdmin } from "@/lib/api";
+import { auditAdmin } from "@/lib/server/audit";
 
 const select = { id: true, email: true, name: true, disabledAt: true, lastLoginAt: true, createdAt: true } as const;
 
@@ -33,5 +34,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     data: { companyId: auth.companyId, subcontractorId: sub.id, name: parsed.data.name, email: parsed.data.email, passwordHash: await bcrypt.hash(password, 10) },
     select,
   });
+  await auditAdmin(auth, "portal.access_granted", { targetType: "SUBCONTRACTOR_USER", targetId: user.id, summary: `Gave ${user.name} (${user.email}) subcontractor portal access for ${sub.name}`, meta: { subcontractorId: sub.id } });
   return NextResponse.json({ user, password }, { status: 201 });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { emitIncidentCreated } from "@/lib/server/platform-events";
 import { jsonError, requireAdmin } from "@/lib/api";
 import { INCIDENT_TYPES, PRIORITIES } from "@/lib/ops";
 import { actorName, nextRef, zOptId, zOptStr } from "@/lib/server/crud";
@@ -71,5 +72,6 @@ export async function POST(req: Request) {
       updates: { create: { actor: actorName(auth), text: "Incident logged by the office" } },
     },
   });
+  await emitIncidentCreated(auth.companyId, incident.id);
   return NextResponse.json(incident, { status: 201 });
 }

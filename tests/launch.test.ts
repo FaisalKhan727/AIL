@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkEnv } from "@/lib/env";
-import { clientIp, hit } from "@/lib/rate-limit";
+import { clientIp, memoryHit as hit } from "@/lib/rate-limit";
 
 const good = {
   NODE_ENV: "production",
@@ -48,9 +48,14 @@ describe("rate limiter", () => {
     expect(hit("t:a", 3, 1000, t + 1001).ok).toBe(true);
   });
 
-  it("reads the first forwarded address", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }))).toBe("203.0.113.9");
-    expect(clientIp({ "x-real-ip": "198.51.100.2" })).toBe("198.51.100.2");
-    expect(clientIp(undefined)).toBe("unknown");
+  it("reads the first forwarded address only behind a trusted proxy", () => {
+    const trusted = { TRUST_PROXY: "true" };
+    expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }), trusted)).toBe("203.0.113.9");
+    expect(clientIp({ "x-real-ip": "198.51.100.2" }, { ...trusted, TRUST_PROXY_HEADER: "x-real-ip" })).toBe("198.51.100.2");
+    expect(clientIp(undefined, trusted)).toBe("unknown");
+    // Without a trusted proxy a forged header is ignored.
+    expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.9" }), {})).toBe("unknown");
+    expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.9" }), { VERCEL: "1" })).toBe("203.0.113.9");
+    expect(clientIp(new Headers({ "x-forwarded-for": "<script>" }), trusted)).toBe("unknown");
   });
 });
