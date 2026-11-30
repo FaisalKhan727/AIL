@@ -138,3 +138,32 @@ and the less-than-8-hours-between-shifts penalty.
 **Evidence**: 226 unit tests; browser suites on a production build: schedule grid 10/10, shift patterns 7/7, employee self-service 37/37 (including two employees claiming the same shift at once: exactly one succeeds), subcontractor portal 12/12 (including access-control checks).
 
 **Not yet done (moved to later phases)**: AI-assisted roster recommendations and automatic replacement flow (Phase 4; the ranked candidates endpoint is the base), geofenced and QR clock-in, offline app (Phase 3), load testing with 1,000 and 10,000 employees (Phase 6).
+
+## Phase 3 report: attendance and compliance
+
+| Module | After Phase 2 | After Phase 3 | Notes |
+|---|---|---|---|
+| Attendance / staff app | 7 | 8.5 | Geofenced GPS clock-in, QR and kiosk, breaks, offline queue, time corrections. |
+| Timesheets | 6.5 | 8 | Clock method, distance, off-site and offline flags, recorded breaks, scheduled vs worked variance, full audit trail, flag-aware bulk approval. |
+| Payroll (compliance) | 7.5 | 8.5 | Effective-dated rule versions with owner approval, minimum engagement, state and part-day public holidays. |
+| Live operations | 6 | 7 | Attendance alerts texted once per problem and listed. |
+| Invoicing | 6.5 | 8 | Static guarding invoices with penalty bill rates, compliant tax invoice, template editor, print/PDF. |
+| Quotes | — | 7.5 | New: send, client accepts or declines online, convert to client and bill rates. |
+
+**Delivered**
+- Locations: coordinates, radius, state; Settings: location check off / flag / block, late grace, alert numbers, home state.
+- Staff app: GPS clock-in and out checked against the radius (refused in block mode, flagged otherwise), rotating QR codes and a kiosk page per location, breaks, offline actions queued and replayed idempotently, "Fix my times" requests.
+- Requests → Time corrections: original clock record, current timesheet and requested times side by side; approval writes worked times and never edits the clock record; refused once paid or invoiced.
+- Attendance job (`/api/cron/attendance`, every 5 minutes): missed and late clock-ins, missing clock-outs, early finishes, off-site clock-ins, each texted once (unique per shift and kind).
+- Pay rules are versions with an effective date. Drafts need an owner's approval (a different owner when there is more than one); each shift is paid under the version in force on its date; versions used by finalised pay runs can't be retired or back-dated over.
+- Minimum engagement top-ups for casual and part-time staff.
+- Official 2026–27 public holidays for every state and territory from each government's published list (sources in `lib/holidays-au.ts`), applied per location state, with part-day holidays (SA/NT Christmas Eve and New Year's Eve from 7pm, QLD Christmas Eve from 6pm). Regional, local and bank holidays are left for each company to add.
+- Invoicing and quotes (requested during the phase): Saturday / Sunday / public holiday / night bill rates per location, per-shift or weekly-summary lines, bulk generation, tax invoice requiring legal name and valid ABN, company profile and payment details, template editor with logo, colours, columns and wording, A4 print views, client links, quotes with online accept/decline (rate-limited), conversion to client and bill rates.
+
+**Evidence**: 314 unit tests. Browser suites on a production build: attendance 37/37, invoicing and quotes 37/37, employee self-service 37/37, schedule grid, shift patterns and subcontractor portal suites all passing.
+
+**Open items**
+- Email delivery needs a provider (`RESEND_API_KEY`, `EMAIL_FROM`); until then sends are logged with a copyable client link. `PUBLIC_BASE_URL` must be the production domain.
+- A five-minute schedule for the attendance job needs a paid Vercel plan or an external scheduler.
+- Offline use after a full reload only covers pages visited online; the camera scanner hasn't been tried on a real phone.
+- Holiday lists need adding each year from the official sources (2028 onwards).

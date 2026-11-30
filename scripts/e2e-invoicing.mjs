@@ -115,7 +115,7 @@ async function main() {
   check("bill rates saved per location", Number(rated.billRate) === 52.5 && Number(rated.billRateSat) === 63 && Number(rated.billRateSun) === 70 && rated.billRateNight === null);
 
   // 2. Approve the timesheets (the timesheets screen calls this endpoint).
-  const appr = await json(await A(`/api/timesheets/approve`, { method: "POST", data: { ids: shifts.map((s) => s.id) } }));
+  const appr = await json(await A(`/api/timesheets/approve`, { method: "POST", data: { ids: shifts.map((s) => s.id), includeFlagged: true } }));
   check("timesheets approved", appr?.approved === 3, JSON.stringify(appr));
 
   // 3. Template: company details, payment details, logo, wording, columns.
