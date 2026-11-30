@@ -44,8 +44,9 @@ function Sharing() {
 export default function OccurrenceBookPage() {
   const qc = useQueryClient();
   const act = useAct();
+  // Open-ended "to": a browser whose clock is in another timezone must still see today's entries.
   const today = todayLocal();
-  const [f, setF] = React.useState({ siteId: "", category: "", from: addDays(today, -6), to: today, q: "", review: "" });
+  const [f, setF] = React.useState({ siteId: "", category: "", from: addDays(today, -6), to: "", q: "", review: "" });
   const q = useDebouncedValue(f.q, 300);
   const params = new URLSearchParams(Object.entries({ ...f, q }).filter(([, v]) => v) as [string, string][]);
   const { data, isLoading, isError, refetch } = useQuery<{ entries: Entry[] }>({ queryKey: ["occurrence", params.toString()], queryFn: () => api(`/api/occurrence?${params}`) });

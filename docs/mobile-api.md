@@ -19,10 +19,11 @@ app can do with a bearer token. The machine-readable version is
 6. [Shifts and attendance](#shifts-and-attendance)
 7. [Open shifts, swaps, availability, leave, adjustments](#open-shifts-swaps-availability-leave-adjustments)
 8. [Tasks, incidents, licences, training](#tasks-incidents-licences-training)
-9. [Messaging](#messaging)
-10. [Real-time updates (SSE)](#real-time-updates-sse)
-11. [Push notifications](#push-notifications)
-12. [Rate limits](#rate-limits)
+9. [Field operations](#field-operations)
+10. [Messaging](#messaging)
+11. [Real-time updates (SSE)](#real-time-updates-sse)
+12. [Push notifications](#push-notifications)
+13. [Rate limits](#rate-limits)
 
 ## Authentication
 
@@ -245,6 +246,46 @@ whole batch means it couldn't be read: drop it.
 | `POST /api/m/incidents` | `{ siteId, type, severity, zone?, narrative, persons?, photo?: { name, dataUrl } }` → `201 { id, ref }` |
 | `GET /api/m/licences`, `POST /api/m/licences`, `DELETE /api/m/licences/{id}` | Credentials; uploads start unverified. Document as `{ name, dataUrl }` (JPEG/PNG/WebP/PDF, 2 MB). |
 | `GET /api/m/training/{id}`, `POST /api/m/training/{id}` | Course content; submit `{ answers: number[] }`. |
+
+## Field operations
+
+Safety, the site occurrence book, visitors, keys, post orders and forms.
+Safety, occurrence book, visitors and keys are part of security operations
+and answer `404` when a company switches that module off; forms need the
+Professional or Enterprise plan (`402` otherwise). Every write that can be
+made offline takes a client-generated `clientOpId` (8–64 of `A-Za-z0-9_-`):
+a replay with the same id answers `200 { duplicate: true }` and changes
+nothing, so the app can retry until it gets an answer.
+
+| Method and path | Notes |
+| --- | --- |
+| `GET /api/m/safety` | `{ enabled, shift, welfare: { dueAt, stage: UPCOMING\|DUE\|REMIND\|ESCALATE, intervalMins, lastCheckAt, minutesLate } \| null, panic: { id, status, triggeredAt, acknowledgedAt, acknowledgedBy } \| null }`. Poll every 20–30 s, or on a push of type `welfare` / `panic_ack`. |
+| `POST /api/m/safety/check-in` | "I'm OK": `{ clientOpId?, at?, lat?, lng?, offline? }` → `201 { nextDueAt }`. `409` when not clocked in. |
+| `POST /api/m/safety/panic` | `{ clientOpId?, at?, lat?, lng?, accuracy?, note? }` → `201 { id, status, incidentRef }`; a retry or another press within 15 minutes of an open alert answers `200` with `duplicate` or `merged`. Never refused for a malformed extra field. Send immediately and keep retrying (every 5 s) until a `2xx`. |
+| `GET /api/m/site` | Locations the guard may log against now (rostered ±12 h; supervisors: all active), with pending post orders, form count and visitors on site. |
+| `GET /api/m/site/log?siteId=` | Occurrence book: the last 24 h of entries and the handover notes left for this guard. |
+| `POST /api/m/site/log` | `{ clientOpId?, siteId, category: PATROL\|OBSERVATION\|DELIVERY\|CONTRACTOR\|MAINTENANCE\|HANDOVER\|OTHER, text, occurredAt?, lat?, lng?, photo?: dataUrl, offline? }` → `201 { id }`. |
+| `GET /api/m/site/visitors?siteId=` | `{ onSite, left }`. |
+| `POST /api/m/site/visitors` | `{ clientOpId?, siteId, name, company?, host?, purpose?, badgeNo?, vehicleRego?, phone?, signedInAt?, photo? }` → `201 { id }`. |
+| `POST /api/m/site/visitors/{id}` | Sign out: `{ at? }`. |
+| `GET /api/m/site/keys?siteId=` | Keys, cards, radios and equipment with who has them (`state: IN\|OUT\|OVERDUE`). |
+| `POST /api/m/site/keys/{id}` | `{ action: "issue", issuedTo, issuedToGuardId?, issuedToCompany?, dueBackAt?, note? }` or `{ action: "return" }`. `409` if already out (or not out). |
+| `GET /api/m/post-orders?siteId=` | Post orders (rendered `html`, safe to display) with `needsAck`; `pendingSiteIds` lists locations with something to acknowledge. |
+| `POST /api/m/post-orders/{id}` | Acknowledge `{ version }` (must be the current version, else `409`). |
+| `GET /api/m/forms` | Forms available at the guard's locations, with their fields. Cache it for offline use. |
+| `POST /api/m/forms` | `{ clientOpId?, templateId, siteId?, submittedAt?, answers: { [fieldId]: value }, lat?, lng?, offline? }` → `201 { id }`. Photos are JPEG/PNG/WebP data URLs; signatures must be PNG (drawn on a canvas). |
+
+**Clock-in and post orders.** A live clock-in (`POST /api/m/shifts/{id}`
+or `/api/m/qr`) at a location with unacknowledged post orders answers
+`409 { error, details: { code: "post_orders_required", siteId, pending: [{ id, title, version }] } }`.
+Show the post orders, acknowledge, then clock in again. Clock-ins replayed
+from the offline queue are recorded, not refused.
+
+**Man-down.** A web page can't reliably read motion sensors or keep running
+with the screen locked, so the web staff app has no man-down alarm. Native
+apps can add one (background motion and a no-movement timer, with a
+cancellable countdown) and raise it through `POST /api/m/safety/panic` with
+a note such as "Man-down: no movement for 2 minutes".
 
 ## Messaging
 

@@ -109,7 +109,7 @@ export function PanicButton() {
         <ShieldAlert className="h-4 w-4" /> SOS
       </button>
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setNote(""); setSentAt(null); } }}>
-        <DialogContent>
+        <DialogContent className="content-start">
           {active || sentAt || pending ? (
             <>
               <DialogHeader>
@@ -125,6 +125,10 @@ export function PanicButton() {
               <p className="rounded-md border border-destructive/40 bg-destructive/[0.06] p-3 text-sm" data-testid="panic-state">
                 {active ? `Alert raised ${fmtInTz(active.triggeredAt, "HH:mm")} · ${active.acknowledgedAt ? "acknowledged" : "waiting for acknowledgement"}` : pending ? "Saved on this phone, sending…" : "Sent"}
               </p>
+              {/* What's shown may be out of date offline: pressing again is always possible (repeats join the open alert). */}
+              <Button variant="destructive" className="h-12 w-full" disabled={sending} onClick={send} data-testid="panic-again">
+                <ShieldAlert className="h-5 w-5" /> {sending ? "Sending…" : "Send the alert again"}
+              </Button>
               <DialogFooter>
                 <Button asChild variant="outline" className="h-11"><a href="tel:000">Call 000</a></Button>
                 <Button className="h-11" onClick={() => setOpen(false)}>Close</Button>

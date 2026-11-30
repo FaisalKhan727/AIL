@@ -86,6 +86,7 @@ function Filler({ id }: { id: string }) {
   const [siteId, setSiteId] = React.useState<string>(site ?? "");
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
+  const [savedOffline, setSavedOffline] = React.useState(false);
 
   React.useEffect(() => {
     if (!siteId && data && form) {
@@ -97,6 +98,16 @@ function Filler({ id }: { id: string }) {
   if (!data) return <p className="text-muted-foreground">Loading…</p>;
   if (!form) return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">This form isn&apos;t available.</p>;
   const sites = data.sites.filter((s) => !form.siteIds.length || form.siteIds.includes(s.id));
+  if (savedOffline) {
+    return (
+      <div className="space-y-4" data-testid="form-saved-offline">
+        <h1 className="font-display text-2xl font-bold">{form.name}</h1>
+        <p className="rounded-lg border border-warning/40 bg-warning/10 p-3.5 text-sm">Saved on this phone. It will send by itself when you&apos;re back online; you don&apos;t need to fill it in again.</p>
+        <Button variant="outline" className="h-12 w-full" onClick={() => { setAnswers({}); setSavedOffline(false); }}>Fill in another</Button>
+        <BackLink href={`/m/forms${site ? `?site=${site}` : ""}`} label="Forms" />
+      </div>
+    );
+  }
 
   async function submit() {
     const { problems } = validateAnswers(form!.fields, answers as Record<string, unknown>);
@@ -112,7 +123,9 @@ function Filler({ id }: { id: string }) {
       });
       toast({ title: r.queued ? "Form saved on this phone" : "Form submitted", description: r.queued ? "It will send when you're back online." : form!.name, variant: "success" });
       qc.invalidateQueries({ queryKey: ["m-site"] });
-      router.push(`/m/forms${site ? `?site=${site}` : ""}`);
+      // Offline: stay here (the list may not load without a connection).
+      if (r.queued) setSavedOffline(true);
+      else router.push(`/m/forms${site ? `?site=${site}` : ""}`);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "This form couldn't be sent.");
     } finally {

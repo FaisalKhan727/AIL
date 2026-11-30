@@ -24,6 +24,7 @@ in Postgres.
 | --- | --- | --- |
 | `/api/cron/jobs` | every minute | Runs due background jobs for up to ~45 s, puts back jobs whose worker died, deletes finished jobs after 7 days (failed after 30) |
 | `/api/cron/attendance` | every 5 minutes | Late/missed clock-in and clock-out alerts |
+| `/api/cron/safety` | every minute | Lone worker welfare checks: reminds the worker when a check-in is overdue, then texts safety contacts and pushes console users (once per check). Without it, missed checks are not escalated. |
 | `/api/cron/licence-alerts` | daily 22:00 UTC | Licence expiry reminders |
 | `/api/cron/labour-hire` | weekly | Re-checks subcontractors' labour hire licences |
 
