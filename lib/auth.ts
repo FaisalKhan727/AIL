@@ -38,7 +38,18 @@ export const authOptions: NextAuthOptions = {
         const ip = clientIp(req?.headers);
         if (!hit(`login:ip:${ip}`, 30, FIFTEEN_MIN).ok || !hit(`login:email:${email}`, 10, FIFTEEN_MIN).ok) return null;
         const user = await prisma.adminUser.findUnique({ where: { email } });
-        if (!user || user.disabledAt) return null;
+        if (!user) {
+          // Subcontractor portal users sign in on the same form.
+          const sub = await prisma.subcontractorUser.findUnique({ where: { email } });
+          if (!sub || sub.disabledAt) return null;
+          if (!(await bcrypt.compare(credentials.password, sub.passwordHash))) return null;
+          const company = await prisma.subcontractor.findFirst({ where: { id: sub.subcontractorId, companyId: sub.companyId, status: { not: "SUSPENDED" } } });
+          if (!company) return null;
+          clear(`login:email:${email}`);
+          await prisma.subcontractorUser.update({ where: { id: sub.id }, data: { lastLoginAt: new Date() } });
+          return { id: sub.id, email: sub.email, name: sub.name, role: "SUBCONTRACTOR", companyId: sub.companyId, subcontractorId: sub.subcontractorId, tv: sub.tokenVersion };
+        }
+        if (user.disabledAt) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
         clear(`login:email:${email}`);
@@ -104,11 +115,12 @@ export const authOptions: NextAuthOptions = {
         }
       }
       if (user) {
-        const u = user as { id?: string; role?: string; companyId?: string; tv?: number };
+        const u = user as { id?: string; role?: string; companyId?: string; tv?: number; subcontractorId?: string };
         token.uid = u.id;
         token.role = u.role ?? "MANAGER";
         token.companyId = u.companyId;
         token.tv = u.tv ?? 0;
+        token.subcontractorId = u.subcontractorId;
         token.signedInAt = Date.now();
       }
       return token;
@@ -120,6 +132,7 @@ export const authOptions: NextAuthOptions = {
         su.role = token.role as string;
         su.companyId = token.companyId as string;
         (su as { tv?: number; signedInAt?: number }).tv = (token.tv as number | undefined) ?? 0;
+        (su as { subcontractorId?: string }).subcontractorId = token.subcontractorId as string | undefined;
         (su as { tv?: number; signedInAt?: number }).signedInAt = (token.signedInAt as number | undefined) ?? 0;
       }
       return session;

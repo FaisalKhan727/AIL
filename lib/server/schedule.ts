@@ -26,16 +26,17 @@ export async function scheduleFor(companyId: string, rosterId: string) {
     const n = new Date(`${d}T12:00:00Z`); n.setUTCDate(n.getUTCDate() + 1); d = n.toISOString().slice(0, 10);
   }
 
-  const [shifts, guards, sites, availability, leave] = await Promise.all([
+  const [shifts, guards, sites, availability, leave, subs] = await Promise.all([
     prisma.shift.findMany({
       where: { rosterId: roster.id, status: { not: "CANCELLED" } },
-      select: { id: true, guardId: true, siteId: true, startAt: true, endAt: true, breakMins: true, role: true, notes: true, status: true, publishedAt: true, claimedAt: true, templateId: true, updatedAt: true, clockInAt: true, payRunId: true, invoiceId: true, tsStatus: true },
+      select: { id: true, guardId: true, siteId: true, startAt: true, endAt: true, breakMins: true, role: true, notes: true, status: true, publishedAt: true, claimedAt: true, templateId: true, updatedAt: true, clockInAt: true, subcontractorId: true, payRunId: true, invoiceId: true, tsStatus: true },
       orderBy: { startAt: "asc" },
     }),
     prisma.guard.findMany({ where: { companyId, active: true }, select: { id: true, firstName: true, lastName: true, employmentType: true, payRate: true, permanentNight: true, allowances: true, maxWeeklyHours: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
     prisma.site.findMany({ where: { companyId }, select: { id: true, name: true, active: true, billRate: true, allowances: true }, orderBy: { name: "asc" } }),
     prisma.availability.findMany({ where: { companyId } }),
     prisma.leaveRequest.findMany({ where: { companyId, status: { in: ["APPROVED", "PENDING"] }, endDate: { gte: new Date(`${first}T00:00:00Z`) }, startDate: { lte: new Date(`${last}T00:00:00Z`) } } }),
+    prisma.subcontractor.findMany({ where: { companyId, status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   // Conflicts for every shift (open ones are only checked for shape).
@@ -63,7 +64,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
     const h = hours(s);
     return {
       id: s.id, guardId: s.guardId, siteId: s.siteId, start: s.startAt.toISOString(), end: s.endAt.toISOString(), day: dayOf(s.startAt),
-      breakMins: s.breakMins, role: s.role, notes: s.notes, status: s.status, published: Boolean(s.publishedAt), templateId: s.templateId,
+      breakMins: s.breakMins, role: s.role, notes: s.notes, status: s.status, published: Boolean(s.publishedAt), templateId: s.templateId, subcontractorId: s.subcontractorId,
       locked: Boolean(s.payRunId || s.invoiceId || s.clockInAt || s.tsStatus === "APPROVED"),
       hours: r2(h), cost: s.guardId ? r2(cost.get(s.id) ?? 0) : null, revenue: site?.billRate ? r2(h * Number(site.billRate)) : null,
       issues: issues[i],
@@ -106,6 +107,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
     employees: guards.map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`, employmentType: g.employmentType, payRate: g.payRate ? Number(g.payRate) : null, maxWeeklyHours: g.maxWeeklyHours })),
     sites: sites.filter((s) => s.active || shifts.some((x) => x.siteId === s.id)).map((s, i) => ({ id: s.id, name: s.name, colour: i % 8, billRate: s.billRate ? Number(s.billRate) : null })),
     shifts: out,
+    subcontractors: subs,
     perEmployee,
     perDay,
     away,

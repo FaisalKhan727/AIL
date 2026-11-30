@@ -186,6 +186,9 @@ model Shift {
   // An open shift has no guard and is offered to eligible staff to claim.
   // Set when a claim is accepted, to stop two people taking the same shift.
   claimedAt        DateTime?
+  // Allocated to a subcontractor company, which fills it with one of its
+  // own employees through the subcontractor portal.
+  subcontractorId  String?
   publishedAt      DateTime?
   createdAt        DateTime  @default(now())
 
@@ -205,6 +208,7 @@ model Shift {
   @@index([templateId])
   @@index([startAt])
   @@index([payRunId])
+  @@index([subcontractorId, startAt])
   @@index([companyId, startAt])
   @@index([guardId, startAt])
   @@index([invoiceId])
@@ -986,4 +990,23 @@ model ShiftChange {
   @@index([companyId, at])
   @@index([shiftId])
   @@index([rosterId, at])
+}
+
+// A person at a subcontractor company who signs in to the subcontractor
+// portal: sees shifts allocated to their company, assigns their own
+// employees, and checks those employees' timesheets.
+model SubcontractorUser {
+  id              String    @id @default(cuid())
+  companyId       String
+  subcontractorId String
+  email           String    @unique
+  name            String
+  passwordHash    String
+  disabledAt      DateTime?
+  tokenVersion    Int       @default(0)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([subcontractorId])
+  @@index([companyId])
 }

@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/fetcher";
 import { money } from "@/lib/ops";
 import { LabourHireCell, LabourHireDialog } from "@/components/subcontractors/labour-hire";
+import { PortalAccessDialog } from "@/components/subcontractors/portal-access";
 import { DataTable, MultiPick, ResourceDialog, Stat, StatusPill, Tabs, auDate, useAct, type Col, type Field } from "@/components/ops/kit";
 
 interface Sub {
@@ -50,6 +51,7 @@ export default function SubcontractorsPage() {
   const [inv, setInv] = React.useState<Inv | undefined>();
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [lh, setLh] = React.useState<Sub | null>(null);
+  const [portal, setPortal] = React.useState<Sub | null>(null);
 
   const refresh = (...keys: string[]) => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const setStatus = (url: string, status: string, key: string) => act(async () => { await api(url, { method: "PATCH", body: JSON.stringify({ status }) }); refresh(key); });
@@ -70,7 +72,7 @@ export default function SubcontractorsPage() {
     { h: "Insurance", c: (s) => <span className={s.insuranceExpiry && +new Date(s.insuranceExpiry) < Date.now() ? "text-destructive" : ""}>{auDate(s.insuranceExpiry)}</span> },
     { h: "Rating", c: (s) => (s.rating ? <span className="flex items-center gap-1 text-warning"><Star className="h-3.5 w-3.5 fill-current" /><span className="num">{s.rating}</span></span> : <span className="text-muted-foreground">—</span>) },
     { h: "Status", c: (s) => <StatusPill status={s.status} /> },
-    { h: "", c: (s) => del(() => remove(`/api/subcontractors/${s.id}`, "subcontractors", `${s.name} and its job requests and invoices`)) },
+    { h: "", c: (s) => <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}><Button size="sm" variant="outline" onClick={() => setPortal(s)} title="Let this subcontractor assign their own employees and check timesheets">Portal access</Button>{del(() => remove(`/api/subcontractors/${s.id}`, "subcontractors", `${s.name} and its job requests and invoices`))}</span> },
   ];
   const jCols: Col<Job>[] = [
     { h: "Subcontractor", c: (j) => <span className="font-medium">{j.subcontractor.name}</span> },
@@ -160,6 +162,7 @@ export default function SubcontractorsPage() {
           { name: "period", label: "Period covered", placeholder: "1–14 Nov" },
           { name: "note", label: "Note", type: "textarea" },
         ]} />
+      <PortalAccessDialog sub={portal} onClose={() => setPortal(null)} />
       <LabourHireDialog sub={lh} onClose={() => setLh(null)} onChanged={() => refresh("subcontractors")} />
     </>
   );

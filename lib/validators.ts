@@ -89,6 +89,8 @@ export const shiftBatchCreateSchema = z.object({
 });
 
 export const shiftUpdateSchema = shiftCreateSchema.partial().extend({
+  // Allocate to a subcontractor company (null clears it).
+  subcontractorId: z.string().min(1).nullish(),
   status: z.enum(["PENDING", "CONFIRMED", "REJECTED", "WORKED", "NO_SHOW", "CANCELLED"]).optional(),
   workedStart: z.string().optional().or(z.literal("").transform(() => undefined)),
   workedEnd: z.string().optional().or(z.literal("").transform(() => undefined)),

@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 type Issue = { code: string; severity: "block" | "warn"; message: string };
 interface S {
   id: string; guardId: string | null; siteId: string; start: string; end: string; day: string; breakMins: number; role: string | null; notes: string | null;
-  status: string; published: boolean; locked: boolean; hours: number; cost: number | null; revenue: number | null; issues: Issue[];
+  status: string; published: boolean; locked: boolean; subcontractorId: string | null; hours: number; cost: number | null; revenue: number | null; issues: Issue[];
 }
 interface Sched {
   roster: { id: string; name: string; status: string; startDate: string; endDate: string };
@@ -34,6 +34,7 @@ interface Sched {
   employees: { id: string; name: string; employmentType: string; payRate: number | null; maxWeeklyHours: number | null }[];
   sites: { id: string; name: string; colour: number; billRate: number | null }[];
   shifts: S[];
+  subcontractors: { id: string; name: string }[];
   perEmployee: Record<string, { hours: number; cost: number }>;
   perDay: Record<string, { hours: number; cost: number; open: number }>;
   away: Record<string, Record<string, "LEAVE" | "LEAVE_PENDING" | "UNAVAILABLE" | "PARTIAL">>;
@@ -417,7 +418,7 @@ function Chip({ s, group, siteBy, empBy, tz, selected, compact, onClick, onMenu 
   const block = s.issues.some((i) => i.severity === "block");
   const warnI = !block && s.issues.length > 0;
   const time = `${formatInTimeZone(new Date(s.start), tz, "HH:mm")}–${formatInTimeZone(new Date(s.end), tz, "HH:mm")}`;
-  const who = group === "employee" ? site?.name ?? "" : s.guardId ? empBy.get(s.guardId)?.name ?? "" : "Open";
+  const who = group === "employee" ? `${site?.name ?? ""}${!s.guardId && s.subcontractorId ? " · subcontractor" : ""}` : s.guardId ? empBy.get(s.guardId)?.name ?? "" : s.subcontractorId ? "Subcontractor" : "Open";
   const title = [`${time} · ${site?.name ?? ""}`, s.guardId ? empBy.get(s.guardId)?.name : "Open shift", s.role, s.cost !== null ? `Cost ${money(s.cost)}` : null, ...s.issues.map((i) => `${i.severity === "block" ? "Problem" : "Warning"}: ${i.message}`)].filter(Boolean).join("\n");
   return (
     <div
@@ -563,13 +564,26 @@ function ShiftPanel({ s, data, tz, rosterId, onClose, onAssign, onEdit, onDelete
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4 text-[13px]">
         <dl className="grid grid-cols-2 gap-2">
-          <div><dt className="text-label">Status</dt><dd>{!s.guardId ? "Open shift" : s.status === "CONFIRMED" ? "Confirmed" : s.published ? "Sent, awaiting reply" : "Draft (not sent)"}</dd></div>
+          <div><dt className="text-label">Status</dt><dd>{!s.guardId ? (s.subcontractorId ? `With ${data.subcontractors.find((c) => c.id === s.subcontractorId)?.name ?? "subcontractor"}` : "Open shift") : s.status === "CONFIRMED" ? "Confirmed" : s.published ? "Sent, awaiting reply" : "Draft (not sent)"}</dd></div>
           <div><dt className="text-label">Labour cost</dt><dd className="num">{s.cost === null ? "—" : money(s.cost)}</dd></div>
         </dl>
         {s.issues.length > 0 && (
           <ul className="space-y-1.5">
             {s.issues.map((i) => <li key={i.message} className={cn("flex gap-2 rounded-md border px-2.5 py-2", i.severity === "block" ? "border-destructive/25 bg-destructive/[0.05]" : "border-warning/25 bg-warning/[0.06]")}><AlertTriangle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", i.severity === "block" ? "text-destructive" : "text-warning")} />{i.message}</li>)}
           </ul>
+        )}
+        {!s.locked && data.subcontractors.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-label">Allocate to a subcontractor</div>
+            <Select value={s.subcontractorId ?? ""} aria-label="Subcontractor" onChange={async (e) => {
+              await api(`/api/shifts/${s.id}`, { method: "PATCH", body: JSON.stringify({ subcontractorId: e.target.value || null }) });
+              onAssign(s.guardId);
+            }}>
+              <option value="">Not allocated (your own staff)</option>
+              {data.subcontractors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+            {s.subcontractorId && <p className="text-[12px] text-muted-foreground">They see this shift in their portal and assign one of their own employees.</p>}
+          </div>
         )}
         {!s.locked && (
           <div className="space-y-1.5">

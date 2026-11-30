@@ -61,6 +61,27 @@ export function forgetAdmin(id: string) {
   adminCache.delete(id);
 }
 
+export interface SubAuth { userId: string; companyId: string; subcontractorId: string; name: string }
+
+/**
+ * Subcontractor portal routes: a signed-in subcontractor user, re-checked
+ * against the database (disabled, password reset, or their company
+ * suspended ends the session). Everything they see is limited to
+ * subcontractorId.
+ */
+export async function requireSubcontractor(): Promise<{ error: NextResponse } | SubAuth> {
+  const session = await getServerSession(authOptions);
+  const u = session?.user as { id?: string; role?: string; companyId?: string; tv?: number; subcontractorId?: string } | undefined;
+  if (!u?.id || u.role !== "SUBCONTRACTOR") return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
+  const row = await prisma.subcontractorUser.findUnique({ where: { id: u.id } });
+  if (!row || row.disabledAt || row.tokenVersion !== (u.tv ?? 0) || row.companyId !== u.companyId || row.subcontractorId !== u.subcontractorId) {
+    return { error: NextResponse.json({ error: "Your session has ended. Sign in again." }, { status: 401 }) };
+  }
+  const company = await prisma.subcontractor.findFirst({ where: { id: row.subcontractorId, companyId: row.companyId, status: { not: "SUSPENDED" } }, select: { id: true } });
+  if (!company) return { error: NextResponse.json({ error: "Portal access for your company is suspended." }, { status: 403 }) };
+  return { userId: row.id, companyId: row.companyId, subcontractorId: row.subcontractorId, name: row.name };
+}
+
 /** For routes only an owner may use. */
 export async function requireOwner(): Promise<{ error: NextResponse } | AdminAuth> {
   const auth = await requireAdmin();
