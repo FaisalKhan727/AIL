@@ -33,9 +33,9 @@ const updateSchema = z.record(z.string(), z.string().max(4000));
 // Keys this endpoint may write. Pay rules, accounting, alarm contacts and the
 // rest have their own endpoints with their own checks; anything else sent
 // here (the page posts back everything it loaded) is ignored.
-const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval", "geofence_mode", "attendance_alerts", "late_grace_mins", "attendance_alert_phones"]);
+const EDITABLE = new Set(["company_name", "timezone", "compliance_block", "compliance_reminders", "sms_template_roster", "sms_template_reply_summary", "sms_template_unparsed", "open_shift_approval", "geofence_mode", "attendance_alerts", "late_grace_mins", "attendance_alert_phones", "home_state"]);
 /** Changing these affects pay and legal compliance, so only an owner can. */
-const OWNER_ONLY = new Set(["timezone", "compliance_block", "geofence_mode"]);
+const OWNER_ONLY = new Set(["timezone", "compliance_block", "geofence_mode", "home_state"]);
 
 const validTz = (tz: string) => { try { new Intl.DateTimeFormat("en-AU", { timeZone: tz }); return true; } catch { return false; } };
 
@@ -53,6 +53,7 @@ export async function PATCH(req: Request) {
     if (k === "company_name" && !v.trim()) return jsonError("Company name can't be empty.", 400);
     if (k === "open_shift_approval" && v !== "true" && v !== "false") return jsonError("Open shift approval must be on or off.", 400);
     if (k === "geofence_mode" && !["off", "flag", "block"].includes(v)) return jsonError("Clock-in location check must be off, flag or block.", 400);
+    if (k === "home_state" && !["VIC", "NSW", "QLD", "SA", "WA", "TAS", "ACT", "NT"].includes(v)) return jsonError("Choose a state or territory.", 400);
     if (k === "attendance_alert_phones") {
       const list = v.split(",").map((p) => p.trim()).filter(Boolean);
       if (list.length > 10) return jsonError("Up to 10 numbers for attendance alerts.", 400);

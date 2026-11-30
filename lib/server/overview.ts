@@ -35,7 +35,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
       select: {
         id: true, guardId: true, siteId: true, startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true, breakMins: true, allowanceClaims: true, shortBreakWaived: true,
         guard: { select: { id: true, firstName: true, lastName: true, employmentType: true, payRate: true, permanentNight: true, allowances: true } },
-        site: { select: { id: true, name: true, billRate: true, allowances: true } },
+        site: { select: { id: true, name: true, billRate: true, allowances: true, state: true } },
       },
     }),
     holidaySet(companyId),
@@ -69,7 +69,7 @@ export async function overview(companyId: string, now: Date = new Date()) {
     const rate = g.payRate ? Number(g.payRate) : 0;
     if (!rate) { unrated.push(`${g.firstName} ${g.lastName}`); continue; }
     const lines = calculatePay(
-      list.map((s) => ({ id: s.id, ...actualTimes(s), breakMins: s.breakMins, siteAllowances: s.site.allowances, shortBreakWaived: s.shortBreakWaived })),
+      list.map((s) => ({ id: s.id, ...actualTimes(s), breakMins: s.breakMins, siteAllowances: s.site.allowances, shortBreakWaived: s.shortBreakWaived, state: s.site.state ?? settings.homeState })),
       { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight, allowances: g.allowances },
       settings.rules, holidays, tz,
     );

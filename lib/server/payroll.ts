@@ -5,20 +5,21 @@ import { APP_TZ } from "@/lib/date";
 import { rulesOn, ruleVersions } from "@/lib/server/rule-sets";
 import { groupByVersion } from "@/lib/payroll-versions";
 import { formatInTimeZone } from "date-fns-tz";
-import { calculatePay, normaliseRules, paidMinutes, shiftGapMins, timesheetFlags, type AllowanceClaim, type PayFrequency, type PayRules } from "@/lib/payroll";
+import { AU_STATES, calculatePay, stateFromTz, type AuState, normaliseRules, paidMinutes, shiftGapMins, timesheetFlags, type AllowanceClaim, type PayFrequency, type PayRules } from "@/lib/payroll";
 
 export interface PaySettings {
   rules: PayRules;
   frequency: PayFrequency;
   anchor: string; // yyyy-MM-dd that started a pay period
   tz: string;
+  homeState: AuState;
 }
 
 const DEFAULT_ANCHOR = "2026-01-05"; // a Monday
 
 export async function getPaySettings(companyId: string): Promise<PaySettings> {
   const rows = await prisma.setting.findMany({
-    where: { companyId, key: { in: ["pay_rules", "pay_frequency", "pay_anchor", "timezone"] } },
+    where: { companyId, key: { in: ["pay_rules", "pay_frequency", "pay_anchor", "timezone", "home_state"] } },
   });
   const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   let parsed: unknown = {};
@@ -29,12 +30,15 @@ export async function getPaySettings(companyId: string): Promise<PaySettings> {
     frequency: v.pay_frequency === "FORTNIGHTLY" ? "FORTNIGHTLY" : "WEEKLY",
     anchor: /^\d{4}-\d{2}-\d{2}$/.test(v.pay_anchor ?? "") ? v.pay_anchor : DEFAULT_ANCHOR,
     tz: v.timezone || APP_TZ,
+    /** State for locations that don't have one set (their state-only holidays apply). */
+    homeState: (AU_STATES as readonly string[]).includes(v.home_state ?? "") ? (v.home_state as AuState) : stateFromTz(v.timezone || APP_TZ),
   };
 }
 
 export async function holidaySet(companyId: string): Promise<Set<string>> {
-  const rows = await prisma.publicHoliday.findMany({ where: { companyId }, select: { date: true } });
-  return new Set(rows.map((h) => h.date.toISOString().slice(0, 10)));
+  // "yyyy-mm-dd" for holidays everywhere, "yyyy-mm-dd@VIC" for state-only ones.
+  const rows = await prisma.publicHoliday.findMany({ where: { companyId }, select: { date: true, state: true } });
+  return new Set(rows.map((h) => (h.state === "ALL" ? h.date.toISOString().slice(0, 10) : `${h.date.toISOString().slice(0, 10)}@${h.state}`)));
 }
 
 /** UTC instants bounding the local calendar dates [start, end] in tz. */
@@ -128,7 +132,7 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
   const holidays = await holidaySet(companyId);
   const shifts = await prisma.shift.findMany({
     where: { id: { in: shiftIds } },
-    include: { guard: true, site: { select: { allowances: true } } },
+    include: { guard: true, site: { select: { allowances: true, state: true } } },
   });
   const byGuard = new Map<string, typeof shifts>();
   for (const s of shifts) if (s.guardId) byGuard.set(s.guardId, [...(byGuard.get(s.guardId) ?? []), s]);
@@ -154,6 +158,7 @@ export async function buildLines(companyId: string, shiftIds: string[]) {
         claims: parseClaims(s.allowanceClaims),
         siteAllowances: s.site.allowances,
         shortBreakWaived: s.shortBreakWaived,
+        state: s.site.state ?? settings.homeState,
       })),
       { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight, allowances: g.allowances },
       grp.version?.rules ?? settings.rules,

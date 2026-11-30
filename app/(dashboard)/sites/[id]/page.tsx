@@ -23,6 +23,7 @@ interface SiteDetail {
   contactPhone: string | null;
   notes: string | null;
   active: boolean;
+  state: string | null;
   latitude: number | null;
   longitude: number | null;
   geofenceM: number;
@@ -112,7 +113,7 @@ export default function SiteDetailPage() {
           notes: data.notes ?? undefined, active: data.active,
           billRate: data.billRate ?? undefined,
           allowances: data.allowances ?? [],
-          latitude: data.latitude ?? "", longitude: data.longitude ?? "", geofenceM: data.geofenceM ?? 200,
+          state: data.state ?? "", latitude: data.latitude ?? "", longitude: data.longitude ?? "", geofenceM: data.geofenceM ?? 200,
         }}
         onSaved={() => qc.invalidateQueries({ queryKey: ["site", id] })}
       />

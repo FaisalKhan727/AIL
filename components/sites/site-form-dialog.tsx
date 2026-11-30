@@ -19,6 +19,7 @@ interface FormValues {
   notes?: string;
   active?: boolean;
   allowances?: string[];
+  state?: string | null;
   latitude?: string | number | null;
   longitude?: string | number | null;
   geofenceM?: string | number;
@@ -62,6 +63,14 @@ export function SiteFormDialog({ open, onOpenChange, initial, onSaved }: Props) 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div className="space-y-1"><Label>Name</Label><Input {...register("name", { required: true })} /></div>
           <div className="space-y-1"><Label>Address</Label><Input {...register("address", { required: true })} /></div>
+          <div className="space-y-1">
+            <Label htmlFor="s-state">State</Label>
+            <select id="s-state" className="h-9 w-full rounded-md border bg-background px-2 text-sm" {...register("state")}>
+              <option value="">Company&apos;s home state</option>
+              {["VIC", "NSW", "QLD", "SA", "WA", "TAS", "ACT", "NT"].map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">Decides which state public holidays apply to shifts here.</p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1"><Label>Contact name</Label><Input {...register("contactName")} /></div>
             <div className="space-y-1"><Label>Contact phone</Label><Input {...register("contactPhone")} /></div>

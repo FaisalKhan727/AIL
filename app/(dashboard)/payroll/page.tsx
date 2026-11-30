@@ -14,7 +14,7 @@ import { useSession } from "next-auth/react";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/ops";
-import { ALLOWANCE_UNITS, CATEGORY_LABEL, periodFor, RATE_CATEGORIES, shiftPeriod, UNIT_LABEL, type AllowanceRule, type PayRules, type RateTable } from "@/lib/payroll";
+import { ALLOWANCE_UNITS, AU_STATES, CATEGORY_LABEL, periodFor, RATE_CATEGORIES, shiftPeriod, UNIT_LABEL, type AllowanceRule, type PayRules, type RateTable } from "@/lib/payroll";
 import { DataTable, Panel, Pill, Tabs, useAct, type Col } from "@/components/ops/kit";
 
 interface RunRow {
@@ -22,7 +22,7 @@ interface RunRow {
   shiftCount: number; people: unknown[]; totals: { hours: number; gross: number; super: number }; exportedTo: string | null; exportedAt: string | null;
 }
 interface Settings { rules: PayRules; frequency: "WEEKLY" | "FORTNIGHTLY"; anchor: string; tz: string; defaults: PayRules }
-interface Holiday { id: string; date: string; name: string }
+interface Holiday { id: string; date: string; name: string; state: string }
 interface Versions { currentId: string | null; owners: number; versions: { id: string; name: string; effectiveFrom: string; status: string; source: string | null; notes: string | null; createdBy: string; approvedBy: string | null; approvedAt: string | null; rules: PayRules }[] }
 
 const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
@@ -325,6 +325,7 @@ function Holidays() {
   const { data: list = [] } = useQuery<Holiday[]>({ queryKey: ["holidays"], queryFn: () => api(`/api/payroll/holidays`) });
   const [date, setDate] = React.useState("");
   const [name, setName] = React.useState("");
+  const [state, setState] = React.useState("ALL");
   const refresh = () => qc.invalidateQueries({ queryKey: ["holidays"] });
   const year = new Date().getFullYear().toString();
   const shown = list.filter((h) => h.date >= `${year}-01-01`);
@@ -335,6 +336,7 @@ function Holidays() {
           { h: "Date", c: (h) => <span className="num">{dmy(h.date)}</span> },
           { h: "Day", c: (h) => new Date(`${h.date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "long", timeZone: "UTC" }) },
           { h: "Holiday", c: (h) => h.name },
+          { h: "Applies to", c: (h) => (h.state === "ALL" ? <span className="text-muted-foreground">All locations</span> : <Pill tone="grey">{h.state}</Pill>) },
           { h: "", className: "text-right", c: (h) => <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label={`Remove ${h.name}`} onClick={async () => { if (await act(() => api(`/api/payroll/holidays?id=${h.id}`, { method: "DELETE" }), "Holiday removed")) refresh(); }}><Trash2 className="h-3.5 w-3.5" /></Button> },
         ]}
         rows={shown}
@@ -342,13 +344,21 @@ function Holidays() {
       />
       <div className="space-y-4">
         <Panel title="Add Victorian holidays">
-          <p className="text-sm text-muted-foreground">Adds the 2026 and 2027 Victorian public holidays. The 2027 Grand Final Friday isn&apos;t announced yet; add it when it is.</p>
+          <p className="text-sm text-muted-foreground">Adds the 2026 and 2027 Victorian public holidays, applied to locations in Victoria (and to locations with no state, when your home state in Settings is VIC). The 2027 Grand Final Friday isn&apos;t announced yet; add it when it is.</p>
           <Button className="mt-3 w-full" variant="outline" onClick={async () => { if (await act(() => api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ preset: "VIC" }) }), "Victorian holidays added")) refresh(); }}>Add VIC 2026–27</Button>
         </Panel>
         <Panel title="Add a holiday">
-          <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ date, name }) }), "Holiday added")) { setDate(""); setName(""); refresh(); } }}>
+          <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api(`/api/payroll/holidays`, { method: "POST", body: JSON.stringify({ date, name, state }) }), "Holiday added")) { setDate(""); setName(""); refresh(); } }}>
             <div className="space-y-1"><Label htmlFor="hd">Date</Label><Input id="hd" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="hn">Name</Label><Input id="hn" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Local show day" /></div>
+            <div className="space-y-1">
+              <Label htmlFor="hs">Applies to</Label>
+              <select id="hs" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={state} onChange={(e) => setState(e.target.value)}>
+                <option value="ALL">All locations</option>
+                {AU_STATES.map((s) => <option key={s} value={s}>Locations in {s}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground">For other states, copy the dates from the state government&apos;s official public holiday list.</p>
+            </div>
             <Button type="submit" className="w-full">Add holiday</Button>
           </form>
         </Panel>

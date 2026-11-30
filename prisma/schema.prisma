@@ -81,6 +81,8 @@ model Guard {
 }
 
 model Site {
+  // State or territory, for public holidays (VIC, NSW, QLD, SA, WA, TAS, ACT, NT).
+  state            String?
   id               String          @id @default(cuid())
   name             String
   address          String
@@ -860,8 +862,12 @@ model PublicHoliday {
   companyId String
   date      DateTime // date-only
   name      String
+  // ALL for a holiday everywhere the company works, or a state/territory code
+  // (VIC, NSW, QLD, SA, WA, TAS, ACT, NT): it then applies only to shifts at
+  // locations in that state.
+  state     String   @default("ALL")
 
-  @@unique([companyId, date])
+  @@unique([companyId, date, state])
 }
 
 // ---------------------------------------------------------------------------

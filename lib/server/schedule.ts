@@ -15,7 +15,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export async function scheduleFor(companyId: string, rosterId: string) {
   const roster = await prisma.roster.findFirst({ where: { id: rosterId, companyId } });
   if (!roster) return null;
-  const { rules, tz } = await getPaySettings(companyId);
+  const { rules, tz, homeState } = await getPaySettings(companyId);
   const holidays = await holidaySet(companyId);
 
   const days: string[] = [];
@@ -33,7 +33,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
       orderBy: { startAt: "asc" },
     }),
     prisma.guard.findMany({ where: { companyId, active: true }, select: { id: true, firstName: true, lastName: true, employmentType: true, payRate: true, permanentNight: true, allowances: true, maxWeeklyHours: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
-    prisma.site.findMany({ where: { companyId }, select: { id: true, name: true, active: true, billRate: true, allowances: true }, orderBy: { name: "asc" } }),
+    prisma.site.findMany({ where: { companyId }, select: { id: true, name: true, active: true, billRate: true, allowances: true, state: true }, orderBy: { name: "asc" } }),
     prisma.availability.findMany({ where: { companyId } }),
     prisma.leaveRequest.findMany({ where: { companyId, status: { in: ["APPROVED", "PENDING"] }, endDate: { gte: new Date(`${first}T00:00:00Z`) }, startDate: { lte: new Date(`${last}T00:00:00Z`) } } }),
     prisma.subcontractor.findMany({ where: { companyId, status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -50,7 +50,7 @@ export async function scheduleFor(companyId: string, rosterId: string) {
     const rate = g.payRate ? Number(g.payRate) : 0;
     if (!mine.length || !rate) continue;
     const lines = calculatePay(
-      mine.map((s) => ({ id: s.id, start: s.startAt, end: s.endAt, breakMins: s.breakMins, siteAllowances: siteBy.get(s.siteId)?.allowances ?? [] })),
+      mine.map((s) => ({ id: s.id, start: s.startAt, end: s.endAt, breakMins: s.breakMins, siteAllowances: siteBy.get(s.siteId)?.allowances ?? [], state: siteBy.get(s.siteId)?.state ?? homeState })),
       { employmentType: g.employmentType, baseRate: rate, permanentNight: g.permanentNight, allowances: g.allowances },
       rules, holidays, tz,
     );

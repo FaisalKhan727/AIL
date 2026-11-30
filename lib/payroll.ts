@@ -236,6 +236,15 @@ export const SUPERABLE: Record<Category, boolean> = {
   ADJUSTMENT: false,
 };
 
+export const AU_STATES = ["VIC", "NSW", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;
+export type AuState = (typeof AU_STATES)[number];
+
+/** Best guess at a company's home state from its timezone (Canberra shares Sydney's, so ACT needs setting). */
+export function stateFromTz(tz: string): AuState {
+  const m: Record<string, AuState> = { "Australia/Melbourne": "VIC", "Australia/Sydney": "NSW", "Australia/Brisbane": "QLD", "Australia/Adelaide": "SA", "Australia/Perth": "WA", "Australia/Hobart": "TAS", "Australia/Darwin": "NT", "Australia/Canberra": "ACT", "Australia/ACT": "ACT" };
+  return m[tz] ?? "VIC";
+}
+
 export interface TimesheetShift {
   id: string;
   start: Date; // actual (or rostered) start
@@ -247,6 +256,8 @@ export interface TimesheetShift {
   siteAllowances?: string[];
   /** Admin waived the short-break penalty (e.g. a swap the guard asked for). */
   shortBreakWaived?: boolean;
+  /** State of the location, so its state-only public holidays apply. */
+  state?: string | null;
 }
 
 export interface AllowanceClaim { code: string; qty: number }
@@ -319,7 +330,7 @@ function pieces(shift: TimesheetShift, rules: PayRules, holidays: Set<string>, t
     const date = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`;
     const dow = local.getDay();
     const lm = local.getHours() * 60 + local.getMinutes();
-    const base: Piece["base"] = holidays.has(date)
+    const base: Piece["base"] = holidays.has(date) || (shift.state ? holidays.has(`${date}@${shift.state}`) : false)
       ? "PUBLIC_HOLIDAY"
       : dow === 0
         ? "SUNDAY"

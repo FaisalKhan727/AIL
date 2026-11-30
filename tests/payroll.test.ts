@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromZonedTime } from "date-fns-tz";
 import {
+  stateFromTz,
   DEFAULT_RULES,
   calculatePay,
   hourlyRate,
@@ -334,5 +335,26 @@ describe("calculatePay — minimum engagement", () => {
   it("counts paid time after the unpaid break", () => {
     const l = calculatePay([shift("a", "2026-11-11T09:00", "2026-11-11T13:00", 30)], casual, DEFAULT_RULES, none, TZ);
     expect(byCat(l)).toEqual({ ORDINARY: 210, MIN_ENGAGEMENT: 30 });
+  });
+});
+
+describe("state public holidays", () => {
+  const rules = normaliseRules({});
+  const guard = { employmentType: "FULL_TIME" as const, baseRate: 30 };
+  // Melbourne Cup 2026 is Tue 3 Nov, a VIC-only holiday.
+  const shift = (state: string | null) => ({ id: "s", start: new Date("2026-11-02T22:00:00Z"), end: new Date("2026-11-03T06:00:00Z"), breakMins: 0, state });
+  const hol = new Set(["2026-11-03@VIC"]);
+  it("applies at a Victorian location", () => {
+    expect(calculatePay([shift("VIC")], guard, rules, hol, "Australia/Melbourne").some((l) => l.category === "PUBLIC_HOLIDAY")).toBe(true);
+  });
+  it("doesn't apply in another state", () => {
+    expect(calculatePay([shift("NSW")], guard, rules, hol, "Australia/Melbourne").some((l) => l.category === "PUBLIC_HOLIDAY")).toBe(false);
+  });
+  it("company-wide holidays apply everywhere", () => {
+    expect(calculatePay([shift("NSW")], guard, rules, new Set(["2026-11-03"]), "Australia/Melbourne").some((l) => l.category === "PUBLIC_HOLIDAY")).toBe(true);
+  });
+  it("home state from timezone", () => {
+    expect(stateFromTz("Australia/Brisbane")).toBe("QLD");
+    expect(stateFromTz("Australia/Sydney")).toBe("NSW");
   });
 });

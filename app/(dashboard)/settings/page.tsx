@@ -191,6 +191,14 @@ export default function SettingsPage() {
             </label>
             <div className="space-y-2 border-t pt-4">
               <div className="text-[13px] font-medium">Attendance</div>
+              <div className="space-y-1">
+                <Label htmlFor="home-state">Home state</Label>
+                <select id="home-state" className="h-9 w-full rounded-md border bg-background px-2 text-sm sm:w-64" value={form.home_state ?? ""} onChange={(e) => setForm((f) => ({ ...f, home_state: e.target.value }))}>
+                  <option value="" disabled>From timezone</option>
+                  {["VIC", "NSW", "QLD", "SA", "WA", "TAS", "ACT", "NT"].map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground">State public holidays for locations that don&apos;t have a state set. Owner only.</p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="geo-mode">Clock-in location check</Label>
