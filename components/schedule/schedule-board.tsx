@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ShiftFormDialog } from "@/components/rosters/shift-form-dialog";
+import { SuggestDialog } from "@/components/schedule/suggest-dialog";
 import { ErrorState, Skeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
@@ -74,6 +75,7 @@ export function ScheduleBoard({ rosterId }: { rosterId: string }) {
   const [panel, setPanel] = React.useState<string | null>(null);
   const [form, setForm] = React.useState<{ open: boolean; initial?: Parameters<typeof ShiftFormDialog>[0]["initial"] }>({ open: false });
   const [history, setHistory] = React.useState(false);
+  const [suggest, setSuggest] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
   const tz = data?.tz ?? "Australia/Melbourne";
@@ -243,6 +245,7 @@ export function ScheduleBoard({ rosterId }: { rosterId: string }) {
           <Button size="sm" variant="ghost" className="px-2" onClick={() => setHistory(true)} title="Change history" aria-label="Change history"><History /></Button>
           <Button size="sm" variant="ghost" className="px-2" onClick={exportXlsx} title="Download as Excel" aria-label="Download as Excel"><Download /></Button>
           <Button size="sm" variant="ghost" className="px-2" onClick={() => window.print()} title="Print or save as PDF" aria-label="Print"><Printer /></Button>
+          {data.totals.open > 0 && <Button size="sm" variant="outline" onClick={() => setSuggest(true)} title="Suggest who should work the open shifts">Suggest staff</Button>}
           <Button size="sm" variant="outline" onClick={() => setForm({ open: true, initial: { startAt: fromZonedTime(`${days[0]}T08:00:00`, tz), endAt: fromZonedTime(`${days[0]}T16:00:00`, tz) } })}><Plus /> Add shift</Button>
         </div>
       </div>
@@ -328,8 +331,9 @@ export function ScheduleBoard({ rosterId }: { rosterId: string }) {
         </div>
       )}
 
-      {selected && <ShiftPanel s={selected} data={data} tz={tz} rosterId={rosterId} onClose={() => setPanel(null)} onAssign={(g) => assign(selected, g)} onEdit={() => setForm({ open: true, initial: { id: selected.id, guardId: selected.guardId ?? undefined, siteId: selected.siteId, startAt: selected.start, endAt: selected.end, role: selected.role, notes: selected.notes, status: selected.status } })} onDelete={() => { run(deleteOp([selected])); setPanel(null); }} />}
+      {selected && <ShiftPanel s={selected} data={data} tz={tz} rosterId={rosterId} onClose={() => setPanel(null)} onReload={reload} onAssign={(g) => assign(selected, g)} onEdit={() => setForm({ open: true, initial: { id: selected.id, guardId: selected.guardId ?? undefined, siteId: selected.siteId, startAt: selected.start, endAt: selected.end, role: selected.role, notes: selected.notes, status: selected.status } })} onDelete={() => { run(deleteOp([selected])); setPanel(null); }} />}
       <HistoryDialog open={history} onClose={() => setHistory(false)} rosterId={rosterId} />
+      <SuggestDialog open={suggest} onClose={() => setSuggest(false)} rosterId={rosterId} tz={tz} onApplied={reload} />
       <ShiftFormDialog open={form.open} onOpenChange={(v) => setForm((f) => ({ ...f, open: v }))} rosterId={rosterId} initial={form.initial} onSaved={reload} onDeleted={reload} />
       {isFetching && <span className="sr-only" aria-live="polite">Updating</span>}
     </div>
@@ -546,7 +550,18 @@ function DayTimeline({ data, rows, day, group, siteBy, empBy, tz, rowH, sel, onC
 
 // ---------------------------------------------------------------------------- side panel, history, bits
 
-function ShiftPanel({ s, data, tz, rosterId, onClose, onAssign, onEdit, onDelete }: { s: S; data: Sched; tz: string; rosterId: string; onClose: () => void; onAssign: (g: string | null) => void; onEdit: () => void; onDelete: () => void }) {
+function ShiftPanel({ s, data, tz, rosterId, onClose, onReload, onAssign, onEdit, onDelete }: { s: S; data: Sched; tz: string; rosterId: string; onClose: () => void; onReload: () => void; onAssign: (g: string | null) => void; onEdit: () => void; onDelete: () => void }) {
+  const { toast } = useToast();
+  const cantMake = async () => {
+    const who = data.employees.find((e) => e.id === s.guardId)?.name ?? "They";
+    const reason = window.prompt(`${who} can't work this shift. Why? (e.g. called in sick)`);
+    if (!reason) return;
+    try {
+      const r = await api<{ offeredTo: string[] }>(`/api/shifts/${s.id}/cover`, { method: "POST", body: JSON.stringify({ action: "release", reason }) });
+      toast({ title: "Shift released for cover", description: r.offeredTo.length ? `Offered to ${r.offeredTo.join(", ")}.` : "Pick a replacement below or in Requests, Cover needed.", variant: "success" });
+      onReload();
+    } catch (e) { toast({ title: "That didn't work", description: e instanceof Error ? e.message : "", variant: "error" }); }
+  };
   const site = data.sites.find((x) => x.id === s.siteId);
   const { data: candidates } = useQuery<{ candidates?: { guardId: string; name: string; warnings: string[]; weekHours?: number }[] } | null>({
     queryKey: ["candidates", s.id], queryFn: () => api<{ candidates: { guardId: string; name: string; warnings: string[]; weekHours?: number }[] }>(`/api/shifts/${s.id}/candidates`).catch(() => null), staleTime: 30_000,
@@ -597,6 +612,7 @@ function ShiftPanel({ s, data, tz, rosterId, onClose, onAssign, onEdit, onDelete
         )}
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={onEdit} disabled={s.locked}>Edit details</Button>
+          {s.guardId && !s.locked && new Date(s.start) > new Date() && <Button size="sm" variant="outline" onClick={cantMake}>Can&apos;t make it</Button>}
           <Button size="sm" variant="outline" className="text-destructive" onClick={onDelete} disabled={s.locked}><Trash2 /> Delete</Button>
         </div>
         {s.locked && <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><Lock className="h-3.5 w-3.5" /> Worked, approved, paid or invoiced, so it can&apos;t be changed here.</p>}

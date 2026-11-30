@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { Pill, StatusPill, Tabs, auDate, useAct } from "@/components/ops/kit";
 import { api } from "@/lib/fetcher";
+import { useToast } from "@/components/ui/toast";
 import { fmtInTz } from "@/lib/date";
 import { LEAVE_LABEL } from "@/lib/scheduling/self-service";
 
@@ -31,7 +32,13 @@ interface Adjustment {
   shift: ShiftRef & { clockInAt: string | null; clockOutAt: string | null; clockInMethod: string | null; workedStart: string | null; workedEnd: string | null; breakMins: number };
 }
 interface Resp { claims: Claim[]; swaps: Swap[]; leave: Leave[]; adjustments: Adjustment[] }
-type TabKey = "claims" | "swaps" | "leave" | "adjustments";
+type TabKey = "claims" | "swaps" | "leave" | "adjustments" | "cover";
+interface Ranked { guardId: string; name: string; score: number; reasons: string[]; warnings: string[] }
+interface CoverShift {
+  id: string; rosterId: string; startAt: string; endAt: string; siteName: string; state: "DECLINED" | "OPEN";
+  from: string | null; reason: string | null; since: string | null; offers: { name: string; status: string }[]; ranked: Ranked[]; noneReason: string | null;
+}
+interface CoverResp { mode: "manual" | "offer"; offerCount: number; shifts: CoverShift[] }
 
 const when = (s: ShiftRef) => `${fmtInTz(s.startAt, "EEE d MMM")} · ${fmtInTz(s.startAt, "HH:mm")}–${fmtInTz(s.endAt, "HH:mm")}`;
 
@@ -65,9 +72,19 @@ function Row({ title, sub, children, actions }: { title: React.ReactNode; sub: R
 export default function RequestsPage() {
   const qc = useQueryClient();
   const act = useAct();
+  const { toast } = useToast();
   const { data, isLoading, isError, refetch } = useQuery<Resp>({ queryKey: ["requests"], queryFn: () => api(`/api/requests`), refetchInterval: 30_000 });
   const [tab, setTab] = React.useState<TabKey>("claims");
   const [busy, setBusy] = React.useState<string | null>(null);
+  const cover = useQuery<CoverResp>({ queryKey: ["cover"], queryFn: () => api(`/api/cover`), refetchInterval: 60_000 });
+  const coverAct = async (id: string, body: Record<string, unknown>, ok: string) => {
+    setBusy(`cover:${id}`);
+    let res: { offeredTo?: string[] } = {};
+    const done = await act(async () => { res = await api(`/api/shifts/${id}/cover`, { method: "POST", body: JSON.stringify(body) }); }, ok);
+    setBusy(null);
+    if (done && res.offeredTo?.length) toast({ title: `Offered to ${res.offeredTo.join(", ")}`, description: "The first to accept gets it.", variant: "success" });
+    qc.invalidateQueries({ queryKey: ["cover"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
+  };
   const [leaveDlg, setLeaveDlg] = React.useState<Leave | null>(null);
   const [openShifts, setOpenShifts] = React.useState(true);
 
@@ -95,7 +112,7 @@ export default function RequestsPage() {
     <>
       <PageHeader
         title="Requests"
-        description="Open-shift claims, shift swaps, leave and time corrections from the staff app. Each decision is texted to the people involved."
+        description="Open-shift claims, swaps, leave, time corrections and shifts that need cover. Each decision is texted to the people involved."
         actions={<Button variant="outline" asChild><Link href="/settings">Approval settings</Link></Button>}
       />
       <Tabs<TabKey>
@@ -106,6 +123,7 @@ export default function RequestsPage() {
           { key: "swaps", label: "Swaps", count: data ? pendingSwaps : undefined },
           { key: "leave", label: "Leave", count: data?.leave.length },
           { key: "adjustments", label: "Time corrections", count: data?.adjustments.length },
+          { key: "cover", label: "Cover needed", count: cover.data?.shifts.length },
         ]}
       />
 
@@ -185,6 +203,41 @@ export default function RequestsPage() {
               ))}
             </ul>
           ))}
+          {tab === "cover" && (!cover.data ? <Skeleton rows={3} /> : cover.data.shifts.length === 0 ? (
+            <EmptyState title="Nothing needs cover">
+              When someone declines a shift, or you release a shift because they can&apos;t make it (from the shift on the schedule), it shows here with the best replacements ranked.
+              {cover.data.mode === "offer" ? ` Declined shifts are offered to the best ${cover.data.offerCount} automatically.` : " Settings can offer declined shifts to the best replacements automatically."}
+            </EmptyState>
+          ) : (
+            <ul className="divide-y rounded-lg border bg-card">
+              {cover.data.shifts.map((c) => (
+                <Row
+                  key={c.id}
+                  title={<>{c.siteName} · {when({ id: c.id, startAt: c.startAt, endAt: c.endAt, site: { name: c.siteName } })} <Pill tone={c.state === "DECLINED" ? "red" : "amber"} className="ml-1.5 align-middle">{c.state === "DECLINED" ? "Declined" : "Open for cover"}</Pill></>}
+                  sub={<>{c.from ? `${c.from}: ` : ""}{c.reason ?? "No reason given"}{c.since ? ` · ${fmtInTz(c.since, "d MMM HH:mm")}` : ""}{c.offers.length ? ` · offered to ${c.offers.map((o) => o.name + (o.status === "CLAIMED" ? " (claimed)" : "")).join(", ")}` : ""}</>}
+                  actions={<>
+                    <Button size="sm" variant="outline" asChild><Link href={`/rosters/${c.rosterId}`}>Schedule</Link></Button>
+                    <Button size="sm" variant="outline" disabled={!c.ranked.length || busy === `cover:${c.id}`} onClick={() => coverAct(c.id, { action: "offer", count: cover.data!.offerCount }, "Offers sent")}>Offer to top {Math.min(cover.data.offerCount, c.ranked.length || cover.data.offerCount)}</Button>
+                  </>}
+                >
+                  {c.ranked.length === 0 ? <p className="text-xs text-destructive">{c.noneReason ?? "No one can cover it."}</p> : (
+                    <ol className="space-y-1.5">
+                      {c.ranked.map((r, i) => (
+                        <li key={r.guardId} className="flex flex-wrap items-center gap-2 text-[13px]">
+                          <span className="num w-4 text-muted-foreground">{i + 1}</span>
+                          <span className="font-medium">{r.name}</span>
+                          {i === 0 && <span className="text-xs text-muted-foreground">{r.reasons.join(" · ")}</span>}
+                          {r.warnings.length > 0 && <span className="text-xs text-warning">{r.warnings.join(" ")}</span>}
+                          <Button size="sm" variant={i === 0 ? "default" : "ghost"} className="ml-auto h-7" disabled={busy === `cover:${c.id}`} onClick={() => coverAct(c.id, { action: "assign", guardId: r.guardId }, `${r.name} is covering`)}><Check /> Assign</Button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </Row>
+              ))}
+            </ul>
+          ))}
+
           {tab === "adjustments" && (data.adjustments.length === 0 ? (
             <EmptyState title="No time corrections waiting">When someone forgets to clock in or out, or records the wrong time, they can ask for a correction in the staff app. The original clock record is kept either way.</EmptyState>
           ) : (

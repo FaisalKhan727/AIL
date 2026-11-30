@@ -17,40 +17,11 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
  */
 export async function checkShifts(companyId: string, shifts: PlacedShift[], opts: { independent?: boolean } = {}): Promise<Conflict[][]> {
   if (!shifts.length) return [];
-  const { rules, tz } = await getPaySettings(companyId);
-  const block = await prisma.setting.findUnique({ where: { companyId_key: { companyId, key: "compliance_block" } } });
   const guardIds = Array.from(new Set(shifts.map((s) => s.guardId).filter((g): g is string => Boolean(g))));
   const siteIds = Array.from(new Set(shifts.map((s) => s.siteId)));
   const from = new Date(Math.min(...shifts.map((s) => s.start.getTime())) - 8 * DAY);
   const to = new Date(Math.max(...shifts.map((s) => s.end.getTime())) + 8 * DAY);
-
-  const [guards, existing, licences, availability, leave, sites] = await Promise.all([
-    prisma.guard.findMany({ where: { companyId, id: { in: guardIds } }, select: { id: true, firstName: true, lastName: true, active: true, maxWeeklyHours: true } }),
-    prisma.shift.findMany({
-      where: { companyId, guardId: { in: guardIds }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { lt: to }, endAt: { gt: from } },
-      select: { id: true, guardId: true, startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true, breakMins: true, site: { select: { name: true } } },
-    }),
-    prisma.licence.findMany({ where: { companyId, guardId: { in: guardIds } }, select: { guardId: true, type: true, expiryDate: true, verification: true } }),
-    prisma.availability.findMany({ where: { companyId, guardId: { in: guardIds } } }),
-    prisma.leaveRequest.findMany({ where: { companyId, guardId: { in: guardIds }, status: { in: ["APPROVED", "PENDING"] }, endDate: { gte: new Date(ymd(from)) }, startDate: { lte: to } } }),
-    prisma.site.findMany({ where: { companyId, id: { in: siteIds } }, select: { id: true, name: true, requiredLicences: true } }),
-  ]);
-
-  const ctx = new Map<string, EmployeeContext>();
-  for (const g of guards) {
-    ctx.set(g.id, {
-      id: g.id,
-      name: `${g.firstName} ${g.lastName}`,
-      active: g.active,
-      maxWeeklyHours: g.maxWeeklyHours,
-      shifts: existing.filter((s) => s.guardId === g.id).map((s) => { const t = actualTimes(s); return { id: s.id, start: t.start, end: t.end, breakMins: s.breakMins, siteName: s.site.name }; }),
-      licences: licences.filter((l) => l.guardId === g.id),
-      availability: availability.filter((a) => a.guardId === g.id).map((a) => ({ kind: a.kind, dayOfWeek: a.dayOfWeek, date: a.date ? ymd(a.date) : null, startTime: a.startTime, endTime: a.endTime })),
-      leave: leave.filter((l) => l.guardId === g.id).map((l) => ({ status: l.status, type: l.type, startDate: ymd(l.startDate), endDate: ymd(l.endDate) })),
-    });
-  }
-  const siteBy = new Map(sites.map((s) => [s.id, s]));
-  const checkRules = { minBreakHours: rules.minBreakHours, weeklyOtHours: rules.weeklyOtHours, complianceBlock: block?.value === "true", tz };
+  const { ctx, siteBy, checkRules } = await loadCheckContext(companyId, guardIds, siteIds, from, to);
 
   // Shifts in the same batch also conflict with each other (e.g. a pasted
   // week), so each one sees the batch's other shifts for the same person.
@@ -83,4 +54,50 @@ export async function conflictGate(companyId: string, shifts: PlacedShift[], ove
     licenceOverridden,
     results,
   };
+}
+
+/**
+ * Everything the pure conflict checks need for these employees and sites
+ * around [from, to]: their other shifts, licences, availability and leave,
+ * the sites' licence requirements, and the company's rules.
+ */
+export async function loadCheckContext(companyId: string, guardIds: string[], siteIds: string[], from: Date, to: Date) {
+  const { rules, tz } = await getPaySettings(companyId);
+  const block = await prisma.setting.findUnique({ where: { companyId_key: { companyId, key: "compliance_block" } } });
+
+  const [guards, existing, licences, availability, leave, sites] = await Promise.all([
+    prisma.guard.findMany({ where: { companyId, id: { in: guardIds } }, select: { id: true, firstName: true, lastName: true, active: true, maxWeeklyHours: true } }),
+    prisma.shift.findMany({
+      where: { companyId, guardId: { in: guardIds }, status: { notIn: ["CANCELLED", "REJECTED"] }, startAt: { lt: to }, endAt: { gt: from } },
+      select: { id: true, guardId: true, startAt: true, endAt: true, workedStart: true, workedEnd: true, clockOutAt: true, breakMins: true, site: { select: { name: true } } },
+    }),
+    prisma.licence.findMany({ where: { companyId, guardId: { in: guardIds } }, select: { guardId: true, type: true, expiryDate: true, verification: true } }),
+    prisma.availability.findMany({ where: { companyId, guardId: { in: guardIds } } }),
+    prisma.leaveRequest.findMany({ where: { companyId, guardId: { in: guardIds }, status: { in: ["APPROVED", "PENDING"] }, endDate: { gte: new Date(ymd(from)) }, startDate: { lte: to } } }),
+    prisma.site.findMany({ where: { companyId, id: { in: siteIds } }, select: { id: true, name: true, requiredLicences: true } }),
+  ]);
+
+  // Grouped once, so this stays linear for large workforces.
+  const group = <T extends { guardId: string | null }>(rows: T[]) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) if (r.guardId) { const l = m.get(r.guardId); if (l) l.push(r); else m.set(r.guardId, [r]); }
+    return m;
+  };
+  const shiftsBy = group(existing), licencesBy = group(licences), availBy = group(availability), leaveBy = group(leave);
+  const ctx = new Map<string, EmployeeContext>();
+  for (const g of guards) {
+    ctx.set(g.id, {
+      id: g.id,
+      name: `${g.firstName} ${g.lastName}`,
+      active: g.active,
+      maxWeeklyHours: g.maxWeeklyHours,
+      shifts: (shiftsBy.get(g.id) ?? []).map((s) => { const t = actualTimes(s); return { id: s.id, start: t.start, end: t.end, breakMins: s.breakMins, siteName: s.site.name }; }),
+      licences: licencesBy.get(g.id) ?? [],
+      availability: (availBy.get(g.id) ?? []).map((a) => ({ kind: a.kind, dayOfWeek: a.dayOfWeek, date: a.date ? ymd(a.date) : null, startTime: a.startTime, endTime: a.endTime })),
+      leave: (leaveBy.get(g.id) ?? []).map((l) => ({ status: l.status, type: l.type, startDate: ymd(l.startDate), endDate: ymd(l.endDate) })),
+    });
+  }
+  const siteBy = new Map(sites.map((s) => [s.id, s]));
+  const checkRules = { minBreakHours: rules.minBreakHours, weeklyOtHours: rules.weeklyOtHours, complianceBlock: block?.value === "true", tz };
+  return { ctx, siteBy, checkRules };
 }

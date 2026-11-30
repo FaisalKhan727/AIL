@@ -162,6 +162,11 @@ model Roster {
 }
 
 model Shift {
+  // Replacement: set when the shift was released because the rostered person
+  // can't work it (declined or called in); the shift is then open for cover.
+  coverRequestedAt  DateTime?
+  coverReason       String?
+  replacedGuardId   String?
   id                String    @id @default(cuid())
   rosterId          String
   guardId           String?
@@ -236,6 +241,7 @@ model Shift {
   @@index([startAt])
   @@index([payRunId])
   @@index([subcontractorId, startAt])
+  @@index([companyId, coverRequestedAt])
   @@index([companyId, startAt])
   @@index([guardId, startAt])
   @@index([invoiceId])

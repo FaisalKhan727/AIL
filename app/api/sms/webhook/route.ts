@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { onShiftDeclined } from "@/lib/server/replacement";
 import { prisma } from "@/lib/prisma";
 import { getSmsAdapter } from "@/lib/sms";
 import { parseInboundReply, type ParserShift } from "@/lib/sms/parser";
@@ -126,6 +127,7 @@ export async function POST(req: Request) {
         where: { id: d.shiftId },
         data: { status: "REJECTED", rejectedAt: now, confirmedAt: null },
       });
+      await onShiftDeclined(guard.companyId, d.shiftId, "Replied NO by text");
     }
   }
 

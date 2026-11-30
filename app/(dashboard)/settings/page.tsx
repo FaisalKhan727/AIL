@@ -190,7 +190,7 @@ export default function SettingsPage() {
               </span>
             </label>
             <div className="space-y-2 border-t pt-4">
-              <div className="text-[13px] font-medium">Attendance</div>
+              <div className="text-[13px] font-medium">Attendance and cover</div>
               <div className="space-y-1">
                 <Label htmlFor="home-state">Home state</Label>
                 <select id="home-state" className="h-9 w-full rounded-md border bg-background px-2 text-sm sm:w-64" value={form.home_state ?? ""} onChange={(e) => setForm((f) => ({ ...f, home_state: e.target.value }))}>
@@ -212,6 +212,19 @@ export default function SettingsPage() {
                 <div className="space-y-1">
                   <Label htmlFor="late-grace">Late after (minutes past start)</Label>
                   <Input id="late-grace" type="number" min="0" max="120" value={form.late_grace_mins ?? "10"} onChange={(e) => setForm((f) => ({ ...f, late_grace_mins: e.target.value }))} />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="cover-mode">When someone declines a shift</Label>
+                  <select id="cover-mode" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.cover_mode ?? "manual"} onChange={(e) => setForm((f) => ({ ...f, cover_mode: e.target.value }))}>
+                    <option value="manual">List it in Requests with the best replacements</option>
+                    <option value="offer">Also offer it to the best replacements by text</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="cover-count">Offer to how many people</Label>
+                  <Input id="cover-count" type="number" min="1" max="10" value={form.cover_offer_count ?? "3"} onChange={(e) => setForm((f) => ({ ...f, cover_offer_count: e.target.value }))} />
                 </div>
               </div>
               <div className="space-y-1">

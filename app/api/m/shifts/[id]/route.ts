@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { onShiftDeclined } from "@/lib/server/replacement";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { jsonError, requireGuard } from "@/lib/api";
@@ -40,6 +41,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
           ? { status: "CONFIRMED", confirmedAt: now, rejectedAt: null, rejectionReason: null }
           : { status: "REJECTED", rejectedAt: now, confirmedAt: null, rejectionReason: reason || "Declined in app" },
     });
+    if (action === "decline") await onShiftDeclined(auth.companyId, shift.id, reason || null);
   } else {
     const r = await performAttendance({
       companyId: auth.companyId, guardId: auth.guardId, shiftId: shift.id,
