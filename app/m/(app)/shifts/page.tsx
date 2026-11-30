@@ -101,7 +101,7 @@ export default function GuardShifts() {
                   {s.pendingOps?.length ? <div className="mt-1 text-warning">Saved on this phone, will send when you&apos;re back online</div> : null}
                 </div>
               )}
-              {tab === "past" && <FixTimes shift={s} />}
+              {(tab === "past" || s.canRequestAdjustment) && <FixTimes shift={s} />}
 
               {s.canRespond && declining !== s.id && (
                 <div className="mt-3 grid grid-cols-2 gap-2">

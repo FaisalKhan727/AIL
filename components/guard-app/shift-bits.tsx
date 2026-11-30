@@ -77,7 +77,7 @@ export function getPosition(): Promise<Fix | null> {
     navigator.geolocation.getCurrentPosition(
       (pos) => { clearTimeout(timer); resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null }); },
       () => { clearTimeout(timer); resolve(null); },
-      { enableHighAccuracy: true, timeout: 6500, maximumAge: 30_000 },
+      { enableHighAccuracy: true, timeout: 6500, maximumAge: 0 },
     );
   });
 }

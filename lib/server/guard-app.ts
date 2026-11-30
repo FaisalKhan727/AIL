@@ -51,7 +51,8 @@ export function serialiseGuardShift(s: ShiftRow, now: Date = new Date()) {
     adjustment: latest,
     canRequestAdjustment:
       s.startAt < now &&
-      !onShift &&
+      // Still clocked in long after the end (forgot to clock out) counts too.
+      (!onShift || !can("clock-out")) &&
       ["CONFIRMED", "WORKED", "NO_SHOW"].includes(s.status) &&
       !s.payRunId &&
       now.getTime() - s.startAt.getTime() <= ADJUSTMENT_WINDOW_MS &&
