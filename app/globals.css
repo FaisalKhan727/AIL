@@ -280,6 +280,8 @@ button, [role="button"] { touch-action: manipulation; }
 .print-sheet .eyebrow { color: #555; }
 @media print {
   body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .schedule-grid { max-height: none !important; overflow: visible !important; border: 0 !important; }
   .no-print, aside, header, nav[aria-label="Primary"] { display: none !important; }
   main { padding: 0 !important; margin: 0 !important; }
   .print-sheet { box-shadow: none !important; margin: 0 !important; max-width: none !important; }

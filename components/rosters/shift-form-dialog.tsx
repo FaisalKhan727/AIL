@@ -194,7 +194,7 @@ export function ShiftFormDialog({ open, onOpenChange, rosterId, initial, onSaved
     try {
       const basePayload = {
         rosterId,
-        guardId: values.guardId,
+        guardId: values.guardId || null,
         siteId: values.siteId,
         startAt: localInputToUtc(values.startAt).toISOString(),
         endAt: localInputToUtc(values.endAt).toISOString(),
@@ -248,7 +248,7 @@ export function ShiftFormDialog({ open, onOpenChange, rosterId, initial, onSaved
 
       const payload = {
         rosterId,
-        guardId: v.guardId,
+        guardId: v.guardId || null,
         siteId: v.siteId,
         startAt: newStart.toISOString(),
         endAt: newEnd.toISOString(),
@@ -300,9 +300,9 @@ export function ShiftFormDialog({ open, onOpenChange, rosterId, initial, onSaved
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div className="space-y-1">
-            <Label>Guard</Label>
-            <Select {...register("guardId", { required: true })}>
-              <option value="">Select guard…</option>
+            <Label>Employee</Label>
+            <Select {...register("guardId")}>
+              <option value="">Open shift (no one assigned yet)</option>
               {guards.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.firstName} {g.lastName}{!g.active ? " (inactive)" : ""}
