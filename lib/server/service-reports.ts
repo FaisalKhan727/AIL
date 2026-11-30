@@ -14,6 +14,7 @@ import { localDate } from "@/lib/profitability";
 import { periodBounds } from "@/lib/server/payroll";
 import { companyTz } from "@/lib/server/inspections";
 import { newPublicToken } from "@/lib/server/documents";
+import { fieldOpsReport } from "@/lib/server/field-ops/report";
 import {
   DEFAULT_GRACE_MINS, alarmSummary, countBy, guardingSummary, patrolSummary, responseMins, summarise,
 } from "@/lib/service-reports";
@@ -69,6 +70,8 @@ export async function buildServiceReport(companyId: string, clientId: string, fr
     }),
   ]);
 
+  // Optional: occurrence book and attached forms (null when neither applies).
+  const fieldOps = await fieldOpsReport(companyId, siteIds, b, tz, (id) => siteName.get(id) ?? "");
   const guarding = guardingSummary(shifts, sites, { graceMins: grace, now, tz, from, to });
   const alarmStats = alarmSummary(alarms, client.slaAlarmMins);
   const patrolJobs = jobs.map((j) => ({ id: j.id, status: j.status, stopCount: j.stopCount, scanned: j.scans.filter((s) => s.status === "SCANNED").length }));
@@ -116,6 +119,7 @@ export async function buildServiceReport(companyId: string, clientId: string, fr
         score: x.score, result: x.result, criticalFailed: x.criticalFailed, openActions: x.actions.filter((a) => a.status === "OPEN").length,
       })),
     },
+    ...(fieldOps ? { fieldOps } : {}),
   };
 }
 

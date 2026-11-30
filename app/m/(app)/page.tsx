@@ -74,6 +74,8 @@ export default function GuardHome() {
   const open = useQuery<{ shifts: { id: string }[] }>({ queryKey: ["m-open-shifts"], queryFn: () => api(`/api/m/open-shifts`), refetchInterval: 60_000 });
   const swaps = useQuery<{ incoming: { id: string }[] }>({ queryKey: ["m-swaps"], queryFn: () => api(`/api/m/swaps`), refetchInterval: 60_000 });
   const work = useQuery<{ dispatches: { id: string; type: string; site: { name: string } }[] }>({ queryKey: ["m-work"], queryFn: () => api(`/api/m/work`), refetchInterval: 15_000 });
+  // Field operations: post orders to acknowledge before clocking in at a site.
+  const postOrders = useQuery<{ pendingSiteIds: string[] }>({ queryKey: ["m-post-orders", "pending"], queryFn: () => api(`/api/m/post-orders`), refetchInterval: 120_000 });
 
   async function clock(shift: GuardShift, action: AttendanceOp) {
     if (action === "clock-out" && !confirm("Clock out and end this shift?")) return;
@@ -96,6 +98,7 @@ export default function GuardHome() {
       qc.invalidateQueries({ queryKey: ["m-shifts"] });
     } catch (e) {
       toast({ title: "Couldn't do that", description: e instanceof Error ? e.message : "", variant: "error" });
+      if (action === "clock-in") qc.invalidateQueries({ queryKey: ["m-post-orders"] });
     } finally {
       setBusy(null);
     }
@@ -197,6 +200,10 @@ export default function GuardHome() {
           {next.notes && <p className="mt-3 rounded-md bg-muted/50 p-2.5 text-sm">{next.notes}</p>}
           {next.status === "PENDING" ? (
             <Button asChild className="mt-4 h-12 w-full text-base"><Link href="/m/shifts">Confirm this shift</Link></Button>
+          ) : postOrders.data?.pendingSiteIds.includes(next.site.id) ? (
+            <Button asChild className="mt-4 h-12 w-full text-base" data-testid="read-post-orders">
+              <Link href={`/m/post-orders?site=${next.site.id}`}>Read post orders to clock in</Link>
+            </Button>
           ) : (
             <>
               <Button className="mt-4 h-12 w-full text-base" disabled={busy !== null || !next.canClockIn} onClick={() => clock(next, "clock-in")}>

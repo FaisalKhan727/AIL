@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { KeyRound, ScrollText } from "lucide-react";
+import { BookOpenText, DoorOpen, FileCheck2, FormInput, HeartPulse } from "lucide-react";
 
 export type BadgeKey = "compliance" | "alarms" | "incidents" | "patrols" | "timesheets" | "requests" | "messages";
 
@@ -66,12 +67,17 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/sites", label: "Locations", icon: Building2, key: "n", keywords: "sites" },
       { href: "/compliance", label: "Compliance", icon: BadgeCheck, badge: "compliance", key: "k", keywords: "licences licenses" },
       { href: "/training", label: "Training", icon: GraduationCap, keywords: "courses quiz induction" },
+      { href: "/post-orders", label: "Post orders", icon: FileCheck2, keywords: "site instructions acknowledge sop" },
+      { href: "/forms", label: "Forms", icon: FormInput, keywords: "custom forms checklist signature submissions" },
     ],
   },
   {
     section: "Security",
     items: [
       { href: "/alarms", label: "Alarm response", icon: Siren, badge: "alarms", key: "a", keywords: "dispatch", module: "security" },
+      { href: "/safety", label: "Lone worker safety", icon: HeartPulse, keywords: "welfare check panic duress sos", module: "security" },
+      { href: "/occurrence-book", label: "Occurrence book", icon: BookOpenText, keywords: "daily activity report dar log handover", module: "security" },
+      { href: "/visitors", label: "Visitors and keys", icon: DoorOpen, keywords: "visitor register roll call keys access cards radios assets", module: "security" },
       { href: "/incidents", label: "Incidents", icon: FileWarning, badge: "incidents", key: "i", keywords: "reports occurrence" },
       { href: "/patrols", label: "Patrols", icon: Route, badge: "patrols", keywords: "mobile patrol checkpoints", module: "security" },
       { href: "/inspections", label: "Inspections", icon: ClipboardList, keywords: "supervisor site audit checklist" },

@@ -173,6 +173,37 @@ export function ServiceReportView({ report: r, template, profile, logo, issued }
           )}
         </Section>
 
+        {/* Field operations (optional; older issued reports don't have it). */}
+        {r.fieldOps?.activity && (
+          <Section heading="Activity log" accent={accent} testId="sec-activity">
+            {r.fieldOps.activity.total === 0 ? <p className="text-neutral-600">No occurrence book entries.</p> : (
+              <>
+                <p className="mb-2"><span className="num font-semibold" data-testid="fig-activity">{r.fieldOps.activity.total}</span> entries: {r.fieldOps.activity.byCategory.map((c) => `${c.count} ${c.label.toLowerCase()}`).join(", ")}.{r.fieldOps.activity.truncated ? " The latest 300 are listed." : ""}</p>
+                <table className="w-full border-collapse">
+                  <thead><tr><th className={th}>Date</th><th className={th}>Time</th><th className={th}>Location</th><th className={th}>Type</th><th className={th}>Entry</th><th className={th}>By</th></tr></thead>
+                  <tbody>
+                    {r.fieldOps.activity.rows.map((x) => (
+                      <tr key={x.id}><td className={`${td} num`}>{dmy(x.date)}</td><td className={`${td} num`}>{x.time}</td><td className={td}>{x.siteName}</td><td className={td}>{x.category}</td><td className={`${td} whitespace-pre-line`}>{x.text}</td><td className={td}>{x.author}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </Section>
+        )}
+        {r.fieldOps && r.fieldOps.forms.length > 0 && (
+          <Section heading="Checks and forms" accent={accent} testId="sec-forms">
+            <table className="w-full border-collapse">
+              <thead><tr><th className={th}>Date</th><th className={th}>Form</th><th className={th}>Location</th><th className={th}>Summary</th><th className={th}>By</th></tr></thead>
+              <tbody>
+                {r.fieldOps.forms.map((x) => (
+                  <tr key={x.id}><td className={`${td} num`}>{dmy(x.date)} {x.time}</td><td className={td}>{x.form}</td><td className={td}>{x.siteName}</td><td className={td}>{x.summary}</td><td className={td}>{x.by}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </Section>
+        )}
+
         <footer className="mt-8 border-t pt-2 text-[10.5px] text-neutral-500">
           On-time means clocked in no more than {r.graceMins} minutes after the rostered start; shifts whose times were entered by the office are not counted. Delivered hours are clock-in to clock-out, or the corrected worked times. Alarm response is trigger to a guard on scene.
         </footer>

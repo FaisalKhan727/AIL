@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, ClipboardCheck, FilePlus2, MapPin } from "lucide-react";
+import { Building2, ChevronRight, ClipboardCheck, FilePlus2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { fmtTime } from "@/lib/date";
@@ -82,6 +82,12 @@ export default function GuardWork() {
           <Link href="/m/inspections"><ClipboardCheck className="h-4 w-4" /> Site inspections</Link>
         </Button>
       )}
+
+      <Link href="/m/site" className="flex min-h-[56px] items-center gap-3 rounded-lg border bg-card p-3.5" data-testid="site-hub-link">
+        <Building2 className="h-5 w-5 shrink-0 text-cyan" />
+        <span className="flex-1"><span className="block font-medium">Site</span><span className="block text-xs text-muted-foreground">Post orders, occurrence book, visitors, keys and forms</span></span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </Link>
 
       <Button asChild variant="outline" className="h-12 w-full text-base">
         <Link href="/m/work/incident"><FilePlus2 className="h-4 w-4" /> Report an incident</Link>

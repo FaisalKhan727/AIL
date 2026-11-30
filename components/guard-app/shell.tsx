@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { OfflineBanner, OfflineSync } from "@/components/guard-app/offline";
 import { UnreadBadge } from "@/components/messaging/tab-badge";
 import { InspectionSync } from "@/components/guard-app/inspection-sync";
+import { FieldOpsSync, PanicButton, WelfareBanner } from "@/components/field-ops/guard-safety";
 
 const TABS = [
   { href: "/m", label: "Today", icon: Home },
@@ -27,11 +28,14 @@ export function GuardShell({ children }: { children: React.ReactNode }) {
           <VigiloMark className="h-5 w-5" />
           <VigiloWordmark className="text-[15px]" />
           <span className="eyebrow ml-1 rounded border px-1.5 py-0.5">Guard</span>
+          <PanicButton />
         </div>
+        <WelfareBanner />
         <OfflineBanner />
       </header>
       <OfflineSync />
       <InspectionSync />
+      <FieldOpsSync />
       <main className="px-4 pb-tabbar pt-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t bg-card pb-safe sm:border-x" aria-label="Primary">
         <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>

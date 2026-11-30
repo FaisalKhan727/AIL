@@ -63,7 +63,7 @@ export async function POST(req: Request) {
   }
 
   const r = await performAttendance({ companyId: auth.companyId, guardId: auth.guardId, shiftId, op, at: now, method: "QR" });
-  if (!r.ok) return jsonError(r.message, r.status);
+  if (!r.ok) return jsonError(r.message, r.status, r.details);
   const fresh = await prisma.shift.findUniqueOrThrow({ where: { id: shiftId }, include: guardShiftInclude });
   return NextResponse.json({ action: op, site: site.name, shift: serialiseGuardShift(fresh, now) });
 }
