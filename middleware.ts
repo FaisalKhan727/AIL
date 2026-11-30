@@ -16,8 +16,15 @@ function isKiosk(pathname: string): boolean {
   return pathname.startsWith("/kiosk/") || pathname.startsWith("/api/kiosk/");
 }
 
+// A client's view of a quote (/q) or an issued invoice (/i). The random token
+// in the URL is the credential and opens only that one document.
+function isClientDocument(pathname: string): boolean {
+  return pathname.startsWith("/q/") || pathname.startsWith("/api/q/") || pathname.startsWith("/i/");
+}
+
 export default function middleware(req: NextRequest, event: NextFetchEvent) {
-  if (isGuardApp(req.nextUrl.pathname) || isKiosk(req.nextUrl.pathname)) return NextResponse.next();
+  const path = req.nextUrl.pathname;
+  if (isGuardApp(path) || isKiosk(path) || isClientDocument(path)) return NextResponse.next();
   return adminAuth(req as NextRequestWithAuth, event);
 }
 

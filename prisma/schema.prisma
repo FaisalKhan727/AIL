@@ -112,6 +112,12 @@ model Site {
   clientId         String?
   client           Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
   billRate         Decimal? // $ per guard-hour charged to the client, ex GST
+  // Optional penalty bill rates ($/guard-hour, ex GST). Unset falls back to
+  // the next applicable rate and finally billRate (see lib/billing.ts).
+  billRateSat      Decimal?
+  billRateSun      Decimal?
+  billRatePh       Decimal?
+  billRateNight    Decimal?
 
   @@index([companyId])
 }
@@ -375,10 +381,15 @@ model Client {
   active            Boolean   @default(true)
   createdAt         DateTime  @default(now())
   externalContactId String? // contact id in the connected accounting system
+  address           String? // postal / billing address shown on tax invoices
+  // How static guarding hours appear on invoices: one line per shift, or
+  // summarised per site, rate type and week.
+  invoiceDetail     String    @default("PER_SHIFT") // PER_SHIFT | WEEKLY_SUMMARY
 
   sites    Site[]
   runs     PatrolRun[]
   invoices Invoice[]
+  quotes   Quote[]
 
   @@index([companyId])
 }
@@ -626,23 +637,38 @@ model Invoice {
   externalId       String? // id in the connected accounting system
   externalProvider String?
   syncedAt         DateTime?
+  // Numbering prefix at the time it was created (INV-1001), so changing the
+  // template later doesn't relabel issued invoices.
+  prefix           String    @default("INV")
+  // Unguessable token for the client's view link (/i/<token>).
+  publicToken      String?   @unique
 
   client   Client        @relation(fields: [clientId], references: [id])
   lines    InvoiceLine[]
   payments Payment[]
+  emails   EmailLog[]
 
   @@unique([companyId, number])
   @@index([companyId])
 }
 
 model InvoiceLine {
-  id          String  @id @default(cuid())
+  id          String    @id @default(cuid())
   invoiceId   String
   description String
-  quantity    Decimal @default(1)
+  quantity    Decimal   @default(1)
   unitPrice   Decimal
   jobId       String? // patrol job this line bills, if any
   shiftId     String? // guard shift this line bills, if any
+  // Static guarding detail for the template's optional columns. A weekly
+  // summary line has serviceDate = the Monday of the week and no guard.
+  serviceDate DateTime?
+  siteName    String?
+  guardName   String?
+  startTime   String? // HH:mm local
+  endTime     String?
+  rateType    String? // ORDINARY | NIGHT | SATURDAY | SUNDAY | PUBLIC_HOLIDAY
+  position    Int       @default(0)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
@@ -1109,4 +1135,88 @@ model PayRuleSet {
   approvedAt    DateTime?
 
   @@index([companyId, effectiveFrom])
+}
+
+// A quotation sent to an existing client or a prospect. The client opens it
+// at /q/<token> and accepts (typed name, time and IP recorded) or declines.
+model Quote {
+  id              String    @id @default(cuid())
+  companyId       String
+  number          Int
+  prefix          String    @default("Q")
+  clientId        String?
+  prospectName    String? // a new client: company name
+  prospectEmail   String?
+  prospectContact String?
+  prospectAbn     String?
+  prospectAddress String?
+  siteName        String?
+  description     String?
+  validUntil      DateTime // date-only; the quote expires after this day
+  status          String    @default("DRAFT") // DRAFT | SENT | ACCEPTED | DECLINED | EXPIRED (EXPIRED is derived)
+  gstRate         Decimal   @default(10)
+  weeklyHours     Decimal? // estimated guard-hours a week, for the weekly estimate
+  notes           String?
+  terms           String?
+  publicToken     String    @unique
+  sentAt          DateTime?
+  viewedAt        DateTime?
+  acceptedAt      DateTime?
+  acceptedName    String?
+  acceptedIp      String?
+  declinedAt      DateTime?
+  declineReason   String?
+  convertedAt     DateTime?
+  convertedSiteId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  client Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  lines  QuoteLine[]
+  emails EmailLog[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+}
+
+model QuoteLine {
+  id          String  @id @default(cuid())
+  quoteId     String
+  description String
+  quantity    Decimal @default(1)
+  unit        String  @default("hour") // hour | shift | week | month | each
+  rate        Decimal
+  // Which site bill rate this line sets when the quote is converted.
+  rateType    String? // ORDINARY | NIGHT | SATURDAY | SUNDAY | PUBLIC_HOLIDAY
+  position    Int     @default(0)
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+}
+
+// Every email the app tries to send. With no email provider configured the
+// message and its link are kept here with status NOT_CONFIGURED, the way the
+// SMS log keeps mock sends.
+model EmailLog {
+  id         String   @id @default(cuid())
+  companyId  String
+  toEmail    String
+  subject    String
+  body       String
+  link       String?
+  status     String // SENT | FAILED | NOT_CONFIGURED
+  provider   String?
+  providerId String?
+  error      String?
+  invoiceId  String?
+  quoteId    String?
+  createdAt  DateTime @default(now())
+
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  quote   Quote?   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([invoiceId])
+  @@index([quoteId])
 }

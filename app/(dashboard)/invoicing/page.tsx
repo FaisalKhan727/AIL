@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, Send, Trash2 } from "lucide-react";
+import { CalendarRange, Download, LayoutTemplate, Plus, Send, Tags, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,16 +10,18 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/fetcher";
-import { invoiceTotals, money, refLabel } from "@/lib/ops";
+import { invoiceTotals, money } from "@/lib/ops";
+import { RATE_LABEL, type RateType } from "@/lib/billing";
+import { BulkDialog } from "@/components/invoicing/bulk-dialog";
 import { DataTable, Pill, Stat, StatusPill, auDate, useAct, type Col } from "@/components/ops/kit";
 
 interface Invoice {
-  id: string; number: number; client: { name: string }; periodStart: string; periodEnd: string; status: string; displayStatus: string;
+  id: string; number: number; label: string; client: { name: string }; periodStart: string; periodEnd: string; status: string; displayStatus: string;
   issuedAt: string | null; dueAt: string | null; total: number; lines: unknown[]; balance: number; amountPaid: number; externalId: string | null;
 }
 interface Billable { id: string; date: string; code: string; name: string; status: string; scanned: number; stopCount: number; rate: number; amount: number }
-interface BillableShift { id: string; date: string; startTime: string; endTime: string; siteName: string; guardName: string; role: string | null; hours: number; rate: number; amount: number }
-interface BillableResp { jobs: Billable[]; shifts: BillableShift[]; unratedSites: string[] }
+interface BillableShift { id: string; date: string; startTime: string; endTime: string; siteName: string; guardName: string; role: string | null; hours: number; amount: number; parts: { rateType: RateType; hours: number; rate: number; amount: number }[] }
+interface BillableResp { jobs: Billable[]; shifts: BillableShift[]; unratedSites: string[]; detail: string }
 interface Extra { description: string; quantity: string; unitPrice: string }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -30,6 +32,7 @@ export default function InvoicingPage() {
   const { data: invoices = [], isLoading } = useQuery<Invoice[]>({ queryKey: ["invoices"], queryFn: () => api(`/api/invoices`) });
   const { data: integ } = useQuery<{ xero: { connected: boolean } }>({ queryKey: ["integrations"], queryFn: () => api(`/api/integrations`) });
   const [open, setOpen] = React.useState(false);
+  const [bulk, setBulk] = React.useState(false);
   const [sel, setSel] = React.useState<Set<string>>(new Set());
   const exportable = invoices.filter((i) => i.status === "SENT" || i.status === "PAID");
   const chosen = exportable.filter((i) => sel.has(i.id));
@@ -46,10 +49,10 @@ export default function InvoicingPage() {
   const month = iso(new Date()).slice(0, 7);
   const cols: Col<Invoice>[] = [
     { h: "", c: (i) => (i.status === "SENT" || i.status === "PAID") && (
-      <input type="checkbox" aria-label={`Select ${refLabel("INV", i.number)}`} checked={sel.has(i.id)} onClick={(e) => e.stopPropagation()}
+      <input type="checkbox" aria-label={`Select ${i.label}`} checked={sel.has(i.id)} onClick={(e) => e.stopPropagation()}
         onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(i.id); else n.delete(i.id); return n; })} />
     ) },
-    { h: "Invoice", c: (i) => <><Link href={`/invoicing/${i.id}`} className="font-mono font-medium hover:underline">{refLabel("INV", i.number)}</Link>{i.externalId && <Pill tone="blue" className="ml-2">Xero</Pill>}</> },
+    { h: "Invoice", c: (i) => <><Link href={`/invoicing/${i.id}`} className="font-mono font-medium hover:underline">{i.label}</Link>{i.externalId && <Pill tone="blue" className="ml-2">Xero</Pill>}</> },
     { h: "Client", c: (i) => i.client.name },
     { h: "Period", c: (i) => <span className="num whitespace-nowrap text-xs">{auDate(i.periodStart)} → {auDate(i.periodEnd)}</span> },
     { h: "Issued", c: (i) => <span className="num text-xs">{auDate(i.issuedAt)}</span> },
@@ -62,9 +65,14 @@ export default function InvoicingPage() {
 
   return (
     <>
-      <PageHeader title="Invoicing" description="Bill clients for approved guard hours and completed patrol runs, record payments, and send invoices to your accounting software." actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> New invoice</Button>} />
+      <PageHeader title="Invoicing" description="Bill clients for approved guard hours and completed patrol runs, record payments, and send invoices to your accounting software." actions={<>
+        <Button asChild variant="outline"><Link href="/invoicing/rates"><Tags className="h-4 w-4" /> Bill rates</Link></Button>
+        <Button asChild variant="outline"><Link href="/invoicing/template"><LayoutTemplate className="h-4 w-4" /> Template</Link></Button>
+        <Button variant="outline" onClick={() => setBulk(true)}><CalendarRange className="h-4 w-4" /> Generate for a period</Button>
+        <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> New invoice</Button>
+      </>} />
       <p className="mb-4 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
-        Hourly lines come from approved timesheets at the site&apos;s bill rate. Patrol lines are completed runs × the run rate, pro-rata for partial runs. Each timesheet and run can only be billed once.
+        Static guarding lines come from approved timesheets at each location&apos;s bill rates, with Saturday, Sunday, public holiday and night rates where you&apos;ve set them. Patrol lines are completed runs × the run rate, pro-rata for partial runs. Each timesheet and run can only be billed once; voiding an invoice releases them.
       </p>
       <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
         <Stat label="Invoiced this month" value={money(sum((i) => i.status !== "DRAFT" && i.status !== "VOID" && (i.issuedAt ?? "").startsWith(month)))} />
@@ -84,6 +92,7 @@ export default function InvoicingPage() {
         ))}
       </div>
       {<DataTable loading={isLoading} cols={cols} rows={invoices} empty="No invoices yet." />}
+      <BulkDialog open={bulk} onOpenChange={setBulk} onDone={() => qc.invalidateQueries({ queryKey: ["invoices"] })} />
       <Builder open={open} onOpenChange={setOpen} onDone={() => { qc.invalidateQueries({ queryKey: ["invoices"] }); qc.invalidateQueries({ queryKey: ["patrol-jobs"] }); }} />
     </>
   );
@@ -98,12 +107,13 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
   const [skip, setSkip] = React.useState<Set<string>>(new Set());
   const [extras, setExtras] = React.useState<Extra[]>([]);
   const [notes, setNotes] = React.useState("");
+  const [detail, setDetail] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
     const now = new Date();
-    setClientId(""); setSkip(new Set()); setExtras([]); setNotes(""); setSaving(false);
+    setClientId(""); setSkip(new Set()); setExtras([]); setNotes(""); setDetail(""); setSaving(false);
     setFrom(iso(new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)))); setTo(iso(now));
   }, [open]);
 
@@ -120,7 +130,7 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
   const chosenShifts = shifts.filter((s) => !skipShift.has(s.id));
   const validExtras = extras.filter((e) => e.description.trim() && Number(e.quantity) > 0 && e.unitPrice !== "" && Number.isFinite(Number(e.unitPrice)));
   const totals = invoiceTotals(
-    [...chosen.map((j) => ({ quantity: 1, unitPrice: j.amount })), ...chosenShifts.map((s) => ({ quantity: s.hours, unitPrice: s.rate })), ...validExtras.map((e) => ({ quantity: Number(e.quantity), unitPrice: Number(e.unitPrice) }))],
+    [...chosen.map((j) => ({ quantity: 1, unitPrice: j.amount })), ...chosenShifts.flatMap((s) => s.parts.map((p) => ({ quantity: p.hours, unitPrice: p.rate }))), ...validExtras.map((e) => ({ quantity: Number(e.quantity), unitPrice: Number(e.unitPrice) }))],
     10,
   );
   const setExtra = (i: number, k: keyof Extra, v: string) => setExtras((x) => x.map((e, j) => (j === i ? { ...e, [k]: v } : e)));
@@ -131,7 +141,7 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
       await api(`/api/invoices`, {
         method: "POST",
         body: JSON.stringify({
-          clientId, periodStart: from, periodEnd: to, jobIds: chosen.map((j) => j.id), shiftIds: chosenShifts.map((s) => s.id), notes,
+          clientId, periodStart: from, periodEnd: to, jobIds: chosen.map((j) => j.id), shiftIds: chosenShifts.map((s) => s.id), notes, detail: detail || billable?.detail || undefined,
           extraLines: validExtras.map((e) => ({ description: e.description, quantity: Number(e.quantity), unitPrice: Number(e.unitPrice) })),
         }),
       });
@@ -149,7 +159,7 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
         </DialogHeader>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem_10rem]">
           <div className="space-y-1"><Label htmlFor="inv-client">Client</Label>
-            <Select id="inv-client" value={clientId} onChange={(e) => { setClientId(e.target.value); setSkip(new Set()); setSkipShift(new Set()); }}>
+            <Select id="inv-client" value={clientId} onChange={(e) => { setClientId(e.target.value); setSkip(new Set()); setSkipShift(new Set()); setDetail(""); }}>
               <option value="">Select client…</option>
               {clients.filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
@@ -160,9 +170,16 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
 
         {ready && (
           <div className="space-y-3">
-            <div className="eyebrow">Guard hours</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="eyebrow flex-1">Static guarding hours</div>
+              <Label htmlFor="inv-detail" className="text-xs text-muted-foreground">Lines</Label>
+              <Select id="inv-detail" className="h-8 w-auto text-xs md:h-8" value={detail || billable?.detail || "PER_SHIFT"} onChange={(e) => setDetail(e.target.value)}>
+                <option value="PER_SHIFT">One per shift</option>
+                <option value="WEEKLY_SUMMARY">Summary per site, rate and week</option>
+              </Select>
+            </div>
             {billable?.unratedSites.length ? (
-              <p className="notice-warn rounded-md border px-3 py-2 text-xs">Approved hours at {billable.unratedSites.join(", ")} can&apos;t be billed until the site has a bill rate. Set it on the site.</p>
+              <p className="notice-warn rounded-md border px-3 py-2 text-xs">Approved hours at {billable.unratedSites.join(", ")} can&apos;t be billed until the location has a bill rate. <Link href="/invoicing/rates" className="underline">Set bill rates</Link>.</p>
             ) : null}
             <div className="max-h-56 overflow-y-auto rounded-md border">
               <table className="w-full text-sm">
@@ -177,7 +194,7 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
                       <td className="num px-2 py-1.5 text-xs">{auDate(s.date)}</td>
                       <td className="px-2 py-1.5">{s.siteName} <span className="text-muted-foreground">· {s.guardName} · <span className="num">{s.startTime}–{s.endTime}</span></span></td>
                       <td className="num px-2 py-1.5 text-right">{s.hours.toFixed(2)}</td>
-                      <td className="num px-2 py-1.5 text-right text-xs text-muted-foreground">{money(s.rate)}</td>
+                      <td className="px-2 py-1.5 text-right text-xs text-muted-foreground">{s.parts.map((p) => <div key={p.rateType} className="num whitespace-nowrap">{p.rateType !== "ORDINARY" && <span className="mr-1">{RATE_LABEL[p.rateType]}</span>}{p.hours.toFixed(2)} × {money(p.rate)}</div>)}</td>
                       <td className="num px-3 py-1.5 text-right">{money(s.amount)}</td>
                     </tr>
                   ))}

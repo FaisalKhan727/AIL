@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ClipboardList,
   CreditCard,
+  FileSignature,
   FileWarning,
   GraduationCap,
   Inbox,
@@ -75,7 +76,8 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     section: "Business",
     items: [
       { href: "/payroll", label: "Payroll", icon: Wallet, key: "p", keywords: "pay run wages" },
-      { href: "/invoicing", label: "Invoicing", icon: Receipt, keywords: "invoices billing clients" },
+      { href: "/invoicing", label: "Invoicing", icon: Receipt, keywords: "invoices billing clients bill rates template" },
+      { href: "/quotes", label: "Quotes", icon: FileSignature, keywords: "quotations proposals pricing" },
       { href: "/analytics", label: "Reports", icon: BarChart3, key: "r", keywords: "analytics financials profit" },
       { href: "/integrations", label: "Integrations", icon: PlugZap, keywords: "xero myob quickbooks" },
     ],

@@ -321,7 +321,7 @@ function inNight(localMinutes: number, startM: number, endM: number): boolean {
  * Returns the minute of the day the holiday starts (0 = all day) or null.
  */
 const holidayIndex = new WeakMap<Set<string>, Map<string, number>>();
-function holidayFrom(holidays: Set<string>, date: string, state: string | null | undefined): number | null {
+export function holidayFrom(holidays: Set<string>, date: string, state: string | null | undefined): number | null {
   let idx = holidayIndex.get(holidays);
   if (!idx) {
     idx = new Map();
