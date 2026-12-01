@@ -721,6 +721,19 @@ body.dragging .sched td > * { pointer-events: none; }
 .scrolltabs { flex-wrap: nowrap; overflow-x: auto; }
 .scrolltabs button { white-space: nowrap; flex: none; }
 #panics li, #welfare li, #safety-board li, #patrol-alerts li, [data-roll] li { flex-wrap: wrap; } #panics .grow, #welfare .grow, #safety-board .grow, #patrol-alerts .grow, [data-roll] .grow { flex: 1 1 13rem; }
+/* ---------- time picker (components/ui/time-input.tsx) ---------- */
+.tpick { position: relative; display: block; min-width: 0; }
+.tpick .inp { padding-right: 32px; }
+.tpick > .ic { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.inp.bad { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad-soft); }
+.inp.tsm { height: 30px; }
+#tp-list { position: fixed; z-index: 95; margin: 0; padding: 4px; list-style: none; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; background: var(--popover); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-pop); }
+#tp-list[hidden] { display: none; }
+#tp-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 32px; padding: 0 8px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+#tp-list li:hover, #tp-list li.hi { background: var(--sunken); }
+#tp-list li[aria-selected="true"] { color: var(--accent); font-weight: 500; }
+.tdt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem); gap: 8px; }
+.trange .field > label:empty { display: none; }
 </style>
 <div id="app"></div><div id="modal"></div><div id="toasts" class="toasts" aria-live="polite"></div>
 <script>
@@ -2660,7 +2673,7 @@ function payRules() {
   return versionsPanel() + `<form data-f="rules" class="form" data-id="${V.id}"><div class="grid2">
     <section class="panel"><header><h2>Hours and super</h2></header><div class="body form"><div class="two">
       ${num("superRate", "Super guarantee (%)", R.superRate, "0.5", "12% from 1 July 2025")}<div></div>
-      ${field("nightStart", "Night rate from", `<input id="nightStart" name="nightStart" class="inp" type="time" value="${R.nightStart}" ${ro}>`)}${field("nightEnd", "Night rate until", `<input id="nightEnd" name="nightEnd" class="inp" type="time" value="${R.nightEnd}" ${ro}>`)}
+      ${field("nightStart", "Night rate from", timeInp({ id: "nightStart", name: "nightStart", value: R.nightStart, disabled: Boolean(ro), required: true }))}${field("nightEnd", "Night rate until", timeInp({ id: "nightEnd", name: "nightEnd", value: R.nightEnd, after: "nightStart", disabled: Boolean(ro), required: true }))}
       ${num("daily", "Overtime after (hours per shift)", R.daily, "0.5", "Award: 10, or 12 by agreement")}${num("weekly", "Overtime after (hours per week)", R.weekly)}
       ${num("minEngCasual", "Minimum engagement, casuals (hours)", R.minEngCasual ?? 4, "0.5", "Shorter shifts are topped up at the ordinary rate. Check against the award.")}${num("minEngPart", "Minimum engagement, part-time (hours)", R.minEngPart ?? 0, "0.5", "0 turns it off.")}
       ${num("minBreak", "Minimum break between shifts (hours)", R.minBreak, "0.5", "Award: 8. A shift starting sooner is paid at the short-break rate. 0 turns it off.")}</div>
@@ -2698,7 +2711,7 @@ function payHolidays() {
       <button class="btn" style="width:100%;justify-content:center;margin-top:10px" data-a="holPreset">Add 2026–27 holidays</button><p class="small muted" style="margin:8px 0 0">Already-added dates are skipped. Each holiday only applies to locations in its state.</p></div></section>
     <section class="panel"><header><h2>Add a holiday</h2></header><div class="body"><form data-f="holiday" class="form">${field("hd", "Date", `<input id="hd" name="date" class="inp" type="date" required>`)}${field("hn", "Name", `<input id="hn" name="name" class="inp" required placeholder="Local show day">`)}
       ${field("hs", "Applies to", `<select id="hs" name="state" class="inp">${opt("ALL", "All locations", "ALL")}${AU_STATES.map((x) => opt(x, `Locations in ${x}`, "")).join("")}</select><span class="hint">For other states, copy the dates from the state government's official public holiday list.</span>`)}
-      ${field("hf", "Starts at (part-day only)", `<input id="hf" name="from" class="inp" type="time"><span class="hint">Leave blank for the whole day.</span>`)}<button class="btn primary">Add holiday</button></form>
+      ${field("hf", "Starts at (part-day only)", `${timeInp({ id: "hf", name: "from" })}<span class="hint">Leave blank for the whole day.</span>`)}<button class="btn primary">Add holiday</button></form>
       <p class="small muted" style="margin:10px 0 0">Tip: add one on a day last week, then recalculate a draft pay run to see public holiday rates.</p></div></section></div></div>`;
 }
 
@@ -2736,8 +2749,7 @@ function payModal(m) {
   switch (m.m) {
     case "tsEdit": {
       const t = S.timesheets.find((x) => x.id === m.id), { start, end } = tsTimes(t);
-      return `<form data-f="tsEdit" data-id="${t.id}">${modalFrame("Edit timesheet", `${esc(gname(t.guard))} · ${esc(sname(t.site))} · rostered ${hm(t.rs)}–${hm(t.re)}${t.cin ? ` · clocked in ${hm(t.cin)}` : ""}`, `<div class="form"><div class="two">
-        ${field("te-s", "Started", `<input id="te-s" name="start" class="inp" type="datetime-local" value="${localInput(start)}" required>`)}${field("te-e", "Finished", `<input id="te-e" name="end" class="inp" type="datetime-local" value="${localInput(end)}" required>`)}
+      return `<form data-f="tsEdit" data-id="${t.id}">${modalFrame("Edit timesheet", `${esc(gname(t.guard))} · ${esc(sname(t.site))} · rostered ${hm(t.rs)}–${hm(t.re)}${t.cin ? ` · clocked in ${hm(t.cin)}` : ""}`, `<div class="form">${dtRange({ prefix: "te", date: dkey(start), start: hm(start), end: hm(end), labels: ["Date", "Started", "Finished"] })}<div class="two">
         ${field("te-b", "Unpaid break (minutes)", `<input id="te-b" name="brk" class="inp" type="number" min="0" max="600" value="${t.brk}">`)}<div></div></div>
         ${field("te-n", "Reason for the change", `<textarea id="te-n" name="note" class="inp" rows="2" placeholder="Forgot to clock out; supervisor confirmed finish at 22:00">${esc(t.note || "")}</textarea>`)}</div>`,
         cancel + `<button class="btn" name="mode" value="save">Save</button><button class="btn primary" name="mode" value="approve">Save and approve</button>`)}</form>`;
@@ -4117,7 +4129,7 @@ function schedModal(m) {
           return `<section class="sec" style="margin-bottom:18px" data-site="${s.id}"><div class="row" style="margin-bottom:8px"><h3 style="font-size:14px;font-weight:600;flex:1">${esc(s.name)}</h3>${mine.length ? `<span class="num small muted">${Math.round(wk)} staff-hours a week</span>` : ""}
             <select class="inp" style="width:auto;height:32px" data-c="patPreset" data-site="${s.id}" aria-label="Add a preset to ${esc(s.name)}"><option value="">Add a common pattern…</option>${PATTERN_PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join("")}</select><button class="btn sm" data-a="patAdd" data-site="${s.id}">${ic("plus")}Add shift</button></div>
             ${mine.length ? `<div class="tablewrap"><table style="min-width:720px"><thead><tr><th>Shift</th><th>Starts</th><th>Finishes</th><th>Days</th><th>Staff</th><th>Role</th><th>On</th><th></th></tr></thead><tbody>${mine.map((p) => `<tr data-pat="${p.id}"><td><input class="inp" style="height:30px" value="${esc(p.name)}" data-c="patEdit" data-id="${p.id}" data-k="name" aria-label="Shift name"></td>
-              <td><input class="inp num" style="height:30px;width:96px" type="time" value="${p.start}" data-c="patEdit" data-id="${p.id}" data-k="start" aria-label="Starts"></td><td><input class="inp num" style="height:30px;width:96px" type="time" value="${p.end}" data-c="patEdit" data-id="${p.id}" data-k="end" aria-label="Finishes">${p.end <= p.start ? '<div class="small muted">Finishes the next day</div>' : ""}</td>
+              <td>${timeInp({ id: `pt-${p.id}-s`, value: p.start, required: true, label: "Starts", style: "width:96px", cls: "tsm", attrs: `data-c="patEdit" data-id="${p.id}" data-k="start"` })}</td><td>${timeInp({ id: `pt-${p.id}-e`, value: p.end, after: `pt-${p.id}-s`, required: true, label: "Finishes", style: "width:96px", cls: "tsm", attrs: `data-c="patEdit" data-id="${p.id}" data-k="end"` })}${p.end <= p.start ? '<div class="small muted">Finishes the next day</div>' : ""}</td>
               <td><span class="days">${ORDER.map((d) => `<label title="${DOW[d]}"><input type="checkbox" data-c="patDay" data-id="${p.id}" data-d="${d}" ${p.days.includes(d) ? "checked" : ""} aria-label="${DOW[d]}"><span>${DN[d]}</span></label>`).join("")}</span></td>
               <td><input class="inp num" style="height:30px;width:60px" type="number" min="1" max="20" value="${p.headcount}" data-c="patEdit" data-id="${p.id}" data-k="headcount" aria-label="Staff"></td><td><input class="inp" style="height:30px;width:120px" value="${esc(p.role || "")}" data-c="patEdit" data-id="${p.id}" data-k="role" aria-label="Role"></td>
               <td><input type="checkbox" ${p.on ? "checked" : ""} data-c="patOn" data-id="${p.id}" aria-label="On"></td><td><button class="btn sm ghost danger" data-a="patDel" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${ic("trash")}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="list empty" style="margin:0">No shifts set. Add one, or pick a common pattern such as three 8-hour shifts.</p>`}</section>`; }).join("") : `<p class="list empty">This client has no locations yet. Link its locations when editing the client.</p>`),
@@ -4340,7 +4352,7 @@ function pageRates() {
     `<p class="note">Public holidays come from your payroll holiday list. Night applies ${night} (change it in the template settings). Where more than one applies, the order is public holiday, Sunday, Saturday, night: the first one with a rate set is used.</p>
     <div class="tablewrap"><table style="min-width:760px" id="rates"><thead><tr><th>Location</th><th>Client</th>${RATE_KEYS.map(([, l]) => `<th class="r">${l} $/h</th>`).join("")}</tr></thead><tbody>${S.sites.map((s) => `<tr><td><b style="font-weight:500">${esc(s.name)}</b></td><td class="muted">${esc(CLIENT(s.client)?.name || "—")}</td>${RATE_KEYS.map(([k, l]) => `<td class="r"><input class="inp num" style="width:96px;height:32px;text-align:right" type="number" step="0.01" min="0" inputmode="decimal" data-c="rateIn" data-id="${s.id}" data-k="${k}" aria-label="${esc(s.name)} ${l} rate" placeholder="${k === "bill" ? "Not set" : "Base"}" value="${v(s, k)}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
-function tplField(name, label, val, type = "text", hint = "") { return field(`tp-${name}`, label, `<input id="tp-${name}" name="${name}" class="inp ${type === "number" ? "num" : ""}" type="${type}" value="${esc(val ?? "")}">${hint ? `<span class="hint">${hint}</span>` : ""}`); }
+function tplField(name, label, val, type = "text", hint = "") { if (type === "time") return field(`tp-${name}`, label, timeInp({ id: `tp-${name}`, name, value: val || "", required: true })); return field(`tp-${name}`, label, `<input id="tp-${name}" name="${name}" class="inp ${type === "number" ? "num" : ""}" type="${type}" value="${esc(val ?? "")}">${hint ? `<span class="hint">${hint}</span>` : ""}`); }
 function tplArea(name, label, val, ph = "") { return field(`tp-${name}`, label, `<textarea id="tp-${name}" name="${name}" class="inp" rows="2" placeholder="${esc(ph)}">${esc(val || "")}</textarea>`); }
 const tplSample = () => ({ kind: "invoice", number: `${UI.tplDraft.invPrefix}${UI.tplDraft.invNext}`, to: "Sample client Pty Ltd", attn: "Accounts", stamp: "",
   rows: [["Invoice number", `${UI.tplDraft.invPrefix}${UI.tplDraft.invNext}`], ["Issue date", dmy(new Date())], ["Due date", dmy(atDay(14))], ["Service period", `${dmy(atDay(-7))} – ${dmy(atDay(-1))}`]],
@@ -4782,7 +4794,7 @@ function cpRequests(D) {
     <div class="grid-main"><section class="panel"><header><h2>Your requests</h2></header>${mine.length ? `<ul class="list" style="border:0" id="cp-reqs">${mine.map((r) => `<li style="display:grid;gap:4px"><div class="row"><b style="font-weight:500">${REQ_KIND[r.kind]}</b>${pill(REQ_STATUS[r.status][1], REQ_STATUS[r.status][0])}<span class="small muted" style="margin-left:auto">${dd(r.at)}</span></div><div class="small muted">${r.site ? esc(sname(r.site)) : "Not about one location"}${r.from ? ` · ${dd(r.from)} ${hm(r.from)}–${hm(r.to)}` : ""}</div><div>${esc(r.details)}</div>${r.reply ? `<div class="callout small"><b style="font-weight:500">Our reply:</b> ${esc(r.reply)}</div>` : ""}</li>`).join("")}</ul>` : `<p class="empty">You haven't sent any requests yet.</p>`}</section>
     <section class="panel"><header><h2>New request</h2></header><form data-f="cpRequest" class="body form">${field("rq-k", "What do you need?", `<select id="rq-k" name="kind" class="inp" data-c="cpKind">${Object.entries(REQ_KIND).map(([v, l]) => opt(v, l, k)).join("")}</select>`)}${field("rq-s", "Location", `<select id="rq-s" name="site" class="inp">${opt("", "Not about one location", "")}${D.sites.map((s) => opt(s.id, s.name, "")).join("")}</select>`)}
       ${field("rq-d", "Details", `<textarea id="rq-d" name="details" class="inp" rows="4" required minlength="5" placeholder="${k === "EXTRA_SHIFT" ? "e.g. Two guards for our end-of-year function, crowd control at the front entrance." : "Tell us what you need."}"></textarea>`)}
-      ${timed ? `<div class="two">${field("rq-a", "From", `<input id="rq-a" name="from" class="inp" type="datetime-local">`)}${field("rq-b", "Until", `<input id="rq-b" name="to" class="inp" type="datetime-local">`)}</div>` : ""}<button class="btn primary" style="justify-self:start">${ic("send")}Send request</button></form></section></div>`;
+      ${timed ? dtRange({ prefix: "rqt", date: dkey(atDay(1)), start: "", end: "", startName: "from", endName: "to", labels: ["Date", "From", "Until"], required: false }) : ""}<button class="btn primary" style="justify-self:start">${ic("send")}Send request</button></form></section></div>`;
 }
 function pageClientRequests() {
   const t = curTab("creq", "open"), list = S.clientReqs.filter((r) => t === "all" || ["NEW", "ACKNOWLEDGED"].includes(r.status)).sort((a, b) => b.at - a.at);
@@ -5581,7 +5593,7 @@ function patrolWiz(m) {
   if (st === 1) body += `<div class="form" id="wiz"><div class="two">${field("pw-c", "Patrol number", `<input id="pw-c" class="inp num" data-w="code" value="${esc(d.code)}" placeholder="P01">`)}${field("pw-n", "Name", `<input id="pw-n" class="inp" data-w="name" value="${esc(d.name)}" placeholder="Westgate industrial night patrol">`)}
     ${field("pw-b", "Billed to", `<select id="pw-b" class="inp" data-w="client">${opt("", "No client (not invoiced)", d.client)}${S.clients.map((c) => opt(c.id, c.name, d.client)).join("")}</select>`)}${field("pw-r", "Rate per completed patrol ($)", `<input id="pw-r" class="inp num" type="number" min="0" data-w="rate" value="${d.rate}">`)}
     ${field("pw-v", "Vehicle", `<select id="pw-v" class="inp" data-w="vehicle">${opt("", "On foot", d.onFoot ? "" : d.vehicle)}${S.vehicles.map((v) => opt(v.id, `${v.code} · ${v.rego}`, d.onFoot ? "" : d.vehicle)).join("")}</select><span class="hint">Vehicle patrols start with a vehicle check.</span>`)}${field("pw-g", "Default guard", `<select id="pw-g" class="inp" data-w="guard">${opt("", "Unassigned", d.guard)}${S.guards.filter((g) => !g.sub).map((g) => opt(g.id, `${g.first} ${g.last}`, d.guard)).join("")}</select><span class="hint">Scheduled tours are assigned to this guard. You can change each one.</span>`)}
-    ${field("pw-t", "Tours per day", `<input id="pw-t" class="inp num" type="number" min="0" max="12" data-w="tours" value="${d.tours}">`)}<div class="two">${field("pw-f", "Window from", `<input id="pw-f" class="inp" type="time" data-w="from" value="${d.from}">`)}${field("pw-u", "to", `<input id="pw-u" class="inp" type="time" data-w="to" value="${d.to}">`)}</div></div>
+    ${field("pw-t", "Tours per day", `<input id="pw-t" class="inp num" type="number" min="0" max="12" data-w="tours" value="${d.tours}">`)}<div class="two">${field("pw-f", "Window from", timeInp({ id: "pw-f", value: d.from, attrs: 'data-w="from"', required: true }))}${field("pw-u", "to", timeInp({ id: "pw-u", value: d.to, after: "pw-f", attrs: 'data-w="to"', required: true }))}</div></div>
     <div class="field"><span class="lbl">Days</span><span class="days">${[1, 2, 3, 4, 5, 6, 0].map((x) => `<label><input type="checkbox" data-wd="${x}" ${d.days.includes(x) ? "checked" : ""} aria-label="${DOW[x]}"><span>${DN[x]}</span></label>`).join("")}</span></div>
     ${field("pw-o", "Checkpoint order", `<select id="pw-o" class="inp" data-w="order">${Object.entries(ORDER_LABEL).map(([k, l]) => opt(k, l, d.order)).join("")}</select>`)}</div>`;
   if (st === 2) body += `<p class="small muted" style="margin:0 0 8px">Sites on this patrol. Sub-sites (buildings, car park levels) are set on each site.</p><div class="pick" id="wiz">${S.psites.map((p) => `<label><input type="checkbox" data-ws="${p.id}" ${d.sites.includes(p.id) ? "checked" : ""}><span style="flex:1"><b style="font-weight:500">${esc(p.name)}</b><span class="small muted" style="display:block">${esc(p.addr)} · ${p.subs.length ? p.subs.map((b) => esc(b.name)).join(", ") : "Whole site"}</span></span></label>`).join("")}</div><p class="small muted" style="margin:8px 0 0">Add new sites under Patrols, Sites and checkpoints.</p>`;
@@ -5840,7 +5852,7 @@ function gField() {
 function gFieldInput(fd, a) {
   const id = `gff-${fd.id}`, req = fd.required ? " *" : "", v = a[fd.id];
   if (fd.type === "heading") return `<div class="g-sec" style="margin:0">${esc(fd.label)}</div>`;
-  const inp = { text: `<input id="${id}" class="inp" data-gf="${fd.id}" value="${esc(v || "")}">`, textarea: `<textarea id="${id}" class="inp" rows="3" data-gf="${fd.id}">${esc(v || "")}</textarea>`, number: `<input id="${id}" type="number" class="inp" data-gf="${fd.id}" value="${esc(v ?? "")}">`, date: `<input id="${id}" type="date" class="inp" data-gf="${fd.id}" value="${esc(v || "")}">`, time: `<input id="${id}" type="time" class="inp" data-gf="${fd.id}" value="${esc(v || "")}">`, datetime: `<input id="${id}" type="datetime-local" class="inp" data-gf="${fd.id}" value="${esc(v || "")}">`,
+  const inp = { text: `<input id="${id}" class="inp" data-gf="${fd.id}" value="${esc(v || "")}">`, textarea: `<textarea id="${id}" class="inp" rows="3" data-gf="${fd.id}">${esc(v || "")}</textarea>`, number: `<input id="${id}" type="number" class="inp" data-gf="${fd.id}" value="${esc(v ?? "")}">`, date: `<input id="${id}" type="date" class="inp" data-gf="${fd.id}" value="${esc(v || "")}">`, time: timeInp({ id, value: typeof v === "string" ? v : "", attrs: `data-gf="${fd.id}"` }), datetime: dtInput({ id, value: v || "", label: fd.label, attrs: `data-gf="${fd.id}"` }),
     yesno: `<div class="seg">${[["true", "Yes"], ["false", "No"]].map(([k, l]) => `<button type="button" data-a="gfSet" data-k="${fd.id}" data-v="${k}" aria-pressed="${String(v) === k}">${l}</button>`).join("")}</div>`,
     choice: `<select id="${id}" class="inp" data-gf="${fd.id}">${opt("", "Choose…", v || "")}${(fd.options || []).map((o) => opt(o, o, v || "")).join("")}</select>`,
     photo: `<button type="button" class="btn" data-a="gfSet" data-k="${fd.id}" data-v="photo">${ic("camera")}${v ? "Photo added" : "Take photo"}</button>`,
@@ -5854,7 +5866,7 @@ function p7bModal(m) {
   switch (m.m) {
     case "visIn": return `<form data-f="visIn">${modalFrame("Sign in a visitor", "Usually done by the guard on site in the staff app.", `<div class="form">${field("vi-s", "Location", `<select id="vi-s" name="site" class="inp">${S.sites.map((s) => opt(s.id, s.name, "")).join("")}</select>`)}<div class="two">${field("vi-n", "Name", `<input id="vi-n" name="name" class="inp" required>`)}${field("vi-c", "Company (optional)", `<input id="vi-c" name="company" class="inp">`)}${field("vi-h", "Visiting", `<input id="vi-h" name="host" class="inp">`)}${field("vi-b", "Badge / rego", `<input id="vi-b" name="badge" class="inp">`)}</div></div>`, cancel + `<button class="btn primary">Sign in</button>`)}</form>`;
     case "assetNew": return `<form data-f="assetNew">${modalFrame("Add a key or item", "", `<div class="form"><div class="two">${field("an-k", "Type", `<select id="an-k" name="kind" class="inp">${Object.entries(ASSET_LABEL).map(([k, l]) => opt(k, l, "KEY")).join("")}</select>`)}${field("an-s", "Location", `<select id="an-s" name="site" class="inp">${S.sites.map((s) => opt(s.id, s.name, "")).join("")}</select>`)}</div>${field("an-n", "Name", `<input id="an-n" name="name" class="inp" required placeholder="Plant room key">`)}${field("an-t", "Number or tag (optional)", `<input id="an-t" name="tag" class="inp">`)}</div>`, cancel + `<button class="btn primary">Add</button>`)}</form>`;
-    case "assetIssue": { const a = S.assets.find((x) => x.id === m.id); return `<form data-f="assetIssue" data-id="${a.id}">${modalFrame(`Issue ${esc(a.name)}`, esc(sname(a.site)), `<div class="form">${field("ai-t", "Issued to", `<input id="ai-t" name="to" class="inp" required list="ai-g"><datalist id="ai-g">${S.guards.map((g) => `<option value="${esc(g.first + " " + g.last)}">`).join("")}</datalist>`)}${field("ai-d", "Due back (optional, default 12 hours)", `<input id="ai-d" name="due" type="datetime-local" class="inp">`)}</div>`, cancel + `<button class="btn primary">Issue</button>`)}</form>`; }
+    case "assetIssue": { const a = S.assets.find((x) => x.id === m.id); return `<form data-f="assetIssue" data-id="${a.id}">${modalFrame(`Issue ${esc(a.name)}`, esc(sname(a.site)), `<div class="form">${field("ai-t", "Issued to", `<input id="ai-t" name="to" class="inp" required list="ai-g"><datalist id="ai-g">${S.guards.map((g) => `<option value="${esc(g.first + " " + g.last)}">`).join("")}</datalist>`)}${field("ai-d", "Due back (optional, default 12 hours)", dtInput({ id: "ai-d", name: "due", label: "Due back" }))}</div>`, cancel + `<button class="btn primary">Issue</button>`)}</form>`; }
     case "poEdit": { const p = m.id && S.postOrders.find((x) => x.id === m.id), c = p && poCurrent(p);
       return `<form data-f="poEdit" data-id="${m.id || ""}">${modalFrame(p ? `New version of “${esc(p.title)}”` : "New post order", p ? `Version ${c.v + 1}. Everyone rostered at the location must acknowledge it again before clocking in.` : "", `<div class="form">${p ? "" : `${field("pe-s", "Location", `<select id="pe-s" name="site" class="inp">${S.sites.filter((s) => !S.postOrders.some((x) => x.site === s.id)).map((s) => opt(s.id, s.name, "")).join("")}</select>`)}${field("pe-t", "Title", `<input id="pe-t" name="title" class="inp" required>`)}`}${field("pe-b", "Instructions", `<textarea id="pe-b" name="body" class="inp" rows="7" required minlength="10">${esc(c?.body || "")}</textarea>`)}</div>`, cancel + `<button class="btn primary">Publish</button>`)}</form>`; }
     case "formEdit": case "formSub": return formModal(m);
@@ -6101,6 +6113,120 @@ const P7C_CHANGE = {
   hrBal: (el) => { S.hr.showBalances = el.checked; toast(el.checked ? "Staff can see leave estimates" : "Leave estimates hidden from staff"); render(); },
   docFile: (el) => { const f = el.files?.[0]; if (!f) return; if (f.size > 10e6) { toast("That file is over 10 MB"); return; } UI.modal.fname = f.name; render(); },
 };
+
+// Demo: the time picker from components/ui/time-input.tsx and
+// lib/time-input.ts. A text field showing 24-hour "22:00" with a clock icon;
+// focus opens a list of 15-minute steps; typing "10p", "2230", "7.30am" or
+// "noon" is parsed on Enter or blur; invalid text is refused. Finish fields
+// list the times after the start with the length. Values are "HH:mm".
+
+function parseTime(raw) {
+  const s = String(raw ?? "").trim().toLowerCase().replace(/\s+/g, "");
+  if (!s) return null;
+  if (s === "noon" || s === "midday") return "12:00";
+  if (s === "midnight") return "00:00";
+  const m = /^(\d{1,4})(?:[:.h](\d{1,2}))?(a|am|p|pm)?$/.exec(s);
+  if (!m) return null;
+  let [, hs, ms, ap] = m;
+  if (ms === undefined && hs.length > 2) { ms = hs.slice(-2); hs = hs.slice(0, -2); }
+  if (ms !== undefined && ms.length !== 2) return null;
+  let h = Number(hs);
+  const min = ms === undefined ? 0 : Number(ms);
+  if (!Number.isInteger(h) || !Number.isInteger(min) || min > 59) return null;
+  if (ap) { if (h < 1 || h > 12) return null; h = ap.startsWith("a") ? (h === 12 ? 0 : h) : h === 12 ? 12 : h + 12; }
+  else if (h > 23) return null;
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+const tMins = (v) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+const tFrom = (n) => { const x = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+const to12h = (v) => { const h = Number(v.slice(0, 2)); return `${h % 12 === 0 ? 12 : h % 12}:${v.slice(3, 5)} ${h < 12 ? "am" : "pm"}`; };
+const spanMins = (from, to) => { const d = tMins(to) - tMins(from); return d <= 0 ? d + 1440 : d; };
+const fmtSpan = (mins) => { const h = Math.floor(mins / 60), m = mins % 60; return !h ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`; };
+function timeOptions(step = 15, after) { const out = []; if (after) { const a = tMins(after); for (let d = step; d <= 1440; d += step) out.push(tFrom(a + d)); } else for (let t = 0; t < 1440; t += step) out.push(tFrom(t)); return out; }
+function nearestIndex(options, v) { if (!options.length) return -1; const t = tMins(v); let best = 0, bd = Infinity; options.forEach((o, i) => { const d = Math.min(Math.abs(tMins(o) - t), 1440 - Math.abs(tMins(o) - t)); if (d < bd) { bd = d; best = i; } }); return best; }
+
+/* ------------------------------------------------------------ markup */
+/** A time field. `after`: the id of the start field, for a finish field. `attrs`: extra attributes (data-c, data-w…). */
+function timeInp({ id, name = "", value = "", after = "", required = false, disabled = false, attrs = "", cls = "", style = "", label = "" }) {
+  return `<span class="tpick" style="${style}"><input type="text" id="${id}" ${name ? `name="${name}"` : ""} class="inp num ${cls}" value="${esc(value)}" data-tp data-old="${esc(value)}" ${after ? `data-after="${after}"` : ""} ${required ? "required" : ""} ${disabled ? "disabled" : ""} autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="tp-list" aria-autocomplete="list" ${label ? `aria-label="${esc(label)}"` : ""} placeholder="e.g. 10pm or 22:00" ${attrs}>${ic("clock")}</span>`;
+}
+const dShort = (ymd) => dd(new Date(`${ymd}T12:00:00`));
+const addDayKey = (ymd, n) => { const d = new Date(`${ymd}T12:00:00`); d.setDate(d.getDate() + n); return dkey(d); };
+function rangeSummary(date, s, e) { if (!s || !e) return ""; const over = e <= s; return `<span class="num">${fmtSpan(spanMins(s, e))}</span>${over ? ` · finishes ${dShort(addDayKey(date, 1))} (next day)` : ""}`; }
+/**
+ * One date, a start and a finish (finish at or before the start is the next
+ * day), with the length shown. Hidden fields carry "yyyy-MM-ddTHH:mm" values
+ * under `startName` / `endName`, like datetime-local inputs did. With
+ * `timesOnly`, the date is fixed and the fields carry "HH:mm".
+ */
+function dtRange({ prefix, date, start = "", end = "", startName = "start", endName = "end", labels = ["Date", "Start", "Finish"], required = true, timesOnly = false }) {
+  const hv = (t, isEnd) => (timesOnly ? t : t ? `${isEnd && start && t <= start ? addDayKey(date, 1) : date}T${t}` : "");
+  return `<div class="trange" data-range ${timesOnly ? "data-times" : ""}><div class="${timesOnly ? "two" : "three"}">${timesOnly ? `<input type="hidden" data-rdate value="${date}">` : field(`${prefix}-date`, labels[0], `<input id="${prefix}-date" type="date" class="inp num" data-rdate value="${date}" ${required ? "required" : ""}>`)}
+    ${field(`${prefix}-s`, labels[1], timeInp({ id: `${prefix}-s`, value: start, required }))}${field(`${prefix}-e`, labels[2], timeInp({ id: `${prefix}-e`, value: end, after: `${prefix}-s`, required }))}</div>
+    <p class="small muted" data-rsum style="margin:4px 0 0">${rangeSummary(date, start, end)}</p><input type="hidden" name="${startName}" value="${hv(start)}" data-rs><input type="hidden" name="${endName}" value="${hv(end, true)}" data-re></div>`;
+}
+/** A date and a time for one moment (replaces datetime-local). */
+function dtInput({ id, name = "", value: raw = "", label = "", attrs = "" }) {
+  const value = typeof raw === "string" ? raw : "";
+  const d = value.slice(0, 10), t = value.length >= 16 ? value.slice(11, 16) : "";
+  return `<div class="tdt" data-dt><input type="date" id="${id}" class="inp num" value="${d}" data-dtd aria-label="${esc(label)} date">${timeInp({ id: `${id}-t`, value: t, label: `${label} time` })}<input type="hidden" ${name ? `name="${name}"` : ""} value="${esc(value)}" data-dth ${attrs}></div>`;
+}
+function syncRange(box) {
+  const date = box.querySelector("[data-rdate]").value, s = box.querySelector("[data-tp]").value, e = box.querySelectorAll("[data-tp]")[1].value, times = box.hasAttribute("data-times");
+  box.querySelector("[data-rs]").value = times ? s : date && s ? `${date}T${s}` : "";
+  box.querySelector("[data-re]").value = times ? e : date && e ? `${e <= s ? addDayKey(date, 1) : date}T${e}` : "";
+  box.querySelector("[data-rsum]").innerHTML = rangeSummary(date, s, e);
+}
+function syncDt(box) { const d = box.querySelector("[data-dtd]").value, t = box.querySelector("[data-tp]").value, h = box.querySelector("[data-dth]"); h.value = d ? `${d}T${t || "00:00"}` : ""; h.dispatchEvent(new Event("change", { bubbles: true })); }
+
+/* ------------------------------------------------------------ behaviour */
+const TP = { el: null, opts: [], hi: -1 };
+function tpList() { let l = document.getElementById("tp-list"); if (!l) { l = document.createElement("ul"); l.id = "tp-list"; l.setAttribute("role", "listbox"); l.hidden = true; document.body.appendChild(l); l.addEventListener("mousedown", (e) => e.preventDefault()); l.addEventListener("click", (e) => { const li = e.target.closest("li[data-v]"); if (li && TP.el) tpCommit(TP.el, li.dataset.v); }); } return l; }
+function tpAfter(el) { const a = el.dataset.after && document.getElementById(el.dataset.after); return a && /^\d{2}:\d{2}$/.test(a.value) ? a.value : null; }
+function tpPlace() {
+  const l = tpList(), r = TP.el.getBoundingClientRect(), w = Math.min(Math.max(r.width, 176), window.innerWidth - 16), below = window.innerHeight - r.bottom > 260 || r.top < 260;
+  l.style.width = `${w}px`; l.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`; l.style.top = below ? `${r.bottom + 4}px` : ""; l.style.bottom = below ? "" : `${window.innerHeight - r.top + 4}px`;
+}
+function tpOpen(el) {
+  if (el.disabled || el.readOnly) return;
+  const after = tpAfter(el), v = parseTime(el.value) || "";
+  TP.el = el; TP.opts = timeOptions(15, after);
+  TP.hi = v ? nearestIndex(TP.opts, v) : after ? Math.min(TP.opts.length - 1, 480 / 15 - 1) : nearestIndex(TP.opts, "08:00");
+  const l = tpList();
+  l.innerHTML = TP.opts.map((o, i) => `<li role="option" id="tp-o-${i}" data-v="${o}" aria-selected="${o === el.dataset.old}" class="${i === TP.hi ? "hi" : ""}"><span class="num">${after ? `${o} · ${fmtSpan(spanMins(after, o))}` : o}</span><span class="small muted">${to12h(o)}</span></li>`).join("");
+  l.hidden = false; tpPlace(); el.setAttribute("aria-expanded", "true"); tpHi(TP.hi, "center");
+}
+function tpHi(i, block = "nearest") { const l = tpList(); l.querySelectorAll("li.hi").forEach((x) => x.classList.remove("hi")); const li = l.children[i]; if (li) { li.classList.add("hi"); li.scrollIntoView({ block }); TP.el?.setAttribute("aria-activedescendant", li.id); } }
+function tpClose() { const l = document.getElementById("tp-list"); if (l) l.hidden = true; if (TP.el) { TP.el.setAttribute("aria-expanded", "false"); TP.el.removeAttribute("aria-activedescendant"); } TP.el = null; }
+function tpCommit(el, v) {
+  const was = el.dataset.old || "";
+  el.value = v; el.dataset.old = v; el.classList.remove("bad"); el.removeAttribute("aria-invalid"); if (TP.el === el) tpClose();
+  const r = el.closest("[data-range]"); if (r) syncRange(r); const d = el.closest("[data-dt]"); if (d) syncDt(d);
+  if (v !== was) { el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+}
+function tpCommitText(el) {
+  const t = el.value.trim();
+  if (t === (el.dataset.old || "")) { if (TP.el === el) tpClose(); return; }
+  if (!t) { if (!el.required) tpCommit(el, ""); else { el.value = el.dataset.old || ""; if (TP.el === el) tpClose(); } return; }
+  const p = parseTime(t);
+  if (p) tpCommit(el, p); else { el.value = el.dataset.old || ""; el.classList.add("bad"); el.setAttribute("aria-invalid", "true"); if (TP.el === el) tpClose(); }
+}
+document.addEventListener("focusin", (e) => { if (e.target.matches?.("[data-tp]")) tpOpen(e.target); });
+document.addEventListener("mousedown", (e) => { const el = e.target.closest?.("[data-tp]"); if (el && TP.el !== el && document.activeElement === el) tpOpen(el); else if (!el && TP.el && !e.target.closest("#tp-list")) tpCommitText(TP.el); });
+document.addEventListener("focusout", (e) => { if (e.target.matches?.("[data-tp]") && document.contains(e.target)) tpCommitText(e.target); });
+document.addEventListener("input", (e) => { const el = e.target; if (!e.isTrusted || !el.matches?.("[data-tp]")) return; el.classList.remove("bad"); if (TP.el !== el) tpOpen(el); const p = parseTime(el.value); if (p) { TP.hi = nearestIndex(TP.opts, p); tpHi(TP.hi); } }, true);
+// Native change from typing is replaced by the parsed one from tpCommit.
+document.addEventListener("change", (e) => { const el = e.target; if (el.matches?.("[data-tp]") && e.isTrusted) { e.stopImmediatePropagation(); tpCommitText(el); } else if (el.matches?.("[data-rdate]")) { syncRange(el.closest("[data-range]")); } else if (el.matches?.("[data-dtd]")) syncDt(el.closest("[data-dt]")); }, true);
+document.addEventListener("keydown", (e) => {
+  const el = e.target; if (!el.matches?.("[data-tp]")) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); if (TP.el !== el) { tpOpen(el); return; } TP.hi = Math.max(0, Math.min(TP.opts.length - 1, (TP.hi < 0 ? 0 : TP.hi) + (e.key === "ArrowDown" ? 1 : -1))); el.value = TP.opts[TP.hi]; tpHi(TP.hi); return; }
+  if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); tpCommitText(el); return; }
+  if (e.key === "Escape" && TP.el === el) { e.preventDefault(); e.stopPropagation(); el.value = el.dataset.old || ""; el.classList.remove("bad"); tpClose(); return; }
+  if (e.key === "Tab") tpCommitText(el);
+  e.stopPropagation(); // typing letters here must not trigger the console's keyboard shortcuts
+}, true);
+window.addEventListener("resize", () => { if (TP.el) tpPlace(); });
+document.addEventListener("scroll", (e) => { if (TP.el && !e.target.closest?.("#tp-list")) { if (document.contains(TP.el)) tpPlace(); else tpClose(); } }, true);
 
 // Vigilo interactive demo. Plain JS: state object -> HTML strings -> one
 // delegated set of event handlers. The console and the guard app share state.
@@ -6499,7 +6625,7 @@ function renderModal() {
         ${field("as-g", "Employee", `<select id="as-g" name="guard" class="inp" data-c="shiftGuard">${opt("", "Open shift (no one assigned)", m.g || "")}${S.guards.map((g) => opt(g.id, `${g.first} ${g.last}`, m.g || "")).join("")}</select>`)}
         <div id="compl">${m.g ? complCallout(m.g) : ""}</div>
         ${field("as-s", "Site", `<select id="as-s" name="site" class="inp">${S.sites.map((s) => opt(s.id, s.name, site)).join("")}</select>`)}
-        <div class="two">${field("as-a", "Start", `<input id="as-a" name="start" class="inp" type="time" value="${a0}" required>`)}${field("as-b", "End", `<input id="as-b" name="end" class="inp" type="time" value="${b0}" required>`)}</div>
+        ${dtRange({ prefix: "ash", date: dkey(atDay(day - S.today)), start: a0, end: b0, timesOnly: true, labels: ["", "Start", "Finish"] })}
         <p class="small bad-t" id="as-err" style="margin:0"></p>
         ${field("as-r", "Role", `<select id="as-r" name="role" class="inp">${["Static", "Patrol", "Crowd control", "Response", "Supervisor"].map((r) => opt(r, r)).join("")}</select>`)}</div>`, cancel + `<button class="btn primary">Add as draft</button>`)}</form>`;
     }
@@ -6667,6 +6793,7 @@ function gProfile() {
 /* ------------------------------------------------------------ render */
 const PAGES = { timesheets: pageTimesheets, payroll: pagePayroll, integrations: pageIntegrations, dashboard: pageDashboard, live: pageLive, employees: pageEmployees, locations: pageLocations, settings: pageSettings, help: pageHelp, alarms: pageAlarms, incidents: pageIncidents, rosters: pageSchedule, requests: pageRequests, quotes: pageQuotes, portal: pagePortal, client: pageClientPortal, clientRequests: pageClientRequests, messages: pageMessages, patrols: pagePatrols, safety: pageSafety, occurrence: pageOccurrence, visitors: pageVisitors, postOrders: pagePostOrders, forms: pageForms, employee: pageEmployee, inspections: pageInspections, serviceReports: pageServiceReports, compliance: pageCompliance, training: pageTraining, patrols: pagePatrols, vehicles: pageVehicles, invoicing: pageInvoicing, clients: pageClients, subcontractors: pageSubs, analytics: pageAnalytics, billing: pageBilling, welcome: pageWelcome, audit: pageAudit, developers: pageDevelopers };
 function render() {
+  tpClose();
   const root = document.getElementById("app");
   const mainEl = root.querySelector(".main"), gEl = root.querySelector("#gbody"), mEl = document.querySelector(".modal");
   const keep = { main: mainEl?.scrollTop || 0, g: gEl?.scrollTop || 0, m: mEl?.scrollTop || 0 };
