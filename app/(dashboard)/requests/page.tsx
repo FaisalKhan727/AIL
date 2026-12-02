@@ -115,7 +115,7 @@ export default function RequestsPage() {
     <>
       <PageHeader
         title="Requests"
-        description="Open-shift claims, swaps, leave, time corrections and shifts that need cover. Each decision is texted to the people involved."
+        description="Open-shift claims, swaps, leave, time corrections, shifts that need cover and clients' hours queries. Each decision is texted or sent to the people involved."
         actions={<Button variant="outline" asChild><Link href="/settings">Approval settings</Link></Button>}
       />
       <Tabs<TabKey>

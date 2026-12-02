@@ -309,3 +309,24 @@ Gap analysis against Deputy, Connecteam, Humanforce, Tanda, When I Work, Homebas
 - Push to console users needs the native manager app (no manager sign-in for native apps yet); until then escalations rely on texts to the safety contacts.
 - A missed welfare check escalates once; there is no repeat escalation while it stays unanswered.
 - Continuous GPS tracking, kudos, knowledge base and hiring are deferred (see the gap analysis).
+
+## Phase 8 report: client timesheets (client portal)
+
+Product owner's request: a client portal where clients only see the number of guards working on their sites, their licences, and can approve timesheets and ask for hours to be adjusted. The existing portal was extended rather than replaced.
+
+| Module | Before | After | Notes |
+|---|---|---|---|
+| Client portal | 8 | 8.5 | Owner chooses the sections clients see (`client_portal_sections`, preset "Guards, licences and timesheets only", optional per-client list on Portal access); hidden sections drop out of the nav and their APIs answer 404. New Guards on site and Licences pages. |
+| Client timesheet approval | — | 7.5 | Weekly worked shifts with rostered/actual times; approve one or all with a typed name (`ClientShiftApproval`), auto-approval N days after the week ends (company timezone), approval reset when worked times change. |
+| Client hours queries | — | 7.5 | Client proposes start/finish/break with a reason (`ClientHoursQuery`); managers texted; console Requests → Client queries and the client's Hours queries dialog show the clock record, timesheet and proposal; accept, accept for billing only, or decline with a note; client emailed. |
+| Invoicing | — | +0.5 | `invoice_requires_client_approval` holds unapproved shifts back and the builder says how many; open queries always hold a shift. |
+
+**Rules.** Licence numbers only with `client_portal_show_licence_numbers` (off by default); documents, photos, notes and the verifier's name are never shared; driver's licences, police checks and rejected credentials aren't listed. Guard names follow `client_portal_show_names` (otherwise "Guard 1/2/…"). Client approval is separate from the company's own timesheet approval (`tsStatus`) and from payroll. Accepting a query writes the proposed times and approves the timesheet at them; it is refused once the shift is in a pay run (then "accept for billing only": pay stays, the invoice bills the client's hours) or invoiced (decline and adjust the invoice). Every client approval, query, withdrawal, decision, reset and auto-approval is in the audit log (`client_timesheet.*`).
+
+**Evidence**: 628 unit tests (28 new: section visibility, licence exposure, approval state machine incl. reset and auto-approval timing across timezones, acceptance locks, invoice filter); 75 integration tests (13 new plus tenancy for every new client and console endpoint). Browser suite scripts/e2e-client-timesheets.mjs 60/60 on a production build (preset, 404s, guards-on-site counts, licence numbers, approve one and all, query → text → accept → re-approve, invoiced refusal, invoice filter, auto-approval via the cron, cross-client and cross-company, 390px); client portal 75/75, invoicing 37/37, self-service 37/37 after the change.
+
+**Open items**
+- `/api/cron/client-timesheets` runs hourly (vercel.json); on a long-running host schedule it like the other cron routes.
+- A query on an already invoiced shift can only be declined; credit notes are manual.
+- The console Timesheets page doesn't show the client's approval yet (it's on the client's Hours queries dialog, the invoice builder and the public API).
+- A deleted client leaves its per-client sections setting behind (harmless).

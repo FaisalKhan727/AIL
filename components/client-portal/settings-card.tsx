@@ -68,7 +68,7 @@ export function ClientPortalSettingsCard({ form, setForm, isOwner, onSave }: { f
           </div>
           <Check disabled={!isOwner} checked={form[INVOICE_REQUIRES_APPROVAL_KEY] === "true"} onChange={(v) => flag(INVOICE_REQUIRES_APPROVAL_KEY, v)} title="Only invoice hours the client approved" hint="Shifts waiting on the client are left off invoices until approved (or approved automatically). Shifts with an open hours query are always left off." testId="invoice-requires-approval" />
         </div>
-        <Button onClick={onSave} disabled={!isOwner}>Save settings</Button>
+        <Button onClick={onSave} disabled={!isOwner} data-testid="client-portal-save">Save settings</Button>
       </CardContent>
     </Card>
   );

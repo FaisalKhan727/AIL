@@ -54,7 +54,7 @@ export default function ClientGuards() {
                 ) : <p className="text-[13px] text-muted-foreground">Nobody is on duty here right now.</p>}
                 <div className="-mx-4 overflow-x-auto px-4">
                   <table className="w-full min-w-[420px] text-[13px]">
-                    <thead className="text-left text-[12px] text-muted-foreground"><tr><th className="h-8 pr-2 font-medium">Guards rostered</th>{data.days.map((d) => <th key={d} className="px-1 text-right font-medium">{f.ymd(d).split(" ").slice(0, 2).join(" ")}</th>)}</tr></thead>
+                    <thead className="text-left text-[12px] text-muted-foreground"><tr><th className="h-8 pr-2 font-medium">Guards rostered</th>{data.days.map((d) => <th key={d} className="px-1 text-right font-medium">{new Date(`${d}T12:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" })} {Number(d.slice(8))}</th>)}</tr></thead>
                     <tbody><tr className="h-8 border-t"><td className="pr-2 text-muted-foreground">Next 7 days</td>{l.week.map((n, i) => <td key={i} className={`num px-1 text-right ${n ? "font-medium" : "text-muted-foreground"}`}>{n || "–"}</td>)}</tr></tbody>
                   </table>
                 </div>

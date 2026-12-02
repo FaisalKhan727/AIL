@@ -24,6 +24,19 @@ interface Row {
 }
 interface Resp { week: string; sunday: string; autoApproveDays: number; rows: Row[]; totals: { shifts: number; hours: number; pending: number; approved: number; queried: number; approvable: number } }
 
+/** Table on a desktop, cards on a phone. */
+function useWide() {
+  const [wide, setWide] = React.useState(true);
+  React.useEffect(() => {
+    const m = window.matchMedia("(min-width: 768px)");
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export default function ClientTimesheets() {
@@ -38,6 +51,28 @@ export default function ClientTimesheets() {
   const [adjust, setAdjust] = React.useState<Row | null>(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["client-timesheets"] }); qc.invalidateQueries({ queryKey: ["client-overview"] }); };
   const shown = data?.week ?? week;
+  const wideScreen = useWide();
+  const actions = (r: Row) => (
+    <span className="inline-flex flex-wrap gap-1">
+      {r.canApprove && <Button size="sm" variant="outline" onClick={() => { setName(me?.name ?? ""); setApprove({ ids: [r.id], label: `${r.siteName} on ${f.day(r.rosteredStart)}` }); }}><Check /> Approve</Button>}
+      {r.canQuery && <Button size="sm" variant="ghost" onClick={() => setAdjust(r)}><PencilLine /> Request adjustment</Button>}
+    </span>
+  );
+  const queryList = (r: Row) => (
+    <ul className="space-y-1.5">
+      {r.queries.map((q) => (
+        <li key={q.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" data-testid="ts-query" data-status={q.status}>
+          <QueryBadge status={q.status} billingOnly={q.billingOnly} />
+          <span className="num">You asked for {f.time(q.proposedStart)}–{f.time(q.proposedEnd)}, {q.proposedBreakMins ?? r.breakMins} min break</span>
+          <span className="text-muted-foreground">&ldquo;{q.reason}&rdquo; · {q.createdBy}, {f.date(q.createdAt)}</span>
+          {q.decisionNote && <span>Our answer: {q.decisionNote}</span>}
+          {q.status === "OPEN" && (
+            <Button size="sm" variant="ghost" className="h-7" onClick={async () => { if (await act(() => api(`/api/client/timesheets/queries/${q.id}`, { method: "POST", body: JSON.stringify({ action: "withdraw" }) }), "Request withdrawn")) refresh(); }}>Withdraw</Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
@@ -67,6 +102,26 @@ export default function ClientTimesheets() {
                 <Button disabled={!data.totals.approvable} onClick={() => { setName(me?.name ?? ""); setApprove({ ids: null, label: `all ${data.totals.approvable} shift${data.totals.approvable === 1 ? "" : "s"} waiting this week` }); }} data-testid="ts-approve-all"><Check /> Approve all ({data.totals.approvable})</Button>
                 <span className="text-[12px] text-muted-foreground">Only finished shifts waiting for approval are included; shifts you&apos;ve asked us to adjust are left out.</span>
               </div>
+              {!wideScreen ? (
+                <ul className="space-y-3">
+                  {data.rows.map((r) => (
+                    <li key={r.id} className="space-y-2 rounded-lg border bg-card p-3 text-[13px]" data-testid="ts-row" data-shift={r.id} data-status={r.status}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0"><div className="font-medium">{f.day(r.rosteredStart)} · {r.siteName}</div><div className="text-muted-foreground">{r.guard ?? "—"}</div></div>
+                        <ApprovalBadge status={r.status} />
+                      </div>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                        <dt className="text-muted-foreground">Rostered</dt><dd className="num">{f.time(r.rosteredStart)}–{f.time(r.rosteredEnd)}</dd>
+                        <dt className="text-muted-foreground">Actual</dt><dd className="num" data-testid="ts-actual">{f.time(r.actualStart)}–{f.time(r.actualEnd)}{r.source === "CLOCK" && <span className="ml-1 text-[12px] text-muted-foreground">clocked</span>}</dd>
+                        <dt className="text-muted-foreground">Hours</dt><dd className="num">{r.hours.toFixed(2)} <span className="text-muted-foreground">({r.breakMins} min break)</span></dd>
+                      </dl>
+                      {r.approvedAt && <div className="text-[12px] text-muted-foreground">Approved by {r.approvedBy ?? "automatic approval"}, {f.date(r.approvedAt)}</div>}
+                      {r.queries.length > 0 && <div className="border-t border-dashed pt-2">{queryList(r)}</div>}
+                      {(r.canApprove || r.canQuery) && <div>{actions(r)}</div>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
               <div className="overflow-x-auto rounded-lg border bg-card">
                 <table className="w-full min-w-[860px] text-[13px]">
                   <thead className="bg-muted/50 text-left text-[12px] text-muted-foreground">
@@ -88,28 +143,13 @@ export default function ClientTimesheets() {
                             {r.approvedAt && <div className="text-[12px] text-muted-foreground">{r.approvedBy ? `${r.approvedBy}, ` : ""}{f.date(r.approvedAt)}</div>}
                           </td>
                           <td className="px-3 text-right">
-                            <span className="inline-flex gap-1">
-                              {r.canApprove && <Button size="sm" variant="outline" onClick={() => { setName(me?.name ?? ""); setApprove({ ids: [r.id], label: `${r.siteName} on ${f.day(r.rosteredStart)}` }); }}><Check /> Approve</Button>}
-                              {r.canQuery && <Button size="sm" variant="ghost" onClick={() => setAdjust(r)}><PencilLine /> Request adjustment</Button>}
-                            </span>
+                            {actions(r)}
                           </td>
                         </tr>
                         {r.queries.length > 0 && (
                           <tr className="border-t border-dashed bg-muted/20">
                             <td colSpan={9} className="px-3 py-2">
-                              <ul className="space-y-1.5">
-                                {r.queries.map((q) => (
-                                  <li key={q.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" data-testid="ts-query" data-status={q.status}>
-                                    <QueryBadge status={q.status} billingOnly={q.billingOnly} />
-                                    <span className="num">You asked for {f.time(q.proposedStart)}–{f.time(q.proposedEnd)}, {q.proposedBreakMins ?? r.breakMins} min break</span>
-                                    <span className="text-muted-foreground">&ldquo;{q.reason}&rdquo; · {q.createdBy}, {f.date(q.createdAt)}</span>
-                                    {q.decisionNote && <span>Our answer: {q.decisionNote}</span>}
-                                    {q.status === "OPEN" && (
-                                      <Button size="sm" variant="ghost" className="h-7" onClick={async () => { if (await act(() => api(`/api/client/timesheets/queries/${q.id}`, { method: "POST", body: JSON.stringify({ action: "withdraw" }) }), "Request withdrawn")) refresh(); }}>Withdraw</Button>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
+                              {queryList(r)}
                             </td>
                           </tr>
                         )}
@@ -118,6 +158,7 @@ export default function ClientTimesheets() {
                   </tbody>
                 </table>
               </div>
+              )}
             </>
           )}
         </>
