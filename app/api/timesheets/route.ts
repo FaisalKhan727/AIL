@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { actualTimes, getPaySettings, loadTimesheetRows, periodBounds, priorShiftEnds, serialiseTimesheet } from "@/lib/server/payroll";
 import { sqlTime } from "@/lib/server/shift-rows";
 import { withLogging } from "@/lib/log";
+import { prisma } from "@/lib/prisma";
 
 // Timesheets for one pay period: every assigned shift in the period that has
 // started, with worked times, flags and approval state.
@@ -31,13 +32,25 @@ async function get(req: Request) {
   for (const s of shifts) if (s.guardId && !firstStart.has(s.guardId)) firstStart.set(s.guardId, actualTimes(s).start);
   const prior = await priorShiftEnds(Array.from(firstStart.keys()), firstStart);
   const lastEnd = new Map(prior);
+  // The client's sign-off and open hours queries (client portal), by shift.
+  const [approvals, queries] = await Promise.all([
+    prisma.clientShiftApproval.findMany({ where: { companyId: auth.companyId, shift: { startAt: { gte: from, lt: until } } }, select: { shiftId: true, status: true, approvedByName: true, approvedAt: true } }),
+    prisma.clientHoursQuery.findMany({ where: { companyId: auth.companyId, status: "OPEN", shift: { startAt: { gte: from, lt: until } } }, select: { shiftId: true } }),
+  ]);
+  const approvalBy = new Map(approvals.map((a) => [a.shiftId, a]));
+  const queried = new Set(queries.map((q) => q.shiftId));
   const timesheets = shifts.map((s) => {
     const prevEnd = s.guardId ? lastEnd.get(s.guardId) ?? null : null;
     if (s.guardId) {
       const end = actualTimes(s).end;
       if (!prevEnd || end > prevEnd) lastEnd.set(s.guardId, end);
     }
-    return serialiseTimesheet(s, now, { prevEnd, minBreakHours: settings.rules.minBreakHours });
+    const a = approvalBy.get(s.id);
+    return {
+      ...serialiseTimesheet(s, now, { prevEnd, minBreakHours: settings.rules.minBreakHours }),
+      clientApproval: a ? { status: a.status, by: a.approvedByName, at: a.approvedAt } : null,
+      clientQueryOpen: queried.has(s.id),
+    };
   });
   return NextResponse.json({
     period: { start, end },

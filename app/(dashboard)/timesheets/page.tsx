@@ -52,6 +52,8 @@ interface Timesheet {
   recordedOffline?: boolean;
   breaks?: { id: string; startAt: string; endAt: string | null; paid: boolean; mins: number }[];
   pendingAdjustment?: { id: string; reason: string } | null;
+  clientApproval?: { status: string; by: string | null; at: string | null } | null;
+  clientQueryOpen?: boolean;
 }
 interface Resp { period: { start: string; end: string }; frequency: string; timesheets: Timesheet[]; allowances: AllowanceRule[]; minBreakHours: number }
 type Filter = "all" | "todo" | "flagged" | "disputed" | "approved";
@@ -139,6 +141,7 @@ export default function TimesheetsPage() {
       Flags: t.flags.map((f) => f.label).join("; "),
       "Variance vs roster (h)": variance(t),
       "Clock method": [t.clockInMethod, t.clockOutMethod].filter(Boolean).join(" / "),
+      "Client approval": t.clientQueryOpen ? "Queried" : t.clientApproval ? (t.clientApproval.status === "APPROVED_AUTO" ? "Approved (automatic)" : t.clientApproval.status === "APPROVED" ? "Approved" : t.clientApproval.status === "QUERIED" ? "Queried" : "Waiting") : "",
       Allowances: t.claims.map((c) => `${allowanceName(c.code)} × ${c.qty}`).join("; "),
       "Pay run": t.payRun ? `#${t.payRun.number}` : "",
     }));
@@ -275,6 +278,12 @@ export default function TimesheetsPage() {
                       </div>
                     )}
                     {t.pendingAdjustment && <Link href="/requests" className="mt-0.5 block text-xs text-primary hover:underline">Time correction requested</Link>}
+                    {t.clientQueryOpen && <Link href="/requests?tab=client" className="mt-0.5 block text-xs text-warning hover:underline">Client queried the hours</Link>}
+                    {!t.clientQueryOpen && t.clientApproval && (t.clientApproval.status === "APPROVED" || t.clientApproval.status === "APPROVED_AUTO") && (
+                      <div className="mt-0.5 text-xs text-success" title={t.clientApproval.at ? `${t.clientApproval.by ?? ""} ${new Date(t.clientApproval.at).toLocaleString("en-AU")}` : undefined}>
+                        {t.clientApproval.status === "APPROVED_AUTO" ? "Client approved (automatic)" : `Client approved${t.clientApproval.by ? ` by ${t.clientApproval.by}` : ""}`}
+                      </div>
+                    )}
                     {t.shortBreakWaived && <div className="mt-0.5 text-xs text-muted-foreground">Short-break penalty waived</div>}
                     {t.note && <div className="mt-0.5 truncate text-xs text-muted-foreground" title={t.note}>“{t.note}”</div>}
                   </TableCell>
