@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { jobStats } from "@/lib/jobs";
 
 /** How often each scheduled task should run (vercel.json), in minutes. */
-export const CRON_EVERY_MINS: Record<string, number> = { jobs: 1, attendance: 5, "licence-alerts": 24 * 60, "hr-reminders": 24 * 60, "labour-hire": 7 * 24 * 60 };
+export const CRON_EVERY_MINS: Record<string, number> = { jobs: 1, attendance: 5, "licence-alerts": 24 * 60, "hr-reminders": 24 * 60, "labour-hire": 7 * 24 * 60, "client-timesheets": 60 };
 
 export async function dbLatency(timeoutMs = 2000): Promise<{ up: boolean; ms: number | null }> {
   const t = Date.now();

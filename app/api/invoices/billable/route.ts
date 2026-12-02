@@ -16,5 +16,5 @@ export async function GET(req: Request) {
   const client = await prisma.client.findFirst({ where: { id: clientId, companyId: auth.companyId }, select: { id: true, invoiceDetail: true } });
   if (!client) return jsonError("client not found", 404);
   const [jobs, hourly] = await Promise.all([billableJobs(auth.companyId, client.id, dateOnly(from), dateOnly(to)), billableShifts(auth.companyId, client.id, from, to)]);
-  return NextResponse.json({ jobs, shifts: hourly.shifts, unratedSites: hourly.unratedSites, detail: client.invoiceDetail });
+  return NextResponse.json({ jobs, shifts: hourly.shifts, unratedSites: hourly.unratedSites, clientHold: hourly.clientHold, detail: client.invoiceDetail });
 }

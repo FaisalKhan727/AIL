@@ -175,8 +175,16 @@ only (one per worked shift):
 ```json
 { "id": "…", "object": "timesheet", "shiftId": "…", "employeeId": "…", "siteId": "…",
   "scheduledStart": "…", "scheduledEnd": "…", "workedStart": "…", "workedEnd": "…",
-  "breakMinutes": 30, "workedHours": 7.5, "status": "APPROVED", "approvedAt": "…", "approvedBy": "Alex Admin" }
+  "breakMinutes": 30, "workedHours": 7.5, "status": "APPROVED", "approvedAt": "…", "approvedBy": "Alex Admin",
+  "clientApproval": { "status": "APPROVED", "approvedAt": "…" } }
 ```
+
+`clientApproval` is the client's own sign-off in the client portal,
+separate from the company's approval (`status`): `PENDING`, `APPROVED`,
+`APPROVED_AUTO` (approved automatically after the company's
+auto-approval period) or `QUERIED` (the client asked for the hours to be
+adjusted). An approval is back to `PENDING` once the worked times change.
+The same object is in `timesheet.approved` webhook payloads.
 
 `workedStart`/`workedEnd` are the approved times (corrected, else clock
 times, else rostered). `workedHours` = worked time minus unpaid break, to 2

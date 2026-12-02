@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { afterId, iso, isoDateParam, notFound, pageOf, readPage, v1Error, type ApiContext } from "@/lib/server/api-v1";
-import { invoiceOut, shiftOut, shiftSelect, timesheetOut } from "@/lib/server/api-v1-shapes";
+import { invoiceOut, shiftOut, shiftSelect, timesheetOut, clientApprovalSelect } from "@/lib/server/api-v1-shapes";
 
 const bool = (v: string | null) => (v === "true" ? true : v === "false" ? false : undefined);
 
@@ -149,7 +149,7 @@ export async function listTimesheets(ctx: ApiContext) {
       ...keysetByStart(page),
     },
     orderBy: [{ startAt: "asc" }, { id: "asc" }], take: page.limit + 1,
-    select: { ...shiftSelect, tsApprovedAt: true, tsApprovedBy: true },
+    select: { ...shiftSelect, tsApprovedAt: true, tsApprovedBy: true, ...clientApprovalSelect },
   });
   return pageOf(rows, page.limit, (r) => [r.startAt.toISOString(), r.id], timesheetOut);
 }

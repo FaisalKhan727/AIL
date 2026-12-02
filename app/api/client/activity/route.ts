@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
-import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey } from "@/lib/server/client-portal";
+import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey, requireClientSection } from "@/lib/server/client-portal";
 import { portalAuthor, portalFieldOps } from "@/lib/server/field-ops/portal";
 
 // Daily activity reports: occurrence book entries at the client's locations
 // for a range of local days (default the last 7). Internal entries the office
 // hid are left out; guard names follow the company's portal setting.
 export async function GET(req: Request) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("activity");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const on = await portalFieldOps(auth.companyId);

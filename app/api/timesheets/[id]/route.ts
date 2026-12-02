@@ -6,6 +6,8 @@ import { jsonError, requireAdmin } from "@/lib/api";
 import { actorName } from "@/lib/server/crud";
 import { getPaySettings, serialiseTimesheet, timesheetInclude } from "@/lib/server/payroll";
 import { logChanges } from "@/lib/server/shift-history";
+import { adminActor } from "@/lib/server/audit";
+import { resetClientApproval } from "@/lib/server/client-timesheets";
 
 const schema = z.object({
   action: z.enum(["approve", "dispute", "reopen", "edit", "allowances"]),
@@ -46,6 +48,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         tsApprovedBy: null,
       },
     });
+    await resetClientApproval(auth.companyId, [s.id], adminActor(auth), "the timesheet times were edited");
   } else if (d.action === "allowances") {
     // Allowance claims and the short-break waiver change pay, so like an
     // edit they need approving again.

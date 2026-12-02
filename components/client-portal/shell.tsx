@@ -12,30 +12,27 @@ import { CompanyLogo } from "@/components/saas/company-logo";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
+import { PORTAL_SECTIONS, sectionForPath, type PortalSection } from "@/lib/client-timesheets";
 
-export interface ClientMe { name: string; client: string; company: string; tz: string; showNames: boolean; sites: { id: string; name: string; address: string }[]; features?: { activityLog: boolean; visitorLog: boolean } }
+export interface ClientMe { name: string; client: string; company: string; tz: string; showNames: boolean; sites: { id: string; name: string; address: string }[]; features?: { activityLog: boolean; visitorLog: boolean }; sections?: string[] }
 
 export function useClientMe() {
   return useQuery<ClientMe>({ queryKey: ["client-me"], queryFn: () => api(`/api/client/me`), staleTime: 60_000 });
 }
 
-const NAV = [
+// Each section can be hidden by the company (Settings → Client portal);
+// Overview and Security are always there.
+const NAV: { href: string; label: string; section?: PortalSection }[] = [
   { href: "/client", label: "Overview" },
-  { href: "/client/roster", label: "Roster" },
-  { href: "/client/attendance", label: "Attendance" },
-  { href: "/client/incidents", label: "Incidents" },
-  { href: "/client/activity", label: "Activity log", feature: "activityLog" as const },
-  { href: "/client/visitors", label: "Visitors", feature: "visitorLog" as const },
-  { href: "/client/patrols", label: "Patrols and alarms" },
-  { href: "/client/invoices", label: "Invoices and quotes" },
-  { href: "/client/reports", label: "Service reports" },
-  { href: "/client/requests", label: "Requests" },
+  ...PORTAL_SECTIONS.map((s) => ({ href: s.href, label: s.label, section: s.key })),
   { href: "/client/security", label: "Security" },
 ];
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const { data: me } = useClientMe();
   const path = usePathname();
+  const section = sectionForPath(path);
+  const hidden = Boolean(me?.sections && section && !me.sections.includes(section));
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b bg-card">
@@ -51,7 +48,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav aria-label="Client portal" className="mx-auto max-w-6xl overflow-x-auto px-2">
           <div className="flex w-max gap-x-1">
-            {NAV.filter((n) => !("feature" in n) || me?.features?.[n.feature as "activityLog" | "visitorLog"]).map((n) => {
+            {NAV.filter((n) => !n.section || me?.sections?.includes(n.section)).map((n) => {
               const active = n.href === "/client" ? path === "/client" : path?.startsWith(n.href);
               return (
                 <Link
@@ -67,7 +64,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-5">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-5">{hidden ? <Empty>This section isn&apos;t part of your portal. Choose another section above.</Empty> : children}</main>
     </div>
   );
 }

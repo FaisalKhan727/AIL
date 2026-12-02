@@ -33,6 +33,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/client-timesheets",
+      "schedule": "20 * * * *"
+    },
+    {
       "path": "/api/cron/jobs",
       "schedule": "* * * * *"
     }

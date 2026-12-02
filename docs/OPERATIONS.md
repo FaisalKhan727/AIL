@@ -28,6 +28,7 @@ in Postgres.
 | `/api/cron/licence-alerts` | daily 22:00 UTC | Licence expiry reminders |
 | `/api/cron/hr-reminders` | daily 22:10 UTC | Visa and employee-document expiry reminders (queued as `sms.send` jobs) |
 | `/api/cron/labour-hire` | weekly | Re-checks subcontractors' labour hire licences |
+| `/api/cron/client-timesheets` | hourly at :20 | Client timesheet approvals: puts approvals whose worked times changed back to waiting (audited), and with `client_timesheet_auto_approve_days` set, approves shifts a client didn't action within that many days of the week ending (company timezone) |
 
 Each run is recorded in `CronRun` (start, finish, ok, duration, summary) and
 shown by `/api/health`. All of them refuse requests without the right

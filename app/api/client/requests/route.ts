@@ -2,16 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
-import { jsonError, requireClient } from "@/lib/api";
+import { jsonError } from "@/lib/api";
 import { hit } from "@/lib/rate-limit";
 import { trySms } from "@/lib/server/ops";
 import { REQUEST_KINDS, REQUEST_KIND_LABEL } from "@/lib/client-portal";
-import { guarded, portalScope } from "@/lib/server/client-portal";
+import { guarded, portalScope, requireClientSection } from "@/lib/server/client-portal";
 
 const select = { id: true, siteId: true, kind: true, details: true, preferredStart: true, preferredEnd: true, status: true, response: true, respondedAt: true, createdBy: true, createdAt: true, updatedAt: true } as const;
 
 export async function GET() {
-  const auth = await requireClient();
+  const auth = await requireClientSection("requests");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const scope = await portalScope(auth);
@@ -32,7 +32,7 @@ const schema = z.object({
 
 /** A client raises a service request. The company's on-call contacts are texted if any are set. */
 export async function POST(req: Request) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("requests");
   if ("error" in auth) return auth.error;
   if (!(await hit(`client-request:${auth.userId}`, 10, 60 * 60_000)).ok) return jsonError("You've sent a lot of requests in a short time. Try again later, or call us.", 429);
   const parsed = schema.safeParse(await req.json().catch(() => null));

@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { jsonError, requireClient } from "@/lib/api";
+import { jsonError } from "@/lib/api";
+import { requireClientSection } from "@/lib/server/client-portal";
 
 // An incident photo, only when the incident is at one of this client's locations.
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("incidents");
   if ("error" in auth) return auth.error;
   const inc = await prisma.incident.findFirst({
     where: { id: params.id, companyId: auth.companyId },

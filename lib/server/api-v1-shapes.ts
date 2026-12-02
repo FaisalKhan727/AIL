@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { iso, num } from "@/lib/server/api-v1";
 import { invoiceTotals } from "@/lib/ops";
 import { docLabel } from "@/lib/billing";
+import { effectiveApproval } from "@/lib/client-timesheets";
 
 export const shiftSelect = {
   id: true, rosterId: true, siteId: true, guardId: true, startAt: true, endAt: true, role: true, notes: true, status: true,
@@ -27,7 +28,12 @@ export function shiftOut(s: ShiftRow) {
   };
 }
 
-export function timesheetOut(s: ShiftRow & { tsApprovedAt: Date | null; tsApprovedBy: string | null }) {
+/** Select for timesheetOut's client approval (a new field in v1, so not a breaking change). */
+export const clientApprovalSelect = { clientApproval: { select: { status: true, approvedAt: true, approvedStart: true, approvedEnd: true, approvedBreakMins: true } } } as const;
+type ApprovalCols = { status: string; approvedAt: Date | null; approvedStart: Date | null; approvedEnd: Date | null; approvedBreakMins: number | null } | null;
+
+export function timesheetOut(s: ShiftRow & { tsApprovedAt: Date | null; tsApprovedBy: string | null; clientApproval?: ApprovalCols }) {
+  const client = effectiveApproval(s.clientApproval ?? null, s);
   const start = s.workedStart ?? s.clockInAt ?? s.startAt;
   const end = s.workedEnd ?? s.clockOutAt ?? s.endAt;
   const mins = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60_000) - s.breakMins);
@@ -36,6 +42,8 @@ export function timesheetOut(s: ShiftRow & { tsApprovedAt: Date | null; tsApprov
     scheduledStart: iso(s.startAt), scheduledEnd: iso(s.endAt), workedStart: iso(start), workedEnd: iso(end),
     breakMinutes: s.breakMins, workedHours: Math.round((mins / 60) * 100) / 100,
     status: s.tsStatus, approvedAt: iso(s.tsApprovedAt), approvedBy: s.tsApprovedBy,
+    // The client's own sign-off in the client portal, separate from the company's approval.
+    clientApproval: { status: client, approvedAt: client === "APPROVED" || client === "APPROVED_AUTO" ? iso(s.clientApproval?.approvedAt ?? null) : null },
   };
 }
 

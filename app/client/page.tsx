@@ -11,6 +11,8 @@ interface Overview {
   days: string[];
   locations: { id: string; name: string; address: string; rosteredToday: number; rosteredNow: number; onDuty: number; unfilledNow: number; week: number[]; weekHours: number }[];
   totals: { locations: number; onDuty: number; rosteredNow: number; weekHours: number; openIncidents: number; openRequests: number };
+  sections?: string[];
+  timesheets: { pending: number; queried: number; answered: number } | null;
   alarms: { id: string; ref: number; site: string; type: string; priority: string; status: string; triggeredAt: string; responseMins: number | null; sla: string; targetMins: number }[];
 }
 
@@ -20,18 +22,21 @@ export default function ClientOverview() {
   if (isError) return <ErrorState onRetry={() => refetch()} />;
   if (isLoading || !data) return <Skeleton rows={8} />;
   const t = data.totals;
+  const on = (k: string) => !data.sections || data.sections.includes(k);
   return (
     <>
       <PortalHeading title="Overview" description={`Coverage at your locations right now, as of ${f.time(data.at)}.`} />
       <StatGrid>
-        <Stat label="On duty now" value={<span className="num">{t.onDuty}</span>} sub={`${t.rosteredNow} rostered right now`} tone={t.onDuty < t.rosteredNow ? "text-warning" : undefined} />
-        <Stat label="Rostered next 7 days" value={<span className="num">{hrs(t.weekHours)}</span>} sub={`across ${t.locations} location${t.locations === 1 ? "" : "s"}`} />
-        <Stat label="Open incidents" value={<Link href="/client/incidents" className="num hover:underline">{t.openIncidents}</Link>} sub="reported at your locations" tone={t.openIncidents ? "text-destructive" : undefined} />
-        <Stat label="Open requests" value={<Link href="/client/requests" className="num hover:underline">{t.openRequests}</Link>} sub="waiting on us" />
+        <Stat label="On duty now" value={on("guards") ? <Link href="/client/guards" className="num hover:underline" data-testid="ov-on-duty">{t.onDuty}</Link> : <span className="num" data-testid="ov-on-duty">{t.onDuty}</span>} sub={`${t.rosteredNow} rostered right now`} tone={t.onDuty < t.rosteredNow ? "text-warning" : undefined} />
+        {on("roster") && <Stat label="Rostered next 7 days" value={<span className="num">{hrs(t.weekHours)}</span>} sub={`across ${t.locations} location${t.locations === 1 ? "" : "s"}`} />}
+        {data.timesheets && <Stat label="Timesheets to approve" value={<Link href="/client/timesheets" className="num hover:underline" data-testid="ov-ts-pending">{data.timesheets.pending}</Link>} sub={data.timesheets.queried ? `${data.timesheets.queried} adjustment${data.timesheets.queried === 1 ? "" : "s"} with us` : data.timesheets.answered ? `${data.timesheets.answered} adjustment${data.timesheets.answered === 1 ? "" : "s"} answered` : "last 60 days"} tone={data.timesheets.pending ? "text-warning" : undefined} />}
+        {on("incidents") && <Stat label="Open incidents" value={<Link href="/client/incidents" className="num hover:underline">{t.openIncidents}</Link>} sub="reported at your locations" tone={t.openIncidents ? "text-destructive" : undefined} />}
+        {on("requests") && <Stat label="Open requests" value={<Link href="/client/requests" className="num hover:underline">{t.openRequests}</Link>} sub="waiting on us" />}
+        {on("licences") && <Stat label="Guard licences" value={<Link href="/client/licences" className="hover:underline">View</Link>} sub="type, expiry and verification" />}
       </StatGrid>
 
       <div className="space-y-4">
-        <Panel title="Today at your locations">
+        <Panel title="Today at your locations" action={on("guards") ? <Link href="/client/guards" className="text-[12px] text-primary hover:underline">Guards on site</Link> : undefined}>
           {data.locations.length === 0 ? <p className="text-[13px] text-muted-foreground">No locations are linked to your account yet.</p> : (
             <ul className="-my-2 divide-y">
               {data.locations.map((l) => {
@@ -49,7 +54,7 @@ export default function ClientOverview() {
           )}
         </Panel>
 
-        <Panel title="Rostered hours, next 7 days">
+        {on("roster") && <Panel title="Rostered hours, next 7 days">
           {data.locations.length === 0 ? <p className="text-[13px] text-muted-foreground">Nothing rostered.</p> : (
             <div className="-mx-4 overflow-x-auto px-4">
               <table className="w-full min-w-[560px] text-[13px]">
@@ -68,9 +73,9 @@ export default function ClientOverview() {
               </table>
             </div>
           )}
-        </Panel>
+        </Panel>}
 
-        <Panel title="Recent alarms" action={<Link href="/client/patrols" className="text-[12px] text-primary hover:underline">All alarms</Link>}>
+        {on("patrols") && <Panel title="Recent alarms" action={<Link href="/client/patrols" className="text-[12px] text-primary hover:underline">All alarms</Link>}>
           {data.alarms.length === 0 ? <Empty>No alarms at your locations.</Empty> : (
             <ul className="-my-2 divide-y">
               {data.alarms.map((a) => (
@@ -83,7 +88,7 @@ export default function ClientOverview() {
               ))}
             </ul>
           )}
-        </Panel>
+        </Panel>}
       </div>
     </>
   );

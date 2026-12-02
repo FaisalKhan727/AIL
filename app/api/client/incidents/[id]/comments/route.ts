@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { jsonError, requireClient } from "@/lib/api";
+import { jsonError } from "@/lib/api";
 import { hit } from "@/lib/rate-limit";
+import { requireClientSection } from "@/lib/server/client-portal";
 
 const schema = z.object({ text: z.string().trim().min(1, "Write a comment first.").max(2000, "Keep comments under 2,000 characters.") });
 
 // A client adds a comment to an incident's timeline. They can't change
 // anything else about the incident.
 export async function POST(req: Request, { params }: { params: { id: string } }) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("incidents");
   if ("error" in auth) return auth.error;
   if (!(await hit(`client-comment:${auth.userId}`, 20, 15 * 60_000)).ok) return jsonError("Too many comments in a short time. Try again shortly.", 429);
   const parsed = schema.safeParse(await req.json().catch(() => null));

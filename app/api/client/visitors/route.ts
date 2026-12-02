@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
-import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey } from "@/lib/server/client-portal";
+import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey, requireClientSection } from "@/lib/server/client-portal";
 import { portalFieldOps } from "@/lib/server/field-ops/portal";
 
 // Visitor log at the client's locations (only when the company shares it):
 // who is on site now and sign-ins over a range of local days. Visitors'
 // phone numbers and photos are not shared.
 export async function GET(req: Request) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("visitors");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     if (!(await portalFieldOps(auth.companyId)).visitorLog) return NextResponse.json({ error: "The visitor log isn't shared in this portal." }, { status: 404 });

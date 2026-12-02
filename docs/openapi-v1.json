@@ -2734,6 +2734,26 @@
           "approvedBy": {
             "type": "string",
             "nullable": true
+          },
+          "clientApproval": {
+            "type": "object",
+            "description": "The client's sign-off in the client portal, separate from the company's approval (status). APPROVED_AUTO: approved automatically after the company's auto-approval period. QUERIED: the client asked for the hours to be adjusted.",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "APPROVED",
+                  "APPROVED_AUTO",
+                  "QUERIED"
+                ]
+              },
+              "approvedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
           }
         }
       },

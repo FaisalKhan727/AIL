@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import type { WebhookEvent } from "@/lib/platform/webhook-sign";
 import { emit } from "@/lib/server/webhooks";
-import { incidentOut, invoiceOut, shiftOut, shiftSelect, shiftsById, timesheetOut } from "@/lib/server/api-v1-shapes";
+import { incidentOut, invoiceOut, shiftOut, shiftSelect, shiftsById, timesheetOut, clientApprovalSelect } from "@/lib/server/api-v1-shapes";
 
 async function subscribed(companyId: string, event: WebhookEvent): Promise<boolean> {
   return (await prisma.webhookEndpoint.count({ where: { companyId, active: true, events: { has: event } } }).catch(() => 0)) > 0;
@@ -32,7 +32,7 @@ export function emitShiftDeleted(companyId: string, shift: { id: string; rosterI
 export function emitTimesheetsApproved(companyId: string, shiftIds: string[]) {
   return safely("timesheet.approved", async () => {
     if (!shiftIds.length || !(await subscribed(companyId, "timesheet.approved"))) return;
-    const rows = await prisma.shift.findMany({ where: { id: { in: shiftIds }, roster: { companyId }, tsStatus: "APPROVED" }, select: { ...shiftSelect, tsApprovedAt: true, tsApprovedBy: true } });
+    const rows = await prisma.shift.findMany({ where: { id: { in: shiftIds }, roster: { companyId }, tsStatus: "APPROVED" }, select: { ...shiftSelect, tsApprovedAt: true, tsApprovedBy: true, ...clientApprovalSelect } });
     for (const r of rows) await emit(companyId, "timesheet.approved", timesheetOut(r));
   });
 }

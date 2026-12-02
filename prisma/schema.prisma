@@ -581,6 +581,9 @@ model Shift {
   swaps       ShiftSwap[]         @relation("swapFrom")
   changes     ShiftChange[]
   payRun      PayRun?             @relation(fields: [payRunId], references: [id], onDelete: SetNull)
+  // Client timesheet approval (block after ClientRequest)
+  clientApproval ClientShiftApproval?
+  clientQueries  ClientHoursQuery[]
 
   @@index([guardId])
   @@index([siteId])
@@ -2225,6 +2228,61 @@ model ClientRequest {
 }
 
 // ---- end client portal
+
+// ---- Client timesheet approval
+// A client's sign-off on a worked shift at one of their locations, separate
+// from the company's own timesheet approval (Shift.tsStatus) and from pay
+// runs. The worked times the client approved are kept, so a later change to
+// them puts the shift back to PENDING (lib/client-timesheets.ts).
+model ClientShiftApproval {
+  id                     String    @id @default(cuid())
+  companyId              String
+  clientId               String
+  shiftId                String    @unique
+  status                 String    @default("PENDING") // PENDING | APPROVED | APPROVED_AUTO | QUERIED
+  approvedAt             DateTime?
+  approvedByClientUserId String?
+  approvedByName         String? // the name the client typed when approving
+  approvedStart          DateTime? // Shift.workedStart when approved
+  approvedEnd            DateTime? // Shift.workedEnd when approved
+  approvedBreakMins      Int?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @default(now()) @updatedAt
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, clientId, status])
+}
+
+// A client asks for the hours on a shift to be adjusted. The office accepts
+// (the times go onto the timesheet, or for a shift already in a pay run onto
+// the invoice only: billingOnly) or declines with a note.
+model ClientHoursQuery {
+  id                    String    @id @default(cuid())
+  companyId             String
+  clientId              String
+  shiftId               String
+  proposedStart         DateTime?
+  proposedEnd           DateTime?
+  proposedBreakMins     Int?
+  reason                String
+  status                String    @default("OPEN") // OPEN | ACCEPTED | DECLINED | WITHDRAWN
+  billingOnly           Boolean   @default(false)
+  createdByClientUserId String
+  createdByName         String
+  createdAt             DateTime  @default(now())
+  decidedBy             String?
+  decidedAt             DateTime?
+  decisionNote          String?
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([clientId, createdAt])
+  @@index([shiftId])
+}
+
+// ---- end client timesheet approval
 
 // A break taken during a shift, recorded from the staff app or kiosk.
 model ShiftBreak {

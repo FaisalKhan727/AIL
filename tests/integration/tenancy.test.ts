@@ -54,6 +54,15 @@ import * as mForms from "@/app/api/m/forms/route";
 import * as clientActivity from "@/app/api/client/activity/route";
 import * as clientEntryPhoto from "@/app/api/client/activity/[id]/photo/route";
 import * as clientVisitors from "@/app/api/client/visitors/route";
+import * as clientGuards from "@/app/api/client/guards/route";
+import * as clientLicences from "@/app/api/client/licences/route";
+import * as clientTimesheets from "@/app/api/client/timesheets/route";
+import * as clientApprove from "@/app/api/client/timesheets/approve/route";
+import * as clientQueries from "@/app/api/client/timesheets/queries/route";
+import * as clientQueryId from "@/app/api/client/timesheets/queries/[id]/route";
+import * as adminClientQueries from "@/app/api/client-queries/route";
+import * as adminClientQuery from "@/app/api/client-queries/[id]/route";
+import * as clientPortalSections from "@/app/api/clients/[id]/portal-sections/route";
 
 let A: Seeded;
 let B: Seeded;
@@ -159,6 +168,22 @@ describe("client portal user of company A", () => {
     // A forged session naming B's company is refused by the database re-check.
     asClient({ id: A.clientUser.id, companyId: B.companyId, clientId: B.client.id, name: "forged" });
     expect((await call(clientIncidents.GET, { path: "/api/client/incidents" })).status).toBe(401);
+  });
+
+  it("client timesheets, guards and licences only cover its own client's shifts (client-timesheets.test.ts covers the rest)", async () => {
+    asClient({ id: A.clientUser.id, companyId: A.companyId, clientId: A.client.id, name: A.clientUser.name });
+    for (const h of [clientGuards.GET, clientLicences.GET, clientTimesheets.GET, clientQueries.GET]) expect((await call(h, { path: "/api/client/x" })).status).toBe(200);
+    expect((await call(clientApprove.POST, { method: "POST", body: { shiftIds: [B.shift.id], name: "Forged" } })).status).toBe(404);
+    expect((await call(clientQueries.POST, { method: "POST", body: { shiftId: B.shift.id, breakMins: 0, reason: "Not right at all" } })).status).toBe(404);
+    const bq = await prisma.clientHoursQuery.create({ data: { companyId: B.companyId, clientId: B.client.id, shiftId: B.shift.id, reason: "B's query", createdByClientUserId: B.clientUser.id, createdByName: "B" } });
+    expect((await call(clientQueryId.POST, { method: "POST", params: { id: bq.id }, body: { action: "withdraw" } })).status).toBe(404);
+    // Console endpoints for client queries and portal sections are company-scoped too.
+    asAdmin({ ...A.owner, companyId: A.companyId });
+    expect(JSON.stringify((await call(adminClientQueries.GET, { path: "/api/client-queries?status=all" })).json)).not.toContain(bq.id);
+    expect((await call(adminClientQuery.POST, { method: "POST", params: { id: bq.id }, body: { action: "decline", note: "nope" } })).status).toBe(404);
+    expect((await call(clientPortalSections.GET, { params: { id: B.client.id } })).status).toBe(404);
+    expect((await call(clientPortalSections.PUT, { method: "PUT", params: { id: B.client.id }, body: { sections: [] } })).status).toBe(404);
+    expect(await prisma.clientHoursQuery.count({ where: { id: bq.id, status: "OPEN" } })).toBe(1);
   });
 });
 

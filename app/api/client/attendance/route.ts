@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
 import { deliveredHours, guardLabel, NOT_DELIVERABLE, rosteredHours, shiftActual, summariseBySite } from "@/lib/client-portal";
-import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey } from "@/lib/server/client-portal";
+import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey, requireClientSection } from "@/lib/server/client-portal";
 
 // Completed shifts at the client's locations between ?from and ?to (local
 // dates, inclusive, up to 93 days): scheduled vs actual times and hours
 // delivered against hours rostered. Actual times come from the approved
 // timesheet, otherwise from the guard's clock-in and clock-out.
 export async function GET(req: Request) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("attendance");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const scope = await portalScope(auth);

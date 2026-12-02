@@ -5,6 +5,8 @@ import { docLabel, priceShift, staticGuardLines, type BillableShift, type Invoic
 import { actualTimes, getPaySettings, holidaySet, periodBounds } from "@/lib/server/payroll";
 import { allocateInvoiceNumber, getDocSettings } from "@/lib/server/documents";
 import { formatInTimeZone } from "date-fns-tz";
+import { billableForClient, proposedTimes } from "@/lib/client-timesheets";
+import { invoiceRequiresClientApproval } from "@/lib/server/client-timesheets";
 
 export const invoiceInclude = {
   client: true,
@@ -41,7 +43,8 @@ export async function billableShifts(companyId: string, clientId: string | null,
   const [{ tz, homeState }, holidays, docs] = await Promise.all([getPaySettings(companyId), holidaySet(companyId), getDocSettings(companyId)]);
   const night = { start: docs.template.nightStart, end: docs.template.nightEnd };
   const { from, to } = periodBounds(start, end, tz);
-  const shifts = await prisma.shift.findMany({
+  const requireApproval = await invoiceRequiresClientApproval(companyId);
+  const all = await prisma.shift.findMany({
     where: {
       companyId,
       tsStatus: "APPROVED",
@@ -50,16 +53,33 @@ export async function billableShifts(companyId: string, clientId: string | null,
       site: clientId ? { companyId, clientId } : { companyId, clientId: { not: null } },
       startAt: { gte: from, lt: to },
     },
-    include: { site: { select: { name: true, clientId: true, state: true, ...rateSelect } }, guard: { select: { firstName: true, lastName: true } } },
+    include: {
+      site: { select: { name: true, clientId: true, state: true, ...rateSelect } }, guard: { select: { firstName: true, lastName: true } },
+      // Client timesheet approval (lib/server/client-timesheets.ts).
+      clientApproval: { select: { status: true, approvedStart: true, approvedEnd: true, approvedBreakMins: true } },
+      clientQueries: { where: { OR: [{ status: "OPEN" }, { status: "ACCEPTED", billingOnly: true }] }, orderBy: { decidedAt: "desc" }, select: { status: true, proposedStart: true, proposedEnd: true, proposedBreakMins: true } },
+    },
     orderBy: { startAt: "asc" },
+  });
+  // Open client queries always hold a shift back; with client approval
+  // required, so does anything the client hasn't approved.
+  let awaitingClient = 0;
+  let queried = 0;
+  const shifts = all.filter((s) => {
+    const v = billableForClient({ ...s, openQueries: s.clientQueries.filter((q) => q.status === "OPEN").length, approval: s.clientApproval }, requireApproval);
+    if (v === "QUERIED") queried++;
+    if (v === "AWAITING_CLIENT") awaitingClient++;
+    return v === "OK";
   });
   const unratedByClient = new Map<string, Set<string>>();
   const rows: (BillableShift & { clientId: string })[] = [];
   for (const s of shifts) {
     const cid = s.site.clientId!;
     if (s.site.billRate === null) { unratedByClient.set(cid, (unratedByClient.get(cid) ?? new Set()).add(s.site.name)); continue; }
-    const t = actualTimes(s);
-    const parts = priceShift({ ...t, breakMins: s.breakMins, state: s.site.state ?? homeState }, siteRates(s.site), holidays, tz, night);
+    // A client's query accepted for billing only (the shift was already paid) sets the billed hours.
+    const billed = s.clientQueries.find((q) => q.status === "ACCEPTED");
+    const t = billed ? proposedTimes(billed, { ...actualTimes(s), breakMins: s.breakMins }) : { ...actualTimes(s), breakMins: s.breakMins };
+    const parts = priceShift({ start: t.start, end: t.end, breakMins: t.breakMins, state: s.site.state ?? homeState }, siteRates(s.site), holidays, tz, night);
     rows.push({
       id: s.id,
       clientId: cid,
@@ -75,7 +95,7 @@ export async function billableShifts(companyId: string, clientId: string | null,
     });
   }
   const unratedSites = Array.from(new Set(Array.from(unratedByClient.values()).flatMap((x) => Array.from(x))));
-  return { shifts: rows, unratedSites, unratedByClient };
+  return { shifts: rows, unratedSites, unratedByClient, clientHold: { requireApproval, awaitingClient, queried } };
 }
 
 export interface CreateInvoiceInput {

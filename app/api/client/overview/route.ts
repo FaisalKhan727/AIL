@@ -4,6 +4,8 @@ import { requireClient } from "@/lib/api";
 import { responseSla } from "@/lib/ops";
 import { coverageBySite, dayKeys, hoursByDay, NOT_DELIVERABLE, responseMinutes } from "@/lib/client-portal";
 import { addDayKey, guarded, localMidnight, portalScope, todayKey } from "@/lib/server/client-portal";
+import { timesheetsWaiting } from "@/lib/server/client-timesheets";
+import type { PortalSection } from "@/lib/client-timesheets";
 
 const OPEN_INCIDENT = ["OPEN", "UNDER_REVIEW", "ESCALATED"];
 
@@ -20,7 +22,8 @@ export async function GET() {
     const weekEnd = localMidnight(addDayKey(today, 7), scope.tz);
     const days = dayKeys(now, 7, scope.tz);
     const ids = scope.siteIds;
-    const [shifts, openIncidents, alarms, openRequests] = await Promise.all([
+    const on = (k: PortalSection) => scope.sections.includes(k);
+    const [shifts, openIncidents, alarms, openRequests, waiting] = await Promise.all([
       prisma.shift.findMany({
         where: {
           companyId: auth.companyId,
@@ -31,14 +34,15 @@ export async function GET() {
         },
         select: { siteId: true, guardId: true, startAt: true, endAt: true, breakMins: true, status: true, clockInAt: true, clockOutAt: true, publishedAt: true, roster: { select: { status: true } } },
       }),
-      prisma.incident.count({ where: { companyId: auth.companyId, siteId: { in: ids }, status: { in: OPEN_INCIDENT } } }),
-      prisma.alarm.findMany({
+      on("incidents") ? prisma.incident.count({ where: { companyId: auth.companyId, siteId: { in: ids }, status: { in: OPEN_INCIDENT } } }) : 0,
+      !on("patrols") ? [] : prisma.alarm.findMany({
         where: { companyId: auth.companyId, siteId: { in: ids } },
         orderBy: { triggeredAt: "desc" },
         take: 6,
         select: { id: true, ref: true, siteId: true, type: true, priority: true, status: true, triggeredAt: true, onSceneAt: true, resolvedAt: true, outcome: true },
       }),
-      prisma.clientRequest.count({ where: { companyId: auth.companyId, clientId: auth.clientId, status: { in: ["NEW", "ACKNOWLEDGED"] } } }),
+      on("requests") ? prisma.clientRequest.count({ where: { companyId: auth.companyId, clientId: auth.clientId, status: { in: ["NEW", "ACKNOWLEDGED"] } } }) : 0,
+      on("timesheets") ? timesheetsWaiting(auth.companyId, ids, now) : null,
     ]);
     // Coverage counts every shift running today; the week ahead only what's been published.
     const coverage = coverageBySite(shifts, now, today, scope.tz);
@@ -54,6 +58,8 @@ export async function GET() {
       });
     return NextResponse.json({
       at: now.toISOString(),
+      sections: scope.sections,
+      timesheets: waiting,
       days,
       locations,
       totals: {

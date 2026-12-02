@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
-import { guarded, portalScope } from "@/lib/server/client-portal";
+import { guarded, portalScope, requireClientSection } from "@/lib/server/client-portal";
 
 // Incidents reported at the client's locations, newest first, with their
 // timeline. Internal fields (who it's assigned to, the notify flag) are left out.
 export async function GET() {
-  const auth = await requireClient();
+  const auth = await requireClientSection("incidents");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const scope = await portalScope(auth);

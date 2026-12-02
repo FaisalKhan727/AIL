@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
 import { clientShiftStatus, guardLabel, NOT_DELIVERABLE, rosteredHours } from "@/lib/client-portal";
-import { addDayKey, dayParam, guarded, localMidnight, portalScope, publishedShift, todayKey, verifiedGuards } from "@/lib/server/client-portal";
+import { addDayKey, dayParam, guarded, localMidnight, portalScope, publishedShift, todayKey, verifiedGuards, requireClientSection } from "@/lib/server/client-portal";
 
 // Upcoming shifts at the client's locations (?from=yyyy-MM-dd&days=14, up to
 // 62 days). Guards are named only when the company allows it.
 export async function GET(req: Request) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("roster");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const scope = await portalScope(auth);

@@ -12,6 +12,7 @@ import { api } from "@/lib/fetcher";
 import { useToast } from "@/components/ui/toast";
 import { fmtInTz } from "@/lib/date";
 import { LEAVE_LABEL } from "@/lib/scheduling/self-service";
+import { ClientQueriesPanel, useOpenClientQueries } from "@/components/clients/client-queries";
 
 interface ShiftRef { id: string; startAt: string; endAt: string; site: { name: string } }
 interface ConflictRef { severity: "block" | "warn"; message: string }
@@ -32,7 +33,7 @@ interface Adjustment {
   shift: ShiftRef & { clockInAt: string | null; clockOutAt: string | null; clockInMethod: string | null; workedStart: string | null; workedEnd: string | null; breakMins: number };
 }
 interface Resp { claims: Claim[]; swaps: Swap[]; leave: Leave[]; adjustments: Adjustment[] }
-type TabKey = "claims" | "swaps" | "leave" | "adjustments" | "cover";
+type TabKey = "claims" | "swaps" | "leave" | "adjustments" | "cover" | "client";
 interface Ranked { guardId: string; name: string; score: number; reasons: string[]; warnings: string[] }
 interface CoverShift {
   id: string; rosterId: string; startAt: string; endAt: string; siteName: string; state: "DECLINED" | "OPEN";
@@ -93,6 +94,7 @@ export default function RequestsPage() {
   React.useEffect(() => {
     if (!data || landed.current) return;
     landed.current = true;
+    if (window.location.search.includes("tab=client")) return setTab("client");
     if (!data.claims.length) setTab(data.swaps.some((s) => s.status === "ACCEPTED") || (data.swaps.length && !data.leave.length) ? "swaps" : data.leave.length ? "leave" : data.adjustments.length ? "adjustments" : "claims");
   }, [data]);
 
@@ -105,6 +107,7 @@ export default function RequestsPage() {
     return done;
   }
 
+  const clientQueries = useOpenClientQueries();
   const pendingSwaps = data?.swaps.filter((s) => s.status === "ACCEPTED").length ?? 0;
   const isBusy = (k: TabKey, id: string) => busy === `${k}:${id}`;
 
@@ -124,6 +127,7 @@ export default function RequestsPage() {
           { key: "leave", label: "Leave", count: data?.leave.length },
           { key: "adjustments", label: "Time corrections", count: data?.adjustments.length },
           { key: "cover", label: "Cover needed", count: cover.data?.shifts.length },
+          { key: "client", label: "Client queries", count: clientQueries.data?.queries.length },
         ]}
       />
 
@@ -237,6 +241,8 @@ export default function RequestsPage() {
               ))}
             </ul>
           ))}
+
+          {tab === "client" && <ClientQueriesPanel />}
 
           {tab === "adjustments" && (data.adjustments.length === 0 ? (
             <EmptyState title="No time corrections waiting">When someone forgets to clock in or out, or records the wrong time, they can ask for a correction in the staff app. The original clock record is kept either way.</EmptyState>

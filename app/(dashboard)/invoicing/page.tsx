@@ -21,7 +21,7 @@ interface Invoice {
 }
 interface Billable { id: string; date: string; code: string; name: string; status: string; scanned: number; stopCount: number; rate: number; amount: number }
 interface BillableShift { id: string; date: string; startTime: string; endTime: string; siteName: string; guardName: string; role: string | null; hours: number; amount: number; parts: { rateType: RateType; hours: number; rate: number; amount: number }[] }
-interface BillableResp { jobs: Billable[]; shifts: BillableShift[]; unratedSites: string[]; detail: string }
+interface BillableResp { jobs: Billable[]; shifts: BillableShift[]; unratedSites: string[]; detail: string; clientHold?: { requireApproval: boolean; awaitingClient: number; queried: number } }
 interface Extra { description: string; quantity: string; unitPrice: string }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -180,6 +180,13 @@ function Builder({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: 
             </div>
             {billable?.unratedSites.length ? (
               <p className="notice-warn rounded-md border px-3 py-2 text-xs">Approved hours at {billable.unratedSites.join(", ")} can&apos;t be billed until the location has a bill rate. <Link href="/invoicing/rates" className="underline">Set bill rates</Link>.</p>
+            ) : null}
+            {billable?.clientHold && (billable.clientHold.awaitingClient > 0 || billable.clientHold.queried > 0) ? (
+              <p className="notice-warn rounded-md border px-3 py-2 text-xs" data-testid="client-hold">
+                {billable.clientHold.awaitingClient > 0 && <>{billable.clientHold.awaitingClient} approved {billable.clientHold.awaitingClient === 1 ? "shift is" : "shifts are"} waiting on the client&apos;s approval in the client portal. </>}
+                {billable.clientHold.queried > 0 && <>{billable.clientHold.queried} {billable.clientHold.queried === 1 ? "shift has" : "shifts have"} an open hours query from the client (<Link href="/requests?tab=client" className="underline">Requests</Link>). </>}
+                They&apos;re left off until then.
+              </p>
             ) : null}
             <div className="max-h-56 overflow-y-auto rounded-md border">
               <table className="w-full text-sm">

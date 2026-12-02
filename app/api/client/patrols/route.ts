@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
 import { patrolCompletion, responseSla } from "@/lib/ops";
 import { responseMinutes } from "@/lib/client-portal";
-import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey } from "@/lib/server/client-portal";
+import { addDayKey, dayParam, guarded, localMidnight, portalScope, todayKey, requireClientSection } from "@/lib/server/client-portal";
 
 const CLOSED = ["COMPLETED", "PARTIAL", "MISSED"];
 
 // Patrol jobs on the client's runs and alarm responses at their locations,
 // between ?from and ?to (local dates, inclusive, up to 93 days).
 export async function GET(req: Request) {
-  const auth = await requireClient();
+  const auth = await requireClientSection("patrols");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const scope = await portalScope(auth);

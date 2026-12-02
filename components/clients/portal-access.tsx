@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/fetcher";
 import { Pill, useAct } from "@/components/ops/kit";
+import { PORTAL_SECTIONS, type PortalSection } from "@/lib/client-timesheets";
 
 interface U { id: string; email: string; name: string; disabledAt: string | null; lastLoginAt: string | null }
 
@@ -30,7 +31,7 @@ export function ClientPortalAccessDialog({ client: cl, onClose }: { client: { id
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Client portal access · {cl.name}</DialogTitle>
-          <DialogDescription>People here can sign in at {login} to see {cl.name}&apos;s locations: today&apos;s coverage, the upcoming roster, attendance, incidents, patrols and alarms, and their invoices and quotes. They can raise service requests and comment on incidents. They can&apos;t see other clients or change anything else.</DialogDescription>
+          <DialogDescription>People here can sign in at {login} to see {cl.name}&apos;s locations: today&apos;s coverage and guards on site, the upcoming roster, attendance, timesheets to approve, guard licences, incidents, patrols and alarms, and their invoices and quotes (whichever sections you share). They can approve timesheets, ask for hours to be adjusted, raise service requests and comment on incidents. They can&apos;t see other clients or change anything else.</DialogDescription>
         </DialogHeader>
         {secret && (
           <div className="rounded-lg border border-success/25 bg-success/[0.06] p-3 text-[13px]">
@@ -61,8 +62,43 @@ export function ClientPortalAccessDialog({ client: cl, onClose }: { client: { id
           <div className="space-y-1.5"><Label htmlFor="cpu-e">Email</Label><Input id="cpu-e" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           <Button type="submit">Give access</Button>
         </form>
+        <PortalSectionsEditor clientId={cl.id} />
         <DialogFooter><Button variant="outline" onClick={onClose}>Done</Button></DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** This client's own list of portal sections, or the company's (Settings → Client portal). Owner only. */
+function PortalSectionsEditor({ clientId }: { clientId: string }) {
+  const act = useAct();
+  const qc = useQueryClient();
+  const key = ["client-portal-sections", clientId];
+  const { data } = useQuery<{ override: PortalSection[] | null; company: PortalSection[]; effective: PortalSection[] }>({ queryKey: key, queryFn: () => api(`/api/clients/${clientId}/portal-sections`) });
+  const [draft, setDraft] = React.useState<PortalSection[] | null>(null);
+  React.useEffect(() => { setDraft(data ? data.override : null); }, [data]);
+  if (!data) return null;
+  const custom = draft !== null;
+  const list = draft ?? data.company;
+  const save = async (sections: PortalSection[] | null) => {
+    if (await act(() => api(`/api/clients/${clientId}/portal-sections`, { method: "PUT", body: JSON.stringify({ sections }) }), "Portal sections saved")) qc.invalidateQueries({ queryKey: key });
+  };
+  return (
+    <details className="rounded-lg border px-4 py-2.5 text-[13px]">
+      <summary className="cursor-pointer font-medium">Sections this client sees <span className="font-normal text-muted-foreground">({data.override ? "own list" : "company default"})</span></summary>
+      <div className="mt-2 space-y-2">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={custom} onChange={(e) => setDraft(e.target.checked ? [...data.company] : null)} /> Use a different list for this client</label>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+          {PORTAL_SECTIONS.map((s) => (
+            <label key={s.key} className={`flex items-center gap-2 ${custom ? "" : "text-muted-foreground"}`}>
+              <input type="checkbox" disabled={!custom} checked={list.includes(s.key)} onChange={(e) => setDraft(PORTAL_SECTIONS.map((x) => x.key).filter((k) => (k === s.key ? e.target.checked : list.includes(k))))} />
+              {s.label}
+            </label>
+          ))}
+        </div>
+        <Button size="sm" variant="outline" onClick={() => save(draft)}>Save sections</Button>
+        <p className="text-[12px] text-muted-foreground">Only an owner can change this.</p>
+      </div>
+    </details>
   );
 }

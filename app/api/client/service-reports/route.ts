@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireClient } from "@/lib/api";
-import { guarded } from "@/lib/server/client-portal";
+import { guarded, requireClientSection } from "@/lib/server/client-portal";
 import { serviceReportsForClient } from "@/lib/server/service-reports";
 
 // Service reports issued to this client, newest first, each with its view link.
 export async function GET() {
-  const auth = await requireClient();
+  const auth = await requireClientSection("reports");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const rows = await serviceReportsForClient(auth.companyId, auth.clientId);

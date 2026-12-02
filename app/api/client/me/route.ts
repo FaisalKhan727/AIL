@@ -16,6 +16,8 @@ export async function GET() {
       showNames: scope.showNames,
       // Field operations sections the company shares (lib/server/field-ops/portal.ts).
       features: fieldOps,
+      // Sections the company shares with this client (Settings → Client portal).
+      sections: scope.sections.filter((s) => (s !== "activity" || fieldOps.activityLog) && (s !== "visitors" || fieldOps.visitorLog)),
       sites: scope.sites.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name, address: s.address })),
     });
   });

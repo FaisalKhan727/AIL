@@ -7,6 +7,8 @@ import { logChanges } from "@/lib/server/shift-history";
 import { trySms } from "@/lib/server/ops";
 import { getPaySettings } from "@/lib/server/payroll";
 import { formatInTimeZone } from "date-fns-tz";
+import { adminActor } from "@/lib/server/audit";
+import { resetClientApproval } from "@/lib/server/client-timesheets";
 
 const schema = z.object({ action: z.enum(["approve", "decline"]), note: z.string().trim().max(300).optional() });
 
@@ -66,6 +68,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       before: { workedStart: s.workedStart, workedEnd: s.workedEnd, breakMins: s.breakMins, clockInAt: s.clockInAt, clockOutAt: s.clockOutAt, tsStatus: s.tsStatus },
       after: { ...next, tsStatus: "PENDING", requestId: adj.id },
     }]);
+    await resetClientApproval(companyId, [s.id], adminActor(auth), "the employee's time correction was approved");
   }
   const guard = await prisma.guard.findFirst({ where: { id: adj.guardId, companyId }, select: { id: true, firstName: true, phone: true } });
   if (guard) {

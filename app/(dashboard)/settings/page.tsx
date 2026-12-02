@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/fetcher";
 import { SecurityCard } from "@/components/platform/security-card";
+import { ClientPortalSettingsCard } from "@/components/client-portal/settings-card";
 
 interface SettingsResp {
   settings: Record<string, string>;
@@ -249,30 +250,7 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Client portal</CardTitle>
-            <CardDescription>What your clients see when they sign in to check their locations, roster, attendance and invoices. Give a client access from the Clients page.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                disabled={!isOwner}
-                checked={form.client_portal_show_names === "true"}
-                onChange={(e) => setForm((f) => ({ ...f, client_portal_show_names: e.target.checked ? "true" : "false" }))}
-              />
-              <span>
-                <span className="font-medium">Show guard names to clients</span>
-                <span className="block text-xs text-muted-foreground">
-                  When off, clients see &ldquo;Guard&rdquo; and whether the guard&apos;s licence is verified, not who it is. Owner only.
-                </span>
-              </span>
-            </label>
-            <Button onClick={save} disabled={!isOwner}>Save settings</Button>
-          </CardContent>
-        </Card>
+        <ClientPortalSettingsCard form={form} setForm={setForm} isOwner={isOwner} onSave={save} />
 
         <Card className="lg:col-span-2">
           <CardHeader>

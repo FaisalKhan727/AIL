@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireClient } from "@/lib/api";
 import { invoiceInclude, serialiseInvoice } from "@/lib/server/invoices";
 import { newPublicToken, quoteInclude, serialiseQuote } from "@/lib/server/documents";
-import { guarded, portalScope } from "@/lib/server/client-portal";
+import { guarded, portalScope, requireClientSection } from "@/lib/server/client-portal";
 
 // The client's issued invoices (never drafts or voided ones) and the quotes
 // sent to them. Each links to the existing client view (/i/<token>,
 // /q/<token>), where a quote is accepted or declined.
 export async function GET() {
-  const auth = await requireClient();
+  const auth = await requireClientSection("invoices");
   if ("error" in auth) return auth.error;
   return guarded(async () => {
     const scope = await portalScope(auth);
