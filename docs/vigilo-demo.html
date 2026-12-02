@@ -734,6 +734,11 @@ body.dragging .sched td > * { pointer-events: none; }
 #tp-list li[aria-selected="true"] { color: var(--accent); font-weight: 500; }
 .tdt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem); gap: 8px; }
 .trange .field > label:empty { display: none; }
+.days7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.days7 > span { display: grid; justify-items: center; gap: 2px; padding: 6px 0; border: 1px solid var(--line); border-radius: 6px; }
+.li.cpts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.li.cpts:last-child { border-bottom: 0; }
+.li.cpts .grow { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
 </style>
 <div id="app"></div><div id="modal"></div><div id="toasts" class="toasts" aria-live="polite"></div>
 <script>
@@ -2567,7 +2572,7 @@ function invPaid(inv) { return inv.status === "PAID" && !inv.payments.length ? i
 function invBalance(inv) { return r2(invTotals(inv).total - invPaid(inv)); }
 function hourlyAvailable(cid) {
   const sites = S.sites.filter((s) => s.client === cid);
-  const ok = S.timesheets.filter((t) => t.status === "APPROVED" && !t.invoice && sites.some((s) => s.id === t.site));
+  const ok = S.timesheets.filter((t) => t.status === "APPROVED" && !t.invoice && sites.some((s) => s.id === t.site) && !cqOpen(t) && (!S.cportal.invoiceOnly || caOk(t)));
   return { rows: ok.filter((t) => SITE(t.site).bill), unrated: [...new Set(ok.filter((t) => !SITE(t.site).bill).map((t) => sname(t.site)))] };
 }
 function tsLine(t) {
@@ -2624,7 +2629,7 @@ function pageTimesheets() {
         <td class="mono small muted">${hm(t.rs)}–${hm(t.re)}</td>
         <td style="white-space:nowrap"><span class="mono">${hm(start)}–${hm(end)}</span> <span class="pill t-${src[1]}">${src[0]}</span>${t.method ? ` <span class="small muted" data-method title="${t.dist != null ? `${t.dist} m from the location at clock-in` : ""}">${CLOCK_METHOD[t.method] || t.method}</span>` : ""}${(() => { const v = tsVariance(t); return src[0] !== "Roster" && Math.abs(v) >= 0.25 ? `<div class="num small ${v > 0 ? "warn-t" : "muted"}" data-variance>${v > 0 ? "+" : ""}${v.toFixed(2)} h vs roster</div>` : ""; })()}</td>
         <td class="r mono small">${t.brk ? `${t.brk}m` : "—"}${t.breaks?.length ? `<div class="small muted" title="${t.breaks.map((b) => `${hm(b[0])}–${hm(b[1])}`).join(", ")}">${t.breaks.length} recorded</div>` : ""}</td><td class="r mono"><b>${tsHours(t).toFixed(2)}</b></td>
-        <td class="small">${fl.length ? fl.map((f) => `<span class="warn-t" style="display:block;white-space:nowrap">${ic("warn")} ${esc(f)}</span>`).join("") : '<span class="muted">—</span>'}${(t.claims || []).length ? `<div style="margin-top:3px">${t.claims.map((c) => `<span class="pill t-blue">${esc(allowRule(c.code)?.name || c.code)}${c.qty !== 1 ? ` × ${c.qty}` : ""}</span>`).join(" ")}</div>` : ""}${pendingCorrection(t) ? `<button class="link small" style="display:block;margin-top:3px" data-a="go" data-r="requests" data-tab="adjustments">Time correction requested</button>` : ""}${t.waive ? '<div class="muted">Short-break penalty waived</div>' : ""}${t.note ? `<div class="muted">“${esc(t.note)}”</div>` : ""}</td>
+        <td class="small">${fl.length ? fl.map((f) => `<span class="warn-t" style="display:block;white-space:nowrap">${ic("warn")} ${esc(f)}</span>`).join("") : '<span class="muted">—</span>'}${(t.claims || []).length ? `<div style="margin-top:3px">${t.claims.map((c) => `<span class="pill t-blue">${esc(allowRule(c.code)?.name || c.code)}${c.qty !== 1 ? ` × ${c.qty}` : ""}</span>`).join(" ")}</div>` : ""}${pendingCorrection(t) ? `<button class="link small" style="display:block;margin-top:3px" data-a="go" data-r="requests" data-tab="adjustments">Time correction requested</button>` : ""}${tsClientBadge(t)}${t.waive ? '<div class="muted">Short-break penalty waived</div>' : ""}${t.note ? `<div class="muted">“${esc(t.note)}”</div>` : ""}</td>
         <td style="white-space:nowrap">${pill(t.status === "PENDING" ? "PENDING" : t.status)}${run ? ` <span class="small muted">${ic("lock")} Run ${run.num}</span>` : ""}</td>
         <td class="r" style="white-space:nowrap">${run ? '<span class="small muted">Locked</span>' : `${t.status !== "APPROVED" ? `<button class="btn sm primary" data-a="tsApprove" data-id="${t.id}">Approve</button>` : ""}
           <button class="btn sm ghost" aria-label="Edit times" data-a="modal" data-m="tsEdit" data-id="${t.id}">${ic("pencil")}</button>
@@ -4003,9 +4008,9 @@ function reqData() {
   const now = Date.now();
   const claims = S.claims.filter((c) => S.shifts.some((s) => s.id === c.shift && !s.guard));
   const cover = S.shifts.filter((s) => s.cover && shiftAbs(s).en.getTime() > now);
-  return { claims, swaps: S.swaps, leave: S.leave.filter((l) => l.status === "PENDING"), adjustments: S.corrections.filter((c) => c.status === "PENDING"), cover };
+  return { claims, swaps: S.swaps, leave: S.leave.filter((l) => l.status === "PENDING"), adjustments: S.corrections.filter((c) => c.status === "PENDING"), cover, client: (S.cqueries || []).filter((q) => q.status === "OPEN") };
 }
-const reqCount = () => { const d = reqData(); return d.claims.length + d.swaps.filter((s) => s.status === "ACCEPTED").length + d.leave.length + d.adjustments.length + d.cover.length; };
+const reqCount = () => { const d = reqData(); return d.claims.length + d.swaps.filter((s) => s.status === "ACCEPTED").length + d.leave.length + d.adjustments.length + d.cover.length + d.client.length; };
 function reqRow(title, sub, body, actions, attrs = "") {
   return `<li class="req" ${attrs}><div class="grow" style="display:grid;gap:6px;min-width:0"><div class="t1">${title}</div><div class="small muted">${sub}</div>${body}</div><div class="row acts">${actions}</div></li>`;
 }
@@ -4035,8 +4040,9 @@ function pageRequests() {
         rk.length ? `<ol class="rank">${rk.map((r, i) => `<li><span class="num muted">${i + 1}</span><b style="font-weight:500">${esc(r.name)}</b>${i === 0 ? `<span class="small muted">${esc(r.reasons.join(" · "))}</span>` : ""}${r.warnings.length ? `<span class="small warn-t">${esc(r.warnings.join(" "))}</span>` : ""}<button class="btn sm ${i === 0 ? "primary" : "ghost"}" style="margin-left:auto" data-a="coverAssign" data-id="${s.id}" data-g="${r.id}">${ic("check")}Assign</button></li>`).join("")}</ol>` : `<p class="small bad-t" style="margin:0">No one can cover it.</p>`,
         `<button class="btn sm" data-a="go" data-r="rosters">Schedule</button><button class="btn sm" data-a="coverOffer" data-id="${s.id}" ${rk.length ? "" : "disabled"}>Offer to top ${Math.min(N, rk.length || N)}</button>`, `data-kind="cover"`); }).join("")}</ul>`
     : empty("Nothing needs cover", `When someone declines a shift, or you release a shift because they can't make it (from the shift on the schedule), it shows here with the best replacements ranked.${S.att.coverMode === "offer" ? ` Declined shifts are offered to the best ${S.att.coverCount} automatically.` : " Settings can offer declined shifts to the best replacements automatically."}`);
-  return ph("Requests", "Open-shift claims, swaps, leave, time corrections and shifts that need cover. Each decision is texted to the people involved.", `<button class="btn" data-a="go" data-r="settings">Approval settings</button>`) +
-    tabs("req", [["claims", "Open shift claims", d.claims.length], ["swaps", "Swaps", d.swaps.filter((s) => s.status === "ACCEPTED").length], ["leave", "Leave", d.leave.length], ["adjustments", "Time corrections", d.adjustments.length], ["cover", "Cover needed", d.cover.length]]) + body;
+  if (t === "client") body = cqRows(d.client) || cqEmpty;
+  return ph("Requests", "Open-shift claims, swaps, leave, time corrections, shifts that need cover and clients' hours queries. Each decision is texted or sent to the people involved.", `<button class="btn" data-a="go" data-r="settings">Approval settings</button>`) +
+    tabs("req", [["claims", "Open shift claims", d.claims.length], ["swaps", "Swaps", d.swaps.filter((s) => s.status === "ACCEPTED").length], ["leave", "Leave", d.leave.length], ["adjustments", "Time corrections", d.adjustments.length], ["cover", "Cover needed", d.cover.length], ["client", "Client queries", d.client.length]]) + body;
 }
 function leaveShifts(l) { const a = dayStartMs(l.start), b = dayStartMs(l.end) + DAY; return S.shifts.filter((s) => s.guard === l.guard && s.status !== "REJECTED" && (() => { const { st } = shiftAbs(s); return st.getTime() >= a && st.getTime() < b; })()); }
 
@@ -4600,7 +4606,7 @@ function settingsOps() {
 }
 function settingsSide() {
   return `<section class="sec"><h2 class="sec-h">Modules</h2><div class="panel"><div class="body"><label class="check"><input type="checkbox" data-c="modSecurity" id="mod-sec" ${isSec() ? "checked" : ""}><span><b style="font-weight:500">Security operations</b><span class="small muted" style="display:block">Alarm response, mobile patrols and vehicles. Turn off if your company doesn't do security work: they disappear from the console and the staff app. Nothing is deleted. Owner only.</span></span></label></div></div></section>
-    <section class="sec"><h2 class="sec-h">Client portal</h2><div class="panel"><div class="body" style="display:grid;gap:10px"><p class="small muted" style="margin:0">What your clients see when they sign in to check their locations, roster, attendance and invoices. Give a client access from the Clients page.</p><label class="check"><input type="checkbox" data-c="cpNames" ${S.att.showNames ? "checked" : ""}><span><b style="font-weight:500">Show guard names to clients</b><span class="small muted" style="display:block">When off, the client roster shows “Security officer” with a Verified badge instead of names.</span></span></label></div></div></section>`;
+    <section class="sec"><h2 class="sec-h">Client portal</h2><div class="panel"><div class="body" style="display:grid;gap:10px"><p class="small muted" style="margin:0">What your clients see when they sign in to check their locations, roster, attendance and invoices. Give a client access from the Clients page.</p><label class="check"><input type="checkbox" data-c="cpNames" ${S.att.showNames ? "checked" : ""}><span><b style="font-weight:500">Show guard names to clients</b><span class="small muted" style="display:block">When off, the client roster shows “Security officer” with a Verified badge instead of names.</span></span></label>${cpSettingsCard()}</div></div></section>`;
 }
 
 /* ------------------------------------------------------------ modals */
@@ -4705,12 +4711,12 @@ function seedExtra(o) {
   o.msgQueue = [];
   seedInsp(o);
   seedP6(o);
-  seedP7a(o); seedP7b(o); seedP7c(o);
+  seedP7a(o); seedP7b(o); seedP7c(o); seedP8(o);
   o.devices = { g1: [{ id: uid("dv"), name: "iPhone 14", platform: "iOS", signedIn: atDay(-40), last: at(-6 * MIN) }, { id: uid("dv"), name: "Samsung Galaxy Tab A8 (kiosk)", platform: "Android", signedIn: atDay(-12), last: atDay(-2) }], g2: [{ id: uid("dv"), name: "Pixel 7", platform: "Android", signedIn: atDay(-90), last: at(-2 * HOUR) }], g4: [{ id: uid("dv"), name: "iPhone 12", platform: "iOS", signedIn: atDay(-20), last: at(-38 * MIN) }], g7: [{ id: uid("dv"), name: "iPhone SE", platform: "iOS", signedIn: atDay(-200), last: at(-3 * HOUR) }] };
 }
 
 /* ------------------------------------------------------------ client portal preview */
-const CP_TABS = [["overview", "Overview"], ["activity", "Activity log"], ["roster", "Roster"], ["attendance", "Attendance"], ["incidents", "Incidents"], ["patrols", "Patrols and alarms"], ["invoices", "Invoices and quotes"], ["reports", "Service reports"], ["requests", "Requests"]];
+const CP_TABS = [["overview", "Overview"], ["guards", "Guards on site"], ["roster", "Roster"], ["attendance", "Attendance"], ["timesheets", "Timesheets"], ["licences", "Licences"], ["incidents", "Incidents"], ["activity", "Activity log"], ["patrols", "Patrols and alarms"], ["invoices", "Invoices and quotes"], ["reports", "Service reports"], ["requests", "Requests"]];
 const REQ_KIND = { EXTRA_SHIFT: "Extra guard or shift", CHANGE: "Change to hours or duties", COMPLAINT: "Complaint or feedback", OTHER: "Something else" };
 const REQ_STATUS = { NEW: ["Sent", "PENDING"], ACKNOWLEDGED: ["In progress", "SENT"], DONE: ["Done", "CONFIRMED"], DECLINED: ["Declined", "DRAFT"] };
 const guardShown = (gid) => (!gid ? `<span class="muted">Not yet assigned</span>` : S.att.showNames ? esc(gname(gid)) : `Security officer${clearance(gid).level !== "block" ? ` <span class="pill t-green" title="Security licence verified">${ic("check")}Verified</span>` : ""}`);
@@ -4722,13 +4728,13 @@ function pageClientPortal() {
   if (!S.clients.length) return ph("Client portal", "What your clients see when they sign in.") + `<p class="list empty">Add a client first. Then you can preview what they see.</p>`;
   if (!CLIENT(UI.cpClient || "c1")) UI.cpClient = S.clients[0].id;
   const cid = UI.cpClient || "c1", D = cpData(cid), t = UI.cpTab || "overview", user = S.clientUsers.find((u) => u.client === cid)?.name || D.c.contact;
-  const tabsL = CP_TABS.filter(([k]) => k !== "patrols" || isSec());
+  const secs = cpSections(cid), tabsL = CP_TABS.filter(([k]) => (k !== "patrols" || isSec()) && (k === "overview" || secs.includes(k)));
   const bar = `<div class="portalbar">${LOGO}<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:14px">${esc(D.c.name)}</div><div class="small muted">Client portal · ${esc(S.company)}</div></div>
     <select class="inp" style="width:auto;height:32px" data-c="cpClient" aria-label="View as client">${S.clients.map((c) => opt(c.id, c.name, cid)).join("")}</select><span class="small muted wideonly2">${esc(user)}</span><button class="btn sm" data-a="go" data-r="clients">${ic("back")}Back to console</button></div>`;
   const nav = `<div class="tabs" role="tablist">${tabsL.map(([k, l]) => `<button role="tab" aria-selected="${t === k}" data-a="cpTab" data-v="${k}">${l}</button>`).join("")}</div>`;
-  const note = `<p class="callout info small" style="margin:0 0 16px">Preview of the client portal: what ${esc(user)} at ${esc(D.c.name)} sees when they sign in. Read only, except comments, quote answers and requests.</p>`;
-  const body = { activity: cpActivity, reports: cpReports, overview: cpOverview, roster: cpRoster, attendance: cpAttendance, incidents: cpIncidents, patrols: cpPatrols, invoices: cpInvoices, requests: cpRequests }[t](D);
-  return bar + note + nav + body;
+  const note = `<p class="callout info small" style="margin:0 0 16px">Preview of the client portal: what ${esc(user)} at ${esc(D.c.name)} sees when they sign in. Read only, except timesheet approvals, comments, quote answers and requests.</p>`;
+  const body = t !== "overview" && !secs.includes(t) ? () => `<div class="list empty" data-cp-hidden><b style="display:block;color:var(--ink);font-weight:500;margin-bottom:4px">This section isn't part of your portal</b>Ask us if you need it.</div>` : { guards: cpGuards, timesheets: cpTimesheets, licences: cpLicences, activity: cpActivity, reports: cpReports, overview: cpOverview, roster: cpRoster, attendance: cpAttendance, incidents: cpIncidents, patrols: cpPatrols, invoices: cpInvoices, requests: cpRequests }[t];
+  return bar + note + nav + body(D);
 }
 function cpOverview(D) {
   const L = livePicture(), cov = new Map(L.sites.map((s) => [s.site, s])), now = Date.now();
@@ -4740,7 +4746,7 @@ function cpOverview(D) {
     <div class="tiles">${tile("On duty now", onDuty)}${tile("Rostered next 7 days", `${r1(next.reduce((n, s) => n + shHours(s), 0))} h`, `${next.length} shifts`)}${tile("Open incidents", openInc, "", openInc ? "warn" : "")}${tile("Open requests", reqs, "Awaiting response")}</div>
     <div class="grid2"><section class="panel"><header><h2>Today at your locations</h2></header>${D.sites.length ? `<div class="list" style="border:0">${D.sites.map((s) => { const c = cov.get(s.id); return `<div class="li"><span class="dot ${!c ? "muted" : c.present >= c.rostered ? "ok-t" : c.present ? "warn-t" : "bad-t"}"></span><span class="grow">${esc(s.name)}</span><span class="num small">${c ? `${c.present} of ${c.rostered} covered` : '<span class="muted">No shift now</span>'}</span></div>`; }).join("")}</div>` : `<p class="empty">No locations are linked to your account yet.</p>`}</section>
       <section class="panel"><header><h2>Rostered hours, next 7 days</h2></header>${table([["Location", (r) => esc(r.name)], ["Hours", (r) => `<span class="num">${r1(r.h)} h</span>`, "r"]], [...D.sites.map((s) => ({ id: s.id, name: s.name, h: next.filter((x) => x.site === s.id).reduce((n, x) => n + shHours(x), 0) })), { id: "t", name: "<b>Total</b>", h: next.reduce((n, s) => n + shHours(s), 0) }].map((r) => ({ ...r, name: r.id === "t" ? "Total" : r.name })), "Nothing rostered.")}</section></div>
-    ${isSec() ? `<section class="panel" style="margin-top:16px"><header><h2>Recent alarms</h2><button class="link small" data-a="cpTab" data-v="patrols">All alarms</button></header>${al.length ? `<ul class="list" style="border:0">${al.map((a) => `<li><span class="num small muted" style="width:96px">${dd(a.trig)} ${hm(a.trig)}</span><span class="grow">${esc(a.type)}<span class="muted"> · ${esc(sname(a.site))}</span></span><span class="small">${a.onScene ? `On scene in ${Math.round((new Date(a.onScene) - new Date(a.trig)) / MIN)} min` : a.status === "RESOLVED" ? "Resolved" : "Being handled"}</span></li>`).join("")}</ul>` : `<p class="empty">No alarms at your locations.</p>`}</section>` : ""}`;
+    ${isSec() ? `<section class="panel" style="margin-top:16px"><header><h2>Recent alarms</h2>${cpSections(D.c.id).includes("patrols") ? `<button class="link small" data-a="cpTab" data-v="patrols">All alarms</button>` : ""}</header>${al.length ? `<ul class="list" style="border:0">${al.map((a) => `<li><span class="num small muted" style="width:96px">${dd(a.trig)} ${hm(a.trig)}</span><span class="grow">${esc(a.type)}<span class="muted"> · ${esc(sname(a.site))}</span></span><span class="small">${a.onScene ? `On scene in ${Math.round((new Date(a.onScene) - new Date(a.trig)) / MIN)} min` : a.status === "RESOLVED" ? "Resolved" : "Being handled"}</span></li>`).join("")}</ul>` : `<p class="empty">No alarms at your locations.</p>`}</section>` : ""}`;
 }
 function cpRoster(D) {
   const days = UI.cpDays || 7, only = UI.cpSite || "", now = Date.now();
@@ -4879,7 +4885,7 @@ function portalAccessModal(m) {
     ${us.length ? `<ul class="list">${us.map((u) => `<li><span class="grow"><b style="font-weight:500">${esc(u.name)}</b>${u.active ? "" : ' <span class="pill t-grey">Disabled</span>'}<span class="small muted" style="display:block">${esc(u.email)}${u.last ? ` · last signed in ${dmy(u.last)}` : ""}</span></span><button class="btn sm ghost" data-a="cuReset" data-id="${u.id}">Reset password</button><button class="btn sm ghost ${u.active ? "danger" : ""}" data-a="cuToggle" data-id="${u.id}">${u.active ? "Disable" : "Enable"}</button></li>`).join("")}</ul>` : `<p class="list empty">No one has portal access yet.</p>`}
     ${m.pw ? `<div class="callout ok"><b style="font-weight:500">${esc(m.pw[0])}</b> · password <span class="mono">${esc(m.pw[1])}</span><div class="small">Pass these on securely. The password isn't shown again.</div></div>` : ""}
     <form data-f="cuAdd" data-id="${c.id}" class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">${field("cu-n", "Name", `<input id="cu-n" name="name" class="inp" required>`)}${field("cu-e", "Email", `<input id="cu-e" name="email" class="inp" type="email" required>`)}<button class="btn primary">Give access</button></form>
-    <button class="btn sm ghost" style="justify-self:start" data-a="viewClient" data-id="${c.id}">${ic("eye")}View as client</button></div>`, `<button class="btn" data-a="close">Close</button>`, true);
+    ${cpAccessSections(c.id)}<button class="btn sm ghost" style="justify-self:start" data-a="viewClient" data-id="${c.id}">${ic("eye")}View as client</button></div>`, `<button class="btn" data-a="close">Close</button>`, true);
 }
 function extraModal(m) {
   switch (m.m) {
@@ -5204,7 +5210,8 @@ function auditExport(filename) { if (S?.audit) auditLog("export.downloaded", `Do
 /* ------------------------------------------------------------ fresh company from sign-up */
 function seedFresh(f) {
   const o = seed();
-  ["psites", "occ", "visitors", "assets", "assetLog", "postOrders", "subs2", "panics", "wchecks", "welfareLog", "hrDocs", "hrNotes", "hrLists", "licHist", "guards", "clients", "sites", "alarms", "history", "incidents", "licences", "shifts", "jobs", "runs", "vehicles", "equipment", "checks", "invoices", "enrollments", "subs", "jobReqs", "subInv", "feed", "timesheets", "holidays", "payRuns", "syncLog", "patterns", "claims", "swaps", "leave", "avail", "corrections", "schedLog", "quotes", "clientUsers", "clientReqs", "convs", "msgQueue", "inspections", "inspActions", "reports", "apiKeys", "hooks", "contacts"].forEach((k) => (o[k] = []));
+  ["psites", "occ", "visitors", "assets", "assetLog", "postOrders", "subs2", "panics", "wchecks", "welfareLog", "hrDocs", "hrNotes", "hrLists", "licHist", "guards", "clients", "sites", "alarms", "history", "incidents", "licences", "shifts", "jobs", "runs", "vehicles", "equipment", "checks", "invoices", "enrollments", "subs", "jobReqs", "subInv", "feed", "timesheets", "holidays", "payRuns", "syncLog", "patterns", "claims", "swaps", "leave", "avail", "corrections", "schedLog", "quotes", "clientUsers", "clientReqs", "convs", "msgQueue", "inspections", "inspActions", "reports", "apiKeys", "hooks", "contacts", "cqueries"].forEach((k) => (o[k] = []));
+  o.capprovals = {};
   o.devices = {}; o.leaveBal = {}; o.welfare.sites = {}; o.budgets = null; o.fresh = true; o.company = f.company;
   o.settings = { abn: f.abn, tz: f.tz, period: "Weekly, Monday to Sunday" };
   o.att.homeState = f.state;
@@ -5368,7 +5375,7 @@ function p6Modal(m) {
 }
 
 /* ------------------------------------------------------------ read-only mode: what still works */
-const RO_ACT = new Set(["go", "tab", "view", "theme", "palette", "palRun", "shortcuts", "menu", "toggleSide", "close", "scrim", "modal", "fold", "chip", "panelClose", "schedSet", "customise", "liveRefresh", "call", "runOpen", "runBack", "runToggle", "exportFmt", "copyText", "invView", "cpTab", "cpInc", "msgOpen", "mapSite", "rvSel", "budOff", "budToggle", "docPrint", "schedExport", "schedPrint", "profExport", "cpCsv", "srCopy", "auditCsv", "auditRow", "kiosk", "portal", "viewClient", "reset", "qaMode", "msgMode", "tsPeriod", "hookToggle", "billPay", "billCheckout", "billSim", "billSwitch", "billKeep", "authGo", "authExit", "authVerify", "acctMenu", "signOut", "tryAuswide", "trySignup", "welcomeGo", "welcomeLink", "welcomeBanner", "ratesView", "tplView", "coverTab", "profTab", "budTab", "portalView", "clientView", "annOpen", "impTemplate", "secretCopy", "mfaCopy", "gpage", "gMsgOpen", "empOpen", "empTab", "revealNotes", "wizStep", "wizMove", "docOpen", "formCsv", "gform", "gpost", "gfSet", "gfLoc"]);
+const RO_ACT = new Set(["cpWk", "go", "tab", "view", "theme", "palette", "palRun", "shortcuts", "menu", "toggleSide", "close", "scrim", "modal", "fold", "chip", "panelClose", "schedSet", "customise", "liveRefresh", "call", "runOpen", "runBack", "runToggle", "exportFmt", "copyText", "invView", "cpTab", "cpInc", "msgOpen", "mapSite", "rvSel", "budOff", "budToggle", "docPrint", "schedExport", "schedPrint", "profExport", "cpCsv", "srCopy", "auditCsv", "auditRow", "kiosk", "portal", "viewClient", "reset", "qaMode", "msgMode", "tsPeriod", "hookToggle", "billPay", "billCheckout", "billSim", "billSwitch", "billKeep", "authGo", "authExit", "authVerify", "acctMenu", "signOut", "tryAuswide", "trySignup", "welcomeGo", "welcomeLink", "welcomeBanner", "ratesView", "tplView", "coverTab", "profTab", "budTab", "portalView", "clientView", "annOpen", "impTemplate", "secretCopy", "mfaCopy", "gpage", "gMsgOpen", "empOpen", "empTab", "revealNotes", "wizStep", "wizMove", "docOpen", "formCsv", "gform", "gpost", "gfSet", "gfLoc"]);
 const RO_FORM = new Set(["signup", "signin", "mfaCode"]);
 const RO_CHANGE = new Set(["holOnly", "holPresetSel", "profRange", "srClient", "srPeriod", "inspSite", "inspRes", "cpClient", "cpDays", "cpSite", "cpKind", "themeSel", "widget", "auditF", "builderClient", "patClient", "patRepClient", "wizRoute", "empF", "occF", "formF"]);
 function blockedRO(kind, name) {
@@ -6228,6 +6235,149 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("resize", () => { if (TP.el) tpPlace(); });
 document.addEventListener("scroll", (e) => { if (TP.el && !e.target.closest?.("#tp-list")) { if (document.contains(TP.el)) tpPlace(); else tpClose(); } }, true);
 
+// Demo: client portal sections, Guards on site, Licences and Timesheets with
+// client approval and hours queries; console Client queries, Hours queries,
+// approval status on timesheets and "Invoice only client-approved hours".
+// Mirrors lib/client-timesheets.ts. Declarations only.
+
+const PORTAL_SECTIONS = [["guards", "Guards on site"], ["roster", "Roster"], ["attendance", "Attendance"], ["timesheets", "Timesheets"], ["licences", "Licences"], ["incidents", "Incidents"], ["activity", "Activity log"], ["patrols", "Patrols and alarms"], ["invoices", "Invoices and quotes"], ["reports", "Service reports"], ["requests", "Requests"]];
+const SECTION_PRESETS = { all: ["Everything", PORTAL_SECTIONS.map((s) => s[0])], glt: ["Guards, licences and timesheets only", ["guards", "licences", "timesheets"]] };
+const CA_PILL = { PENDING: ["PENDING", "Waiting for you"], APPROVED: ["CONFIRMED", "Approved"], APPROVED_AUTO: ["CONFIRMED", "Approved"], QUERIED: ["REJECTED", "Adjustment requested"] };
+function seedP8(o) {
+  o.cportal = { sections: null, perClient: {}, showLicNums: false, autoDays: 3, invoiceOnly: false };
+  o.capprovals = {}; o.cqueries = [];
+  o.licences.forEach((l) => { if (l.ver === "VERIFIED") { l.vat = l.vat || atDay(-40); l.how = l.how || (l.type.startsWith("SECURITY") ? "Register lookup" : "Office check"); } });
+  const siteClient = (sid) => o.sites.find((s) => s.id === sid)?.client;
+  const lastWk = o.timesheets.filter((t) => t.rs < atDay(-o.today) && t.status !== "DISPUTED" && (t.cout || !t.cin));
+  lastWk.forEach((t, i) => { const c = siteClient(t.site); if (c === "c4") o.capprovals[t.id] = { status: "APPROVED_AUTO", by: null, at: atDay(-o.today + 3) }; else if (c === "c1" && t.guard === "g2" && i % 2) o.capprovals[t.id] = { status: "APPROVED", by: "Dana Whitfield", at: at(-20 * HOUR) }; });
+  const q = lastWk.find((t) => t.guard === "g1" && siteClient(t.site) === "c1" && t.cout && t.re.getHours() === 22);
+  if (q) { o.capprovals[q.id] = { status: "QUERIED", by: null, at: null }; o.cqueries.push({ id: uid("cq"), ts: q.id, client: "c1", start: null, end: new Date(q.re.getTime() - 30 * MIN), brk: null, reason: "The guard left at 9:30 pm when the venue closed early; the sign-out sheet agrees.", by: "Dana Whitfield", at: at(-18 * HOUR), status: "OPEN", note: "" }); }
+}
+const cpSections = (cid) => S.cportal.perClient[cid] || S.cportal.sections || SECTION_PRESETS.all[1];
+const tsClient = (t) => SITE(t.site)?.client;
+const caStatus = (t) => S.capprovals[t.id]?.status || "PENDING";
+const caOk = (t) => ["APPROVED", "APPROVED_AUTO"].includes(caStatus(t));
+const cqOpen = (t) => S.cqueries.find((q) => q.ts === t.id && q.status === "OPEN");
+const approvable = (t) => Boolean(t.cout || t.we || t.status === "APPROVED") && t.re.getTime() <= Date.now() && t.status !== "DISPUTED";
+const guardLabeller = () => { const seen = new Map(); return (gid) => { if (S.att.showNames) return gname(gid); if (!seen.has(gid)) seen.set(gid, `Guard ${seen.size + 1}`); return seen.get(gid); }; };
+const licVerifiedBy = (l) => (/Register|API/.test(l.how || "") ? "Register check" : "Checked by us");
+function guardBadge(gid) {
+  const sec = S.licences.filter((l) => l.guard === gid && LT[l.type]?.[2] && l.ver !== "REJECTED"), d = (l) => daysTo(l.exp);
+  if (!sec.length) return ["NONE", "No licence on file", "t-red"]; const cur = sec.filter((l) => d(l) === null || d(l) >= 0);
+  if (!cur.length) return ["EXPIRED", "Licence expired", "t-red"]; const v = cur.filter((l) => l.ver === "VERIFIED");
+  if (!v.length) return ["UNVERIFIED", "Not yet verified", "t-grey"]; return v.some((l) => d(l) === null || d(l) > 60) ? ["VERIFIED", "Licence verified", "t-green"] : ["EXPIRING", "Licence expiring", "t-amber"];
+}
+
+/* ------------------------------------------------------------ client portal pages */
+function cpGuards(D) {
+  const L = livePicture(), now = Date.now(), lab = guardLabeller(), eod = dayStartMs(new Date()) + DAY;
+  const cur = S.shifts.filter((s) => D.ids.includes(s.site) && s.guard && s.status !== "REJECTED").map((s) => ({ s, ...shiftAbs(s) }));
+  const per = D.sites.map((x) => { const here = cur.filter((c) => c.s.site === x.id), ros = here.filter((c) => c.st <= now && c.en > now), on = L.onDuty.filter((o) => o.site === x.id), later = here.filter((c) => c.st > now && c.st < eod);
+    const days = [...Array(7)].map((_, i) => { const a = dayStartMs(new Date()) + i * DAY; return { d: new Date(a), n: new Set(here.filter((c) => c.st >= a && c.st < a + DAY).map((c) => c.s.guard)).size }; }); return { x, ros, on, later, days }; });
+  const T = (k) => per.reduce((n, p) => n + p[k].length, 0);
+  return `<h1 class="ptitle">Guards on site</h1><p class="muted" style="margin:0 0 14px">How many guards are at each of your locations, as of ${hm(new Date())}. On duty means the guard has clocked in at the location.</p>
+    <div class="tiles" id="cp-guard-tiles">${tile("On duty now", T("on"))}${tile("Rostered now", T("ros"))}${tile("Starting later today", T("later"))}${tile("Locations", D.sites.length)}</div>
+    ${!S.att.showNames ? `<p class="small muted" style="margin:0 0 12px">Guards are numbered rather than named on this page. Ask us if you need to know who is on site.</p>` : ""}
+    ${per.length ? per.map((p) => { const short = p.ros.length - p.on.length; return `<section class="panel" style="margin-bottom:12px" data-cpsite="${p.x.id}"><header><h2>${esc(p.x.name)}</h2>${p.ros.length ? (short > 0 ? `<span class="pill t-amber">${short} not yet on duty</span>` : pill("CONFIRMED", "Covered")) : ""}</header><div class="body" style="display:grid;gap:10px">
+      <div class="row small"><span><b class="num">${p.on.length}</b> on duty</span><span class="muted">·</span><span><b class="num">${p.ros.length}</b> rostered now</span><span class="muted">·</span><span><b class="num">${p.later.length}</b> later today</span></div>
+      ${p.on.length ? `<ul class="list">${p.on.map((o) => { const b = guardBadge(o.guard); return `<li><span class="grow"><b style="font-weight:500">${esc(lab(o.guard))}</b> <span class="small muted">since ${hm(o.cin)} · until ${hm(o.en)}</span></span><span class="pill ${b[2]}">${b[1]}</span></li>`; }).join("")}</ul>` : `<p class="small muted" style="margin:0">Nobody is on duty here right now.</p>`}
+      <div><div class="eyebrow" style="margin-bottom:4px">Guards rostered · Next 7 days</div><div class="days7">${p.days.map((d) => `<span><span class="small muted">${DOW[d.d.getDay()]}</span><b class="num">${d.n}</b></span>`).join("")}</div></div></div></section>`; }).join("") : `<p class="list empty">No locations are linked to your account yet.</p>`}`;
+}
+function cpLicences(D) {
+  const now = Date.now(), gids = [...new Set([...S.shifts.filter((s) => D.ids.includes(s.site) && s.guard && Math.abs(shiftAbs(s).st - now) < 30 * DAY).map((s) => s.guard), ...S.timesheets.filter((t) => D.ids.includes(t.site) && now - t.rs < 30 * DAY).map((t) => t.guard)])].filter((g) => G(g)), lab = guardLabeller();
+  const rows = gids.flatMap((g) => { const ls = S.licences.filter((l) => l.guard === g && l.ver !== "REJECTED"); return ls.length ? ls.map((l) => ({ g, l, id: l.id })) : [{ g, l: null, id: g }]; });
+  const st = (l) => { const d = daysTo(l.exp); return d !== null && d < 0 ? "EXPIRED" : d !== null && d <= 60 ? "EXPIRING" : "VALID"; }, sec = rows.filter((r) => r.l && LT[r.l.type][2]);
+  return `<h1 class="ptitle">Licences</h1><p class="muted" style="margin:0 0 14px">Licences and qualifications of the guards who worked at your locations in the last 30 days or are rostered there in the next 14.</p>
+    <div class="tiles">${tile("Guards", gids.length)}${tile("Security licences valid", sec.filter((r) => st(r.l) !== "EXPIRED").length)}${tile("Expiring within 60 days", rows.filter((r) => r.l && st(r.l) === "EXPIRING").length)}${tile("Expired", rows.filter((r) => r.l && st(r.l) === "EXPIRED").length, "", rows.some((r) => r.l && st(r.l) === "EXPIRED") ? "bad" : "")}</div>
+    <div id="cp-lic">${table([["Guard", (r) => `<b style="font-weight:500">${esc(lab(r.g))}</b>`], ["Licence", (r) => (r.l ? esc(LT[r.l.type][1]) : '<span class="bad-t small">No licence on file</span>')], ["State", (r) => (r.l ? r.l.state : "")], ...(S.cportal.showLicNums ? [["Number", (r) => (r.l ? `<span class="num small">${esc(r.l.number)}</span>` : "")]] : []), ["Expires", (r) => (r.l ? `<span class="num small">${r.l.exp ? dmy(r.l.exp) : "No expiry"}</span>` : "")],
+      ["Status", (r) => (r.l ? ({ VALID: pill("CONFIRMED", "Valid"), EXPIRING: pill("PENDING", "Expiring"), EXPIRED: pill("REJECTED", "Expired") }[st(r.l)]) : "")], ["Verified", (r) => (!r.l ? "" : r.l.ver === "VERIFIED" ? `<span class="small">${licVerifiedBy(r.l)}: ${dmy(r.l.vat)}</span>` : '<span class="small muted">Not yet verified</span>')]], rows, "No guards have worked at or are rostered at your locations in this period.")}</div>
+    <section class="panel" style="margin-top:14px"><header><h2>What verified means</h2></header><div class="body small" style="display:grid;gap:6px"><p style="margin:0"><b style="font-weight:500">Register check:</b> we looked the licence up on the issuing state's public licence register and it matched the guard's details and expiry date.</p><p style="margin:0"><b style="font-weight:500">Checked by us:</b> our office sighted the licence card or certificate and checked it against the guard's identity.</p><p class="muted" style="margin:0">Not yet verified means the guard has given us the details but the check isn't done yet. Expiring means it expires within 60 days; guards are reminded to renew. Licence documents and photos are never shared${S.cportal.showLicNums ? "" : ", and licence numbers aren't shown"}.</p></div></section>`;
+}
+function cpTimesheets(D) {
+  const off = UI.cpWk ?? -1, p = period(off), lab = guardLabeller();
+  const rows = S.timesheets.filter((t) => D.ids.includes(t.site) && inPeriod(t, p) && approvable(t)).sort((a, b) => a.rs - b.rs);
+  const n = (s) => rows.filter((t) => (s === "APPROVED" ? caOk(t) : caStatus(t) === s)).length, waiting = rows.filter((t) => caStatus(t) === "PENDING");
+  return `<h1 class="ptitle">Timesheets</h1><p class="muted" style="margin:0 0 14px">Shifts worked at your locations, week by week. Check the hours and approve them, or ask us to adjust a shift's hours if they're not right.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="cpWk" data-v="-1" ${off <= -3 ? "disabled" : ""} aria-label="Previous week">${ic("back")}</button><span class="num small" style="min-width:12rem;text-align:center" data-ts-week>Week of ${p.label}</span><button class="btn sm" data-a="cpWk" data-v="1" ${off >= 0 ? "disabled" : ""} aria-label="Next week">${ic("right")}</button><span style="flex:1"></span><button class="btn primary sm" data-a="modal" data-m="caApprove" data-id="" ${waiting.length ? "" : "disabled"} data-ts-all>${ic("check")}Approve all (${waiting.length})</button></div>
+    <p class="small muted" style="margin:0 0 10px">${S.cportal.autoDays > 0 ? `Shifts you haven't approved or queried are approved automatically ${S.cportal.autoDays} day${S.cportal.autoDays === 1 ? "" : "s"} after the week ends.` : ""}</p>
+    <div class="tiles">${tile("Shifts worked", rows.length, `${r1(rows.reduce((a, t) => a + tsHours(t), 0))} h`)}${tile("Waiting for you", n("PENDING"), "", n("PENDING") ? "warn" : "")}${tile("Approved", n("APPROVED"))}${tile("Adjustment requested", n("QUERIED"))}</div>
+    ${rows.length ? `<div class="list" id="cp-ts">${rows.map((t) => { const { start, end } = tsTimes(t), st = caStatus(t), a = S.capprovals[t.id], q = cqOpen(t);
+      return `<div class="li cpts" data-ts="${t.id}"><div style="min-width:8.5rem"><b style="font-weight:500">${dd(t.rs)}</b><div class="small muted">${esc(sname(t.site))}</div></div><div class="grow small"><div><span class="muted">Guard</span> ${esc(lab(t.guard))}</div><div><span class="muted">Rostered</span> <span class="num">${hm(t.rs)}–${hm(t.re)}</span> · <span class="muted">Actual</span> <span class="num">${hm(start)}–${hm(end)}</span> · <span class="muted">Break</span> <span class="num">${t.brk} min</span> · <b class="num">${tsHours(t).toFixed(2)} h</b></div>${a?.at && st !== "QUERIED" && st !== "PENDING" ? `<div class="muted">Approved by ${esc(a.by || "automatic approval")}, ${dmy(a.at)}</div>` : ""}${q ? `<div class="muted">You asked for ${q.start ? hm(q.start) : hm(start)}–${q.end ? hm(q.end) : hm(end)}: “${esc(q.reason)}”. We'll answer here.</div>` : ""}</div>
+        ${pill(...CA_PILL[st])}<span class="row" style="gap:4px">${st === "PENDING" ? `<button class="btn sm" data-a="modal" data-m="caApprove" data-id="${t.id}">Approve</button><button class="btn sm ghost" data-a="modal" data-m="caQuery" data-id="${t.id}">Request an adjustment</button>` : st === "QUERIED" && q ? `<button class="btn sm ghost" data-a="caWithdraw" data-id="${q.id}">Withdraw</button>` : ""}</span></div>`; }).join("")}</div>` : `<p class="list empty">No worked shifts at your locations this week.</p>`}`;
+}
+
+/* ------------------------------------------------------------ console */
+function cqRows(list) {
+  const tt = (d) => (d ? hm(d) : "—");
+  return list.length ? `<ul class="list" id="cq-list">${list.map((q) => { const t = S.timesheets.find((x) => x.id === q.ts), cur = tsTimes(t), locked = Boolean(t.invoice), paid = Boolean(t.payRun), open = q.status === "OPEN";
+    return `<li class="req" data-cq="${q.id}"><div class="grow" style="display:grid;gap:6px;min-width:0"><div class="t1">${esc(CLIENT(q.client).name)} · ${esc(gname(t.guard))} · ${esc(sname(t.site))} ${open ? "" : pill(q.status === "DECLINED" ? "REJECTED" : q.status === "WITHDRAWN" ? "DRAFT" : "CONFIRMED", { ACCEPTED: "Accepted", BILLING_ONLY: "Accepted for billing", DECLINED: "Declined", WITHDRAWN: "Withdrawn" }[q.status])}</div><div class="small muted">${dd(t.rs)}, ${hm(t.rs)}–${hm(t.re)} rostered · asked by ${esc(q.by)} ${dd(q.at)} ${hm(q.at)}</div>
+      <div style="overflow-x:auto"><table class="mini"><thead><tr><th></th><th>Start</th><th>Finish</th><th>Break</th></tr></thead><tbody class="num"><tr><td class="muted">Clock record${t.method ? ` (${CLOCK_METHOD[t.method].toLowerCase()})` : ""}</td><td>${tt(t.cin)}</td><td>${tt(t.cout)}</td><td></td></tr><tr><td class="muted">Timesheet now</td><td>${hm(cur.start)}</td><td>${hm(cur.end)}</td><td>${t.brk} min</td></tr><tr style="font-weight:500"><td>Client proposes</td><td>${q.start ? hm(q.start) : "no change"}</td><td>${q.end ? hm(q.end) : "no change"}</td><td>${q.brk != null ? `${q.brk} min` : "no change"}</td></tr></tbody></table></div>
+      <p class="small" style="margin:0">“${esc(q.reason)}”</p>${q.note ? `<p class="small muted" style="margin:0">Our answer: ${esc(q.note)}</p>` : ""}${open && paid && !locked ? '<span class="pill t-amber">In a pay run: the timesheet can\'t change, but you can accept it for billing only</span>' : ""}${open && locked ? '<span class="pill t-amber">Already invoiced: it can only be declined</span>' : ""}</div>
+      ${open ? `<div class="row acts"><button class="btn sm" data-a="modal" data-m="cqDecline" data-id="${q.id}">${ic("x")}Decline</button>${paid && !locked ? `<button class="btn sm primary" data-a="cqAccept" data-id="${q.id}" data-v="billing">Accept for billing only</button>` : `<button class="btn sm primary" data-a="cqAccept" data-id="${q.id}" ${locked ? 'disabled title="Already invoiced"' : ""}>${ic("check")}Accept</button>`}</div>` : ""}</li>`; }).join("")}</ul>` : "";
+}
+const cqEmpty = `<div class="list empty"><b style="display:block;color:var(--ink);font-weight:500;margin-bottom:4px">No client queries waiting</b>When a client thinks the hours on a worked shift are wrong, they can ask for an adjustment from the Timesheets page of the client portal. It shows here with the guard's clock record.</div>`;
+function tsClientBadge(t) {
+  if (!tsClient(t) || !approvable(t)) return "";
+  if (cqOpen(t)) return `<button class="link small" style="display:block;margin-top:3px;color:var(--warn)" data-a="go" data-r="requests" data-tab="client">Client queried the hours</button>`;
+  const a = S.capprovals[t.id]; return a && caOk(t) ? `<div class="small ok-t" style="margin-top:3px">${a.status === "APPROVED_AUTO" ? "Client approved (automatic)" : `Client approved${a.by ? ` by ${esc(a.by)}` : ""}`}</div>` : "";
+}
+function cpSettingsCard() {
+  const C = S.cportal, cur = C.custom ? "custom" : C.sections ? (JSON.stringify(C.sections) === JSON.stringify(SECTION_PRESETS.glt[1]) ? "glt" : "custom") : "all";
+  return `<div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px" id="cp-settings"><b style="font-weight:500">Sections clients see</b>
+    <select class="inp" data-c="cpPreset" aria-label="Sections clients see">${opt("all", SECTION_PRESETS.all[0], cur)}${opt("glt", SECTION_PRESETS.glt[0], cur)}${opt("custom", "Choose sections", cur)}</select>
+    ${cur === "custom" ? `<div class="cols3">${PORTAL_SECTIONS.map(([k, l]) => `<label class="check small"><input type="checkbox" data-c="cpSec" data-k="${k}" ${cpSections(null).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div>` : ""}
+    <p class="small muted" style="margin:0">The overview and the client's sign-in security are always shown. A client can have its own list on its Portal access dialog.</p>
+    <label class="check"><input type="checkbox" data-c="cpLicNums" ${C.showLicNums ? "checked" : ""}><span><b style="font-weight:500">Show licence numbers to clients</b><span class="small muted" style="display:block">Off by default. Clients always see licence type, state, expiry and verification; documents and photos are never shared.</span></span></label>
+    <b style="font-weight:500;margin-top:4px">Client timesheet approval</b>${field("cp-auto", "Approve automatically after (days)", `<input id="cp-auto" type="number" min="0" max="30" class="inp" style="max-width:8rem" data-c="cpAuto" value="${C.autoDays}"><span class="hint">Shifts a client hasn't approved or queried are approved for them this many days after the week (Monday to Sunday) ends. 0 turns it off.</span>`)}
+    <label class="check"><input type="checkbox" data-c="cpInvOnly" ${C.invoiceOnly ? "checked" : ""}><span><b style="font-weight:500">Only invoice hours the client approved</b><span class="small muted" style="display:block">Shifts waiting on the client are left off invoices until approved (or approved automatically). Shifts with an open hours query are always left off.</span></span></label></div>`;
+}
+function cpAccessSections(cid) {
+  const own = S.cportal.perClient[cid], cur = !own ? "default" : JSON.stringify(own) === JSON.stringify(SECTION_PRESETS.glt[1]) ? "glt" : JSON.stringify(own) === JSON.stringify(SECTION_PRESETS.all[1]) ? "all" : "custom";
+  return `<div class="field"><label for="pa-sec">Sections this client sees</label><select id="pa-sec" class="inp" data-c="cpClientSec" data-id="${cid}">${opt("default", "Company default", cur)}${opt("all", SECTION_PRESETS.all[0], cur)}${opt("glt", SECTION_PRESETS.glt[0], cur)}${cur === "custom" ? opt("custom", "Custom", cur) : ""}</select></div>`;
+}
+function invoiceApprovalNote(cid) {
+  if (!S.cportal.invoiceOnly) return ""; const sites = S.sites.filter((s) => s.client === cid).map((s) => s.id), w = S.timesheets.filter((t) => t.status === "APPROVED" && !t.invoice && sites.includes(t.site) && !caOk(t)).length;
+  return w ? `<div class="callout warn small" data-inv-wait>${w} shift${w === 1 ? "" : "s"} waiting on client approval ${w === 1 ? "is" : "are"} left off this invoice.</div>` : "";
+}
+
+/* ------------------------------------------------------------ modals and actions */
+function p8Modal(m) {
+  if (m.m === "caApprove") { const one = m.id && S.timesheets.find((t) => t.id === m.id), D = cpData(UI.cpClient || "c1"), n = one ? 1 : S.timesheets.filter((t) => D.ids.includes(t.site) && inPeriod(t, period(UI.cpWk ?? -1)) && approvable(t) && caStatus(t) === "PENDING").length;
+    return `<form data-f="caApprove" data-id="${m.id || ""}">${modalFrame(one ? "Approve this shift" : `Approve all ${n} shift${n === 1 ? "" : "s"} waiting this week`, "", `<p style="margin:0 0 10px">You're confirming the guard hours shown are correct. Type your name to sign the approval; it's recorded with the date and time.</p>${field("ca-n", "Your name", `<input id="ca-n" name="who" class="inp" required minlength="2" value="${esc(S.clientUsers.find((u) => u.client === (UI.cpClient || "c1"))?.name || "")}">`)}${one ? "" : `<p class="small muted" style="margin:8px 0 0">Only finished shifts waiting for approval are included; shifts you've asked us to adjust are left out.</p>`}`, cancel + `<button class="btn primary">${ic("check")}Approve</button>`)}</form>`; }
+  if (m.m === "caQuery") { const t = S.timesheets.find((x) => x.id === m.id), { start, end } = tsTimes(t);
+    return `<form data-f="caQuery" data-id="${t.id}">${modalFrame("Request an adjustment", `${dd(t.rs)} · ${esc(sname(t.site))} · recorded ${hm(start)}–${hm(end)}`, `<div class="form">${dtRange({ prefix: "caq", date: dkey(start), start: hm(start), end: hm(end), timesOnly: true, labels: ["", "Start", "Finish"] })}${field("caq-b", "Unpaid break (minutes)", `<input id="caq-b" name="brk" type="number" min="0" max="600" class="inp" value="${t.brk}" style="max-width:8rem">`)}${field("caq-r", "Why should the hours change?", `<textarea id="caq-r" name="reason" class="inp" rows="3" required minlength="5" placeholder="e.g. The guard left at 4 pm when the store closed early."></textarea>`)}</div>`, cancel + `<button class="btn primary">Send request</button>`)}</form>`; }
+  if (m.m === "cqDecline") return `<form data-f="cqDecline" data-id="${m.id}">${modalFrame("Decline the hours query", "The client sees your note in their portal.", field("cqd-n", "Note to the client", `<textarea id="cqd-n" name="note" class="inp" rows="3" required minlength="5" placeholder="e.g. The guard's clock-out at 16:02 matches the site sign-out sheet."></textarea>`), cancel + `<button class="btn danger">Decline</button>`)}</form>`;
+  if (m.m === "hoursQueries") { const c = CLIENT(m.id), list = S.cqueries.filter((q) => q.client === c.id); return modalFrame(`Hours queries · ${esc(c.name)}`, "Requests from this client to adjust the hours on worked shifts.", cqRows(list) || `<p class="empty">No hours queries from this client</p>`, `<button class="btn" data-a="close">Close</button>`, true); }
+  return "";
+}
+const P8_ACT = {
+  cpWk: (d) => { UI.cpWk = Math.max(-3, Math.min(0, (UI.cpWk ?? -1) + +d.v)); render(); },
+  caWithdraw: (d) => { const q = S.cqueries.find((x) => x.id === d.id); q.status = "WITHDRAWN"; S.capprovals[q.ts] = { status: "PENDING" }; auditLog("client.hours_query_withdrawn", "Hours query withdrawn", CLIENT(q.client).name, "CLIENT", q.by); toast("Request withdrawn"); render(); },
+  cqAccept: (d) => { const q = S.cqueries.find((x) => x.id === d.id), t = S.timesheets.find((x) => x.id === q.ts), cur = tsTimes(t);
+    if (d.v === "billing") { q.status = "BILLING_ONLY"; S.capprovals[t.id] = { status: "APPROVED", by: q.by, at: new Date(), billing: { start: q.start || cur.start, end: q.end || cur.end } }; toast("Accepted for billing", "Pay stays as it is; the client's invoice uses their hours"); }
+    else { Object.assign(t, { ws: q.start || cur.start, we: q.end || cur.end, brk: q.brk ?? t.brk, note: `Client query: ${q.reason}` }); q.status = "ACCEPTED"; S.capprovals[t.id] = { status: "PENDING" }; toast("Timesheet updated", "The client has been told and asked to approve the new hours."); }
+    auditLog("timesheet.client_query_accepted", `Hours query from ${CLIENT(q.client).name} accepted${d.v === "billing" ? " for billing only" : ""} (${gname(t.guard)}, ${dd(t.rs)})`, CLIENT(q.client).name); render(); },
+};
+const P8_FORM = {
+  caApprove: (f, form) => { const D = cpData(UI.cpClient || "c1"), ids = form.dataset.id ? [form.dataset.id] : S.timesheets.filter((t) => D.ids.includes(t.site) && inPeriod(t, period(UI.cpWk ?? -1)) && approvable(t) && caStatus(t) === "PENDING").map((t) => t.id);
+    ids.forEach((id) => (S.capprovals[id] = { status: "APPROVED", by: f.who.trim(), at: new Date() })); auditLog("client.timesheet_approved", `${ids.length} shift${ids.length === 1 ? "" : "s"} approved`, D.c.name, "CLIENT", f.who.trim()); UI.modal = null; toast(`${ids.length} shift${ids.length === 1 ? "" : "s"} approved`, `Signed by ${f.who.trim()}`); },
+  caQuery: (f, form) => { const t = S.timesheets.find((x) => x.id === form.dataset.id), cur = tsTimes(t), mk = (hhmm, base) => { if (!hhmm) return null; const d = new Date(base); d.setHours(+hhmm.slice(0, 2), +hhmm.slice(3, 5), 0, 0); return d; };
+    let s2 = mk(f.start, cur.start), e2 = mk(f.end, cur.start); if (e2 && s2 && e2 <= s2) e2 = new Date(e2.getTime() + DAY);
+    const same = (a, b) => a && b && a.getTime() === b.getTime(), D = cpData(UI.cpClient || "c1"), by = S.clientUsers.find((u) => u.client === D.c.id)?.name || D.c.contact;
+    S.cqueries.unshift({ id: uid("cq"), ts: t.id, client: D.c.id, start: same(s2, cur.start) ? null : s2, end: same(e2, cur.end) ? null : e2, brk: +f.brk === t.brk ? null : +f.brk, reason: f.reason.trim(), by, at: new Date(), status: "OPEN", note: "" });
+    S.capprovals[t.id] = { status: "QUERIED" }; auditLog("client.hours_queried", `Adjustment requested for ${dd(t.rs)} at ${sname(t.site)}`, D.c.name, "CLIENT", by); UI.modal = null; toast("Adjustment requested", "We'll answer here."); },
+  cqDecline: (f, form) => { const q = S.cqueries.find((x) => x.id === form.dataset.id); Object.assign(q, { status: "DECLINED", note: f.note.trim() }); S.capprovals[q.ts] = { status: "PENDING" }; auditLog("timesheet.client_query_declined", `Hours query from ${CLIENT(q.client).name} declined`, CLIENT(q.client).name); UI.modal = null; toast("Hours query declined", "The client sees your note."); },
+};
+const setSec = (v) => { S.cportal.sections = v; auditLog("settings.updated", "Client portal sections changed"); render(); };
+const P8_CHANGE = {
+  cpPreset: (el) => { S.cportal.custom = el.value === "custom"; setSec(el.value === "all" ? null : el.value === "glt" ? [...SECTION_PRESETS.glt[1]] : [...cpSections(null)]); toast("Client portal sections saved"); },
+  cpSec: (el) => { const cur = new Set(cpSections(null)); el.checked ? cur.add(el.dataset.k) : cur.delete(el.dataset.k); setSec(PORTAL_SECTIONS.map((s) => s[0]).filter((k) => cur.has(k))); },
+  cpClientSec: (el) => { const id = el.dataset.id; if (el.value === "default") delete S.cportal.perClient[id]; else if (el.value !== "custom") S.cportal.perClient[id] = [...SECTION_PRESETS[el.value][1]]; auditLog("settings.updated", `Client portal sections for ${CLIENT(id).name} changed`, CLIENT(id).name); toast("Saved", CLIENT(id).name); render(); },
+  cpLicNums: (el) => { S.cportal.showLicNums = el.checked; auditLog("settings.updated", `Licence numbers ${el.checked ? "shown" : "hidden"} in the client portal`); toast(el.checked ? "Clients now see licence numbers" : "Licence numbers hidden from clients"); },
+  cpAuto: (el) => { S.cportal.autoDays = Math.max(0, Math.min(30, +el.value || 0)); toast("Saved", S.cportal.autoDays ? `Approved automatically after ${S.cportal.autoDays} days` : "Automatic approval off"); },
+  cpInvOnly: (el) => { S.cportal.invoiceOnly = el.checked; auditLog("settings.updated", `Invoice only client-approved hours turned ${el.checked ? "on" : "off"}`); toast(el.checked ? "Only client-approved hours are invoiced" : "All approved hours are invoiced"); },
+};
+
 // Vigilo interactive demo. Plain JS: state object -> HTML strings -> one
 // delegated set of event handlers. The console and the guard app share state.
 let S = seed();
@@ -6495,6 +6645,7 @@ function pageInvoicing() {
   if (UI.invView === "rates") return pageRates();
   if (UI.invView === "template") return pageTemplate();
   return ph("Invoicing", "Bill clients for approved guard hours and completed patrol runs, record payments, and send invoices to your accounting software.", `<button class="btn" data-a="invView" data-v="rates">Bill rates</button><button class="btn" data-a="invView" data-v="template">${ic("palette")}Template</button><button class="btn primary" data-a="modal" data-m="builder">${ic("plus")}New invoice</button>`) +
+    (S.cportal.invoiceOnly ? S.clients.map((c) => invoiceApprovalNote(c.id).replace("this invoice", `invoices for ${esc(c.name)}`)).join("") : "") +
     `<div class="note">Hourly lines come from approved timesheets at each site's bill rates, with Saturday, Sunday, public holiday and night rates where set. Patrol lines are completed runs × the run rate, pro-rata for partial runs. Each timesheet and run can only be billed once.</div>
     <div class="tiles">${tile("Outstanding", money(owing(() => true)))}${tile("Overdue", money(owing((i) => invStatus(i) === "OVERDUE")), "", owing((i) => invStatus(i) === "OVERDUE") ? "bad" : "")}${tile("Collected", money(S.invoices.reduce((n, i) => n + invPaid(i), 0)))}${tile("Drafts", S.invoices.filter((i) => i.status === "DRAFT").length)}</div>` +
     table([["Invoice", (i) => `<b class="mono">${invLabel(i)}</b>`], ["Client", (i) => esc(CLIENT(i.client).name)], ["Period", (i) => `<span class="mono small">${dmy(i.from)} → ${dmy(i.to)}</span>`], ["Issued", (i) => `<span class="mono small">${dmy(i.issued)}</span>`],
@@ -6508,7 +6659,7 @@ function pageClients() {
     table([["Client", (c) => `<b>${esc(c.name)}</b>`], ["Contact", (c) => `${esc(c.contact)}<div class="mono small muted">${esc(c.phone)}</div>`], ["Sites", (c) => esc(S.sites.filter((s) => s.client === c.id).map((s) => s.name).join(", ")) || '<span class="muted">None</span>'],
       ["Patrol runs", (c) => `<span class="mono">${S.runs.filter((r) => r.client === c.id).map((r) => r.code).join(", ") || "—"}</span>`], ["SLA", (c) => `<span class="small muted">${c.slaPatrol}% patrols · ${c.slaAlarm} min response</span>`],
       ["Contract ends", (c) => `<span class="mono small ${daysTo(c.end) < 60 ? "warn-t" : ""}">${dmy(c.end)}</span>`], ["Terms", (c) => `${c.terms} days`],
-      ["", (c) => `<span class="row" style="justify-content:flex-end;flex-wrap:nowrap;gap:4px"><button class="btn sm" data-a="modal" data-m="patterns" data-id="${c.id}" title="The regular shifts each of this client's locations runs">Shift patterns</button><button class="btn sm" data-a="modal" data-m="portalAccess" data-id="${c.id}" title="Who at this client can sign in to the client portal">${ic("lock")}Portal access</button><button class="btn sm ghost" data-a="viewClient" data-id="${c.id}">${ic("eye")}View as client</button></span>`, "r"]], S.clients, "");
+      ["", (c) => `<span class="row" style="justify-content:flex-end;flex-wrap:nowrap;gap:4px"><button class="btn sm" data-a="modal" data-m="patterns" data-id="${c.id}" title="The regular shifts each of this client's locations runs">Shift patterns</button><button class="btn sm" data-a="modal" data-m="portalAccess" data-id="${c.id}" title="Who at this client can sign in to the client portal">${ic("lock")}Portal access</button><button class="btn sm" data-a="modal" data-m="hoursQueries" data-id="${c.id}" title="Requests from this client to adjust the hours on worked shifts">Hours queries${(() => { const n = S.cqueries.filter((q) => q.client === c.id && q.status === "OPEN").length; return n ? ` <span class="pill t-amber">${n}</span>` : ""; })()}</button><button class="btn sm ghost" data-a="viewClient" data-id="${c.id}">${ic("eye")}View as client</button></span>`, "r"]], S.clients, "");
 }
 
 /* ------------------------------------------------------------ analytics */
@@ -6662,7 +6813,7 @@ function renderModal() {
       const sub = avail.reduce((n, j) => n + billable(j), 0) + hourly.rows.reduce((n, t) => { const l = tsLine(t); return n + l.q * l.u; }, 0);
       return `<form data-f="builder" data-client="${cid}">${modalFrame("New invoice", "Approved guard hours and finished patrol runs that haven't been billed are pulled in automatically.", `<div class="form">
         ${field("b-c", "Client", `<select id="b-c" class="inp" data-c="builderClient">${S.clients.map((c) => opt(c.id, c.name, cid)).join("")}</select>`)}
-        <div class="eyebrow">Guard hours</div>
+        <div class="eyebrow">Guard hours</div>${invoiceApprovalNote(cid)}
         ${hourly.unrated.length ? `<div class="callout warn small">Approved hours at ${esc(hourly.unrated.join(", "))} can't be billed until the site has a bill rate.</div>` : ""}
         <div class="tablewrap"><table><thead><tr><th></th><th>Date</th><th>Site and guard</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${hourly.rows.length ? hourly.rows.map((t) => { const l = tsLine(t), { start, end } = tsTimes(t); return `<tr><td><input type="checkbox" name="t" value="${t.id}" checked data-c="builderSum" aria-label="Include ${esc(sname(t.site))} ${dmy(start)}"></td><td class="mono small">${dmy(start)}</td><td>${esc(sname(t.site))} <span class="muted small">· ${esc(gname(t.guard))} · <span class="mono">${hm(start)}–${hm(end)}</span></span></td><td class="r mono">${l.q.toFixed(2)}</td><td class="r mono small muted">${money(l.u)}</td><td class="r mono" data-amt="${r2(l.q * l.u)}">${money(l.q * l.u)}</td></tr>`; }).join("") : `<tr><td colspan="6" class="empty">No approved, unbilled hours at this client's sites. Approve timesheets first.</td></tr>`}</tbody></table></div>
         <div class="eyebrow">Patrol runs</div>
@@ -6692,7 +6843,7 @@ function renderModal() {
       ${field("j-d", "What you need", `<input id="j-d" name="desc" class="inp" required placeholder="2 crowd controllers for Friday night">`)}
       <div class="two">${field("j-x", "Site", `<select id="j-x" name="site" class="inp">${S.sites.map((s) => opt(s.id, s.name)).join("")}</select>`)}${field("j-h", "Guards", `<input id="j-h" name="heads" class="inp" type="number" min="1" value="2">`)}</div></div>`, cancel + `<button class="btn primary">Send request</button>`)}</form>`;
   }
-  return payModal(m) || schedModal(m) || bizModal(m) || extraModal(m) || inspModal(m) || p6Modal(m) || p7aModal(m) || p7bModal(m) || p7cModal(m) || shellModal(m);
+  return payModal(m) || schedModal(m) || bizModal(m) || extraModal(m) || inspModal(m) || p6Modal(m) || p7aModal(m) || p7bModal(m) || p7cModal(m) || p8Modal(m) || shellModal(m);
 }
 function complCallout(gid) {
   const c = clearance(gid);
@@ -6886,7 +7037,7 @@ const ACT = {
   gaddlic: () => { me().addingLic = !me().addingLic; render(); },
   gsignout: () => { Object.assign(me(), { signedIn: false, step: "phone", page: "today" }); render(); },
 };
-Object.assign(ACT, PAY_ACT, SHELL_ACT, SCHED_ACT, BIZ_ACT, EXTRA_ACT, INSP_ACT, P6_ACT, P7A_ACT, P7B_ACT, P7C_ACT);
+Object.assign(ACT, PAY_ACT, SHELL_ACT, SCHED_ACT, BIZ_ACT, EXTRA_ACT, INSP_ACT, P6_ACT, P7A_ACT, P7B_ACT, P7C_ACT, P8_ACT);
 const FORM = {
   logAlarm: (f) => { const a = { id: uid("a"), ref: Math.max(...S.alarms.map((x) => x.ref), 4012) + 1, site: f.site, zone: f.zone, type: f.type, pri: f.pri, ver: "UNVERIFIED", status: "UNASSIGNED", guard: null, eta: null, trig: new Date(), onScene: null, sop: [], tl: [{ at: new Date(), who: "You", t: "Alarm logged" }] }; S.alarms.push(a); log("ALARM", `${a.type} at ${sname(a.site)}, ${a.zone}`); toast("Alarm logged", `${ref("ALM", a.ref)} · ${a.pri}`); UI.modal = null; UI.tab.alarms = "active"; },
   dispatch: (f, form) => { const a = S.alarms.find((x) => x.id === form.dataset.id); a.guard = f.guard; a.eta = +f.eta; a.status = "DISPATCHED"; a.onScene = null; alarmLog(a, "You", `Dispatched ${gname(f.guard)}, ETA ${f.eta} min${f.sms ? " (SMS + app)" : " (app)"}${f.note ? ` — ${f.note}` : ""}`); log("DISPATCH", `${gname(f.guard)} dispatched to ${ref("ALM", a.ref)}, ETA ${f.eta} min`); toast("Guard dispatched", `${gname(f.guard)} · ETA ${f.eta} min${f.guard === "g1" ? " · now open the guard app" : ""}`); UI.modal = null; },
@@ -6929,7 +7080,7 @@ const FORM = {
   gQuiz: (f) => { const M = me(), e = S.enrollments.find((x) => x.id === M.courseId), c = S.courses.find((x) => x.id === e.course); const right = c.qs.filter((q, i) => +f["q" + i] === q.a).length; const score = Math.round((right / c.qs.length) * 100); e.attempts = (e.attempts || 0) + 1; e.score = score; if (score >= c.pass) { Object.assign(e, { status: "PASSED", done: new Date(), exp: c.renew ? atDay(c.renew * 30) : null }); log("TRAINING", `Liam Nguyen passed ${c.title} (${score}%)`); toast("Course passed", `${score}%`); } else { e.status = "FAILED"; M.lastScore = score; toast("Not passed yet", `${score}%. Pass mark ${c.pass}%.`); } M.quiz = false; },
   gLic: (f) => { S.licences.push({ id: uid("l"), guard: "g1", type: f.type, number: f.number, state: "VIC", exp: new Date(f.exp), ver: "UNVERIFIED", source: "GUARD", doc: true }); me().addingLic = false; log("LICENCE", `Liam Nguyen uploaded a ${LT[f.type][1]}`); toast("Sent to the office", "It's now in the console's verification queue"); },
 };
-Object.assign(FORM, PAY_FORM, SHELL_FORM, SCHED_FORM, BIZ_FORM, EXTRA_FORM, INSP_FORM, P6_FORM, P7A_FORM, P7B_FORM, P7C_FORM);
+Object.assign(FORM, PAY_FORM, SHELL_FORM, SCHED_FORM, BIZ_FORM, EXTRA_FORM, INSP_FORM, P6_FORM, P7A_FORM, P7B_FORM, P7C_FORM, P8_FORM);
 function closeAlarm(id, outcome, isFalse) {
   const a = S.alarms.find((x) => x.id === id);
   S.alarms = S.alarms.filter((x) => x.id !== id);
@@ -6949,7 +7100,7 @@ const CHANGE = {
   builderSum: () => { const f = document.querySelector('[data-f="builder"]'); const sub = [...f.querySelectorAll('input[name="j"]:checked')].reduce((n, x) => n + +x.closest("tr").querySelector("[data-amt]").dataset.amt, 0) + (+f.querySelector('[name="extraAmt"]').value || 0); document.getElementById("btot").innerHTML = totalsHtml(sub); },
   gphoto: (el) => { const n = el.files?.[0]?.name; document.getElementById("gphoto").textContent = n ? `Photo attached: ${n}` : "Add a photo (optional)"; },
 };
-Object.assign(CHANGE, PAY_CHANGE, SHELL_CHANGE, SCHED_CHANGE, BIZ_CHANGE, EXTRA_CHANGE, INSP_CHANGE, P6_CHANGE, P7A_CHANGE, P7B_CHANGE, P7C_CHANGE);
+Object.assign(CHANGE, PAY_CHANGE, SHELL_CHANGE, SCHED_CHANGE, BIZ_CHANGE, EXTRA_CHANGE, INSP_CHANGE, P6_CHANGE, P7A_CHANGE, P7B_CHANGE, P7C_CHANGE, P8_CHANGE);
 wrapP6();
 
 document.addEventListener("click", (e) => {
