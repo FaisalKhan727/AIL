@@ -1,0 +1,10 @@
+# Not uploaded to Vercel: local secrets, build output, dependencies and
+# agent working copies. Vercel installs and builds from package.json.
+.env
+.env.*
+!.env.example
+node_modules
+.next
+.claude
+coverage
+*.log
