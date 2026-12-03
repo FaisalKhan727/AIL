@@ -18,7 +18,7 @@ export default async function setup({ provide }: GlobalSetupContext) {
   if (!base) throw new Error("Set DATABASE_URL_TEST (or DATABASE_URL) for the integration tests.");
   const schema = `vitest_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
   const url = withSchema(base, schema);
-  execSync("npx prisma migrate deploy", { env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+  execSync("npx prisma migrate deploy", { env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url }, stdio: "pipe" });
   provide("databaseUrl", url);
 
   return async () => {

@@ -5,6 +5,9 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  // Migrations need a direct (session) connection; on Supabase DATABASE_URL is
+  // the transaction pooler. Locally both can be the same URL.
+  directUrl = env("DIRECT_URL")
 }
 
 model Company {

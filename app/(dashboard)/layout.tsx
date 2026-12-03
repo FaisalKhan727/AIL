@@ -25,5 +25,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const collapsed = cookies().get("vigilo-sidebar")?.value === "collapsed";
   const logoUrl = await companyLogoUrl(session.user.companyId);
 
-  return <AppShell companyName={companyName} logoUrl={logoUrl} initialCollapsed={collapsed}>{children}</AppShell>;
+  // Staging deploys (DEPLOY_STAGE=staging) say so on every page: texts are only logged.
+  const staging = process.env.DEPLOY_STAGE === "staging";
+  return (
+    <AppShell companyName={companyName} logoUrl={logoUrl} initialCollapsed={collapsed}>
+      {staging && (
+        <div role="status" className="mb-4 rounded-md border border-warning/30 bg-warning/[0.07] px-3 py-2 text-[13px]">
+          <span className="font-medium">Staging site.</span> Text messages (roster texts and staff sign-in codes) aren&apos;t sent until Twilio is connected, so staff can&apos;t sign in to the app yet.
+        </div>
+      )}
+      {children}
+    </AppShell>
+  );
 }

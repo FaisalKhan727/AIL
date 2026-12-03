@@ -21,6 +21,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://vigilo:vigilo@localhost:5432/vigilo
+      DIRECT_URL: postgresql://vigilo:vigilo@localhost:5432/vigilo
       NEXTAUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
       NEXTAUTH_URL: http://localhost:3000
       SMS_MODE: mock

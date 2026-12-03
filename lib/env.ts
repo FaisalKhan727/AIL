@@ -24,6 +24,8 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
   const strict = prod && !!base && !LOCAL.test(base.hostname);
   // In strict mode these problems stop the server; otherwise they're reported.
   const problem = (m: string) => (strict ? errors : warnings).push(m);
+  // A staging deploy may run without Twilio: texts are logged, never sent.
+  const staging = env.DEPLOY_STAGE === "staging";
 
   if (!env.DATABASE_URL || !/^postgres(ql)?:\/\//.test(env.DATABASE_URL)) errors.push("DATABASE_URL must be a postgresql:// connection string");
 
@@ -34,7 +36,10 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
   if (strict && base?.protocol !== "https:") errors.push("NEXTAUTH_URL must use https in production");
   if (env.PUBLIC_BASE_URL && !z.string().url().safeParse(env.PUBLIC_BASE_URL).success) errors.push("PUBLIC_BASE_URL must be a full URL");
 
-  if (env.SMS_MODE === "mock") problem("SMS_MODE=mock: text messages (rosters and guard sign-in codes) are only logged, never sent");
+  if (staging) {
+    if (env.SMS_MODE !== "mock" && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM_NUMBER)) errors.push("DEPLOY_STAGE=staging without Twilio needs SMS_MODE=mock");
+    else if (env.SMS_MODE === "mock") warnings.push("Staging: texts (rosters, guard sign-in codes) are only logged, never sent");
+  } else if (env.SMS_MODE === "mock") problem("SMS_MODE=mock: text messages (rosters and guard sign-in codes) are only logged, never sent");
   else if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM_NUMBER)
     problem("Twilio is not configured (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER): rosters and guard sign-in codes can't be sent");
 
